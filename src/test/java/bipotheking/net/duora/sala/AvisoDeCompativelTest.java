@@ -6,6 +6,7 @@ import bipotheking.net.duora.conta.ContaId;
 import bipotheking.net.duora.conta.ContasDeTeste;
 import bipotheking.net.duora.conta.ContasDeTeste.ContaDeTeste;
 import bipotheking.net.duora.eventos.EntregaEspia;
+import bipotheking.net.duora.nucleo.Idioma;
 import bipotheking.net.duora.pareamento.MotivoVeto;
 import bipotheking.net.duora.pareamento.ParDeContas;
 import bipotheking.net.duora.pareamento.VetosDePar;
@@ -16,8 +17,11 @@ import bipotheking.net.duora.web.BancoDeTeste;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
+import java.time.ZonedDateTime;
 import java.util.Base64;
 import java.util.List;
 import java.util.Optional;
@@ -127,6 +131,18 @@ class AvisoDeCompativelTest extends BancoDeTeste {
   }
 
   @Test
+  void naoAvisaQuemNaoFalaOIdiomaDeQuemEspera() {
+    naFila(contas.criar("Ana", NASCIMENTO));
+    ContaDeTeste bia = inscrita(contas.criar("Bia", NASCIMENTO));
+    contas.falar(bia.id(), Idioma.EN);
+    relogio.avancar(CICLO);
+
+    aviso.executar();
+
+    assertThat(titularesNaOutbox()).isEmpty();
+  }
+
+  @Test
   void naoAvisaParVetado() {
     ContaDeTeste ana = naFila(contas.criar("Ana", NASCIMENTO));
     ContaDeTeste bia = inscrita(contas.criar("Bia", NASCIMENTO));
@@ -187,6 +203,96 @@ class AvisoDeCompativelTest extends BancoDeTeste {
     aviso.executar();
 
     assertThat(titularesNaOutbox()).hasSize(avisa ? 1 : 0);
+  }
+
+  /** Auckland está um dia à frente; as datas cobrem os dois lados do horário de verão. */
+  @ParameterizedTest(name = "{0} {1} {2} → avisa: {3}")
+  @CsvSource({
+    "America/New_York, 2026-12-10, 07:59, false",
+    "America/New_York, 2026-12-10, 08:00, true",
+    "America/New_York, 2026-12-10, 21:59, true",
+    "America/New_York, 2026-12-10, 22:00, false",
+    "America/New_York, 2027-07-10, 07:59, false",
+    "America/New_York, 2027-07-10, 08:00, true",
+    "Europe/Lisbon, 2026-12-10, 07:59, false",
+    "Europe/Lisbon, 2026-12-10, 08:00, true",
+    "Europe/Lisbon, 2026-12-10, 21:59, true",
+    "Europe/Lisbon, 2026-12-10, 22:00, false",
+    "Europe/Lisbon, 2027-07-10, 21:59, true",
+    "Europe/Lisbon, 2027-07-10, 22:00, false",
+    "Pacific/Auckland, 2026-12-10, 07:59, false",
+    "Pacific/Auckland, 2026-12-10, 08:00, true",
+    "Pacific/Auckland, 2026-12-10, 21:59, true",
+    "Pacific/Auckland, 2026-12-10, 22:00, false",
+    "Pacific/Auckland, 2027-07-10, 07:59, false",
+    "Pacific/Auckland, 2027-07-10, 08:00, true"
+  })
+  void avisaDas8hAs22hNoFusoDaPessoa(String fuso, LocalDate dia, LocalTime hora, boolean avisa) {
+    Instant naHora = ZonedDateTime.of(dia, hora, ZoneId.of(fuso)).toInstant();
+    relogio.ajustar(naHora.minus(CICLO));
+    naFila(contas.criar("Ana", NASCIMENTO));
+    noFuso(inscrita(contas.criar("Bia", NASCIMENTO)), fuso);
+    relogio.ajustar(naHora);
+
+    aviso.executar();
+
+    assertThat(titularesNaOutbox()).hasSize(avisa ? 1 : 0);
+  }
+
+  /** Com o filtro na consulta, quem dorme não gasta as páginas da rodada. */
+  @Test
+  void quemDormeNaoOcupaAPaginaDeCandidatas() {
+    naFila(contas.criar("Ana", NASCIMENTO));
+    int queDormem = AvisoDeCompativel.PAGINAS_POR_RODADA * 50 + 1;
+    IntStream.rangeClosed(1, queDormem)
+        .forEach(i -> noFuso(inscrita(contas.criar("Dorme " + i, NASCIMENTO)), "Pacific/Auckland"));
+    ContaDeTeste acordada = inscrita(contas.criar("Bia", NASCIMENTO));
+    jdbc.sql("update push_inscricao set ultimo_aviso_em = :antes where conta_id = :conta")
+        .param("antes", OffsetDateTime.ofInstant(INICIO.minus(Duration.ofDays(9)), ZoneOffset.UTC))
+        .param("conta", acordada.id().valor())
+        .update();
+    // 12h05 de São Paulo, 4h05 de Auckland.
+    relogio.avancar(Duration.ofHours(3).plusMinutes(5));
+
+    aviso.executar();
+
+    assertThat(titularesNaOutbox()).containsExactly("push:" + acordada.id());
+  }
+
+  /** Um nome gravado que ninguém conhece silencia só aquela pessoa, sem derrubar a rodada. */
+  @Test
+  void fusoInvalidoNoBancoNaoDerrubaARodada() {
+    naFila(contas.criar("Ana", NASCIMENTO));
+    noFuso(inscrita(contas.criar("Caio", NASCIMENTO)), "Marte/Olympus");
+    ContaDeTeste bia = inscrita(contas.criar("Bia", NASCIMENTO));
+    relogio.avancar(CICLO);
+
+    aviso.executar();
+
+    assertThat(titularesNaOutbox()).contains("push:" + bia.id());
+  }
+
+  /** Vale o fuso conhecido do navegador renovado por último; o sem fuso não o apaga. */
+  @Test
+  void comVariosNavegadoresValeOFusoConhecidoMaisRecente() {
+    naFila(contas.criar("Ana", NASCIMENTO));
+    ContaDeTeste bia = noFuso(inscrita(contas.criar("Bia", NASCIMENTO)), "Europe/Lisbon");
+    relogio.avancar(Duration.ofMinutes(1));
+    inscrita(bia);
+    jdbc.sql(
+            """
+            update push_inscricao set fuso = 'Pacific/Auckland'
+            where atualizada_em = (select max(atualizada_em) from push_inscricao)
+            """)
+        .update();
+    relogio.avancar(Duration.ofMinutes(1));
+    inscrita(bia);
+    // 12h02 de São Paulo, 15h02 de Lisboa e 4h02 de Auckland.
+    relogio.avancar(Duration.ofHours(3));
+
+    aviso.executar();
+
+    assertThat(titularesNaOutbox()).isEmpty();
   }
 
   @Test
@@ -300,7 +406,15 @@ class AvisoDeCompativelTest extends BancoDeTeste {
   private ContaDeTeste inscrita(ContaDeTeste conta) {
     endpoints++;
     inscricoes.inscrever(
-        conta.id(), "https://fcm.googleapis.com/fcm/send/aviso-" + endpoints, P256DH, AUTH);
+        conta.id(), "https://fcm.googleapis.com/fcm/send/aviso-" + endpoints, P256DH, AUTH, null);
+    return conta;
+  }
+
+  private ContaDeTeste noFuso(ContaDeTeste conta, String fuso) {
+    jdbc.sql("update push_inscricao set fuso = :fuso where conta_id = :conta")
+        .param("fuso", fuso)
+        .param("conta", conta.id().valor())
+        .update();
     return conta;
   }
 

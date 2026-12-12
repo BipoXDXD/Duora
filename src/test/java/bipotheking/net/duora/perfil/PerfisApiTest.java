@@ -1,6 +1,8 @@
 package bipotheking.net.duora.perfil;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
@@ -17,6 +19,7 @@ import bipotheking.net.duora.conta.ContasDeTeste;
 import bipotheking.net.duora.conta.ContasDeTeste.ContaDeTeste;
 import bipotheking.net.duora.conta.EstadoConta;
 import bipotheking.net.duora.conta.ExclusaoDeConta;
+import bipotheking.net.duora.nucleo.Idioma;
 import bipotheking.net.duora.perfil.dominio.Apelido;
 import bipotheking.net.duora.perfil.dominio.Bio;
 import bipotheking.net.duora.perfil.dominio.DadosDeNamoro;
@@ -27,6 +30,7 @@ import jakarta.servlet.http.Cookie;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -91,8 +95,21 @@ class PerfisApiTest extends BancoDeTeste {
         .andExpect(
             content()
                 .json(
-                    "{\"apelido\":\"Ana\",\"foto\":null,\"pronomes\":null,\"verificado\":true}",
+                    "{\"apelido\":\"Ana\",\"foto\":null,\"pronomes\":null,\"verificado\":true,"
+                        + "\"idiomasFalados\":[\"PT\"],\"idiomasEmComum\":[]}",
                     JsonCompareMode.STRICT));
+  }
+
+  @Test
+  void idiomasEmComumSaoOsDosDois() throws Exception {
+    ContaDeTeste titular = contas.criar("Ana", NASCIMENTO);
+    ContaDeTeste quemVe = contas.criar("Bia", NASCIMENTO);
+    contas.falar(titular.id(), Idioma.EN, Idioma.PT);
+    contas.falar(quemVe.id(), Idioma.EN);
+
+    pedir(quemVe, titular.id().valor().toString())
+        .andExpect(jsonPath("$.idiomasFalados").value(containsInAnyOrder("EN", "PT")))
+        .andExpect(jsonPath("$.idiomasEmComum").value(contains("EN")));
   }
 
   @Test
@@ -128,7 +145,8 @@ class PerfisApiTest extends BancoDeTeste {
             Apelido.de("Ana"),
             Optional.empty(),
             new Intencoes(EnumSet.of(Intencao.NAMORO)),
-            Bio.de("canario-bio-7f3")));
+            Bio.de("canario-bio-7f3"),
+            IdiomasFalados.de(List.of(Idioma.PT))));
     servicoDeNamoro.salvar(
         titular.id(), DadosDeNamoro.de(Genero.MULHER, null, Set.of(Genero.HOMEM)), true);
     ContaDeTeste terceiro = contas.criarAtiva();
@@ -158,7 +176,12 @@ class PerfisApiTest extends BancoDeTeste {
     servicoDePerfil.salvar(
         titular.id(),
         null,
-        new EdicaoDoPerfil(Apelido.de("Ana"), Optional.empty(), Intencoes.SO_AMIZADE, Bio.de("")));
+        new EdicaoDoPerfil(
+            Apelido.de("Ana"),
+            Optional.empty(),
+            Intencoes.SO_AMIZADE,
+            Bio.de(""),
+            IdiomasFalados.de(List.of(Idioma.PT))));
 
     assertIgualAInexistente(titular.id());
   }

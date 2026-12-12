@@ -321,6 +321,8 @@ public class CicloDePareamento {
   private Map<ContaId, EstadoNaFila> estados(List<EntradaNaFila> entradas, Instant agora) {
     boolean cheia = ocupacao.ativos() >= limiteDeSimultaneidade.maximo();
     List<Instant> terminos = cheia ? ocupacao.terminosPrevistos() : List.of();
+    Set<ContaId> semGenteDoIdioma =
+        repositorio.semGenteDoIdioma(entradas.stream().map(EntradaNaFila::conta).toList());
     Map<ContaId, EstadoNaFila> estados = new LinkedHashMap<>();
     int posicao = 0;
     for (EntradaNaFila entrada : entradas) {
@@ -332,7 +334,10 @@ public class CicloDePareamento {
                 Objects.requireNonNull(entrada.encontroId()),
                 Objects.requireNonNull(entrada.cenarioId())));
       } else if (!cheia) {
-        estados.put(entrada.conta(), EstadoNaFila.aguardandoCompativel(entrada.entrouEm()));
+        estados.put(
+            entrada.conta(),
+            EstadoNaFila.aguardandoCompativel(
+                entrada.entrouEm(), semGenteDoIdioma.contains(entrada.conta())));
       } else {
         posicao++;
         OptionalInt estimativa = EstimativaDeVaga.minutos(posicao, terminos, agora);
@@ -341,7 +346,8 @@ public class CicloDePareamento {
             EstadoNaFila.aguardandoVaga(
                 entrada.entrouEm(),
                 posicao,
-                estimativa.isPresent() ? estimativa.getAsInt() : null));
+                estimativa.isPresent() ? estimativa.getAsInt() : null,
+                semGenteDoIdioma.contains(entrada.conta())));
       }
     }
     return estados;

@@ -4,8 +4,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import bipotheking.net.duora.conta.ContaId;
 import bipotheking.net.duora.conta.ContasDeTeste;
+import bipotheking.net.duora.nucleo.Idioma;
 import bipotheking.net.duora.perfil.CelulaGeohash;
 import bipotheking.net.duora.perfil.FaixaEtaria;
+import bipotheking.net.duora.perfil.IdiomasFalados;
 import bipotheking.net.duora.perfil.Intencao;
 import bipotheking.net.duora.perfil.Raio;
 import bipotheking.net.duora.perfil.ServicoDePerfil;
@@ -175,7 +177,8 @@ class RetencaoDeLocalizacoesTest extends BancoDeTeste {
             Apelido.de("Bia"),
             Optional.empty(),
             new Intencoes(Set.of(Intencao.AMIZADE)),
-            Bio.de(null)));
+            Bio.de(null),
+            IdiomasFalados.de(List.of(Idioma.PT))));
     return conta;
   }
 

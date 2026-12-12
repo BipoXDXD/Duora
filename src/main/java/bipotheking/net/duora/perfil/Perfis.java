@@ -69,7 +69,7 @@ public class Perfis {
     }
   }
 
-  /** O que se vê no encontro: apelido, foto borrada, pronomes e selo. */
+  /** O que se vê no encontro: apelido, foto borrada, pronomes, selo e idiomas. */
   public Optional<PerfilPublico> publico(ContaId conta) {
     return ativa(conta)
         .map(ativa ->
@@ -78,7 +78,13 @@ public class Perfis {
                 apelido(ativa.ficha()),
                 fotos.urlDaAprovada(conta, Variante.BORRADA),
                 pronomes(ativa.ficha()),
-                ativa.resumo().verificada()));
+                ativa.resumo().verificada(),
+                idiomas(ativa.ficha())));
+  }
+
+  /** Os idiomas que a conta fala; vazio se ela não está ativa ou não tem perfil. */
+  public Optional<IdiomasFalados> idiomas(ContaId conta) {
+    return ativa(conta).map(ativa -> idiomas(ativa.ficha()));
   }
 
   /** O que uma conexão vê; a orientação só quando a pessoa marcou mostrá-la. */
@@ -150,7 +156,11 @@ public class Perfis {
         prontas.put(
             resumo.id(),
             new PerfilDeFila(
-                idade(resumo, hoje), preferencias(ficha), ficha.celula(), resumo.deTeste()));
+                idade(resumo, hoje),
+                preferencias(ficha),
+                ficha.celula(),
+                resumo.deTeste(),
+                idiomas(ficha)));
       }
     }
     return Map.copyOf(prontas);
@@ -191,7 +201,8 @@ public class Perfis {
         fotos.urlDaAprovada(conta, Variante.NITIDA),
         pronomes(ficha),
         ficha.orientacao().filter(DadosDeOrientacao::mostrar).map(DadosDeOrientacao::paraExibir),
-        ativa.resumo().verificada());
+        ativa.resumo().verificada(),
+        idiomas(ficha));
   }
 
   private static Preferencias preferencias(FichaDoPerfil ficha) {
@@ -203,6 +214,10 @@ public class Perfis {
         ficha.ajustes().raioObrigatorio(),
         namoro.map(DadosDeNamoro::genero),
         namoro.map(DadosDeNamoro::interesses).orElse(Set.of()));
+  }
+
+  private static IdiomasFalados idiomas(FichaDoPerfil ficha) {
+    return ficha.perfil().dados().idiomas();
   }
 
   private static String apelido(FichaDoPerfil ficha) {

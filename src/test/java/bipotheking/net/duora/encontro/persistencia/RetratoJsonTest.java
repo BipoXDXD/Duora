@@ -22,7 +22,9 @@ import bipotheking.net.duora.game.Fase;
 import bipotheking.net.duora.game.Peca;
 import bipotheking.net.duora.game.Sinal;
 import bipotheking.net.duora.game.Terraco;
+import bipotheking.net.duora.nucleo.Idioma;
 import bipotheking.net.duora.perfil.FotoId;
+import bipotheking.net.duora.perfil.IdiomasFalados;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -34,6 +36,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -151,6 +154,41 @@ class RetratoJsonTest {
             Set.of());
 
     assertThat(codec.ler(codec.escrever(original), "terraco")).isEqualTo(original);
+  }
+
+  @Test
+  void idiomasDosParticipantesSobrevivemIdaEVolta() {
+    ParticipanteGravado a =
+        new ParticipanteGravado(
+            Assento.A,
+            new ContaId(UUID.fromString(ANA)),
+            "Ana",
+            Optional.empty(),
+            Optional.of(IdiomasFalados.de(List.of(Idioma.PT, Idioma.EN))));
+    RetratoGravado original =
+        new RetratoGravado(
+            "AGUARDANDO_CONVIDADO",
+            Estado.inicial(),
+            Map.of(Assento.A, a),
+            Optional.empty(),
+            Set.of());
+
+    assertThat(codec.ler(codec.escrever(original), "terraco")).isEqualTo(original);
+  }
+
+  /** Sem o campo, a versão anterior e os encontros abertos por ela seguem legíveis. */
+  @Test
+  void participanteSemIdiomasNaoGanhaOCampo() {
+    assertThat(codec.escrever(montando())).doesNotContain("idiomas");
+    assertThat(codec.ler(documento(), "terraco").participantes().values())
+        .allSatisfy(p -> assertThat(p.idiomas()).isEmpty());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"[]", "[\"FR\"]", "[0]", "[\"PT\",\"PT\"]", "\"PT\""})
+  void idiomasInvalidosSaoRecusados(String idiomas) {
+    assertInvalido(
+        documento().replace("\"fotoEleita\":null", "\"fotoEleita\":null,\"idiomas\":" + idiomas));
   }
 
   @Test

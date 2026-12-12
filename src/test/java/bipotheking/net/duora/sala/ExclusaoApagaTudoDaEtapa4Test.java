@@ -80,7 +80,7 @@ class ExclusaoApagaTudoDaEtapa4Test extends BancoDeTeste {
     encontros.parear(lia, rui);
     vetos.vetar(ParDeContas.de(lia.id(), antes), MotivoVeto.NAO);
     vetos.vetar(ParDeContas.de(lia.id(), rui.id()), MotivoVeto.SAIDA);
-    inscricoes.inscrever(lia.id(), ENDPOINT, P256DH, AUTH);
+    inscricoes.inscrever(lia.id(), ENDPOINT, P256DH, AUTH, null);
     transacao.executeWithoutResult(status -> avisos.registrar(lia.id(), TipoDePush.COMPATIVEL));
     assertThat(linhasPorTabela(lia.id()))
         .as("antes da exclusão")

@@ -11,6 +11,7 @@ import bipotheking.net.duora.conta.ContaId;
 import bipotheking.net.duora.nucleo.Idioma;
 import bipotheking.net.duora.perfil.ConexaoParaFoto;
 import bipotheking.net.duora.perfil.FotoId;
+import bipotheking.net.duora.perfil.IdiomasFalados;
 import bipotheking.net.duora.perfil.Intencao;
 import bipotheking.net.duora.perfil.Orientacao;
 import bipotheking.net.duora.perfil.Pronomes;
@@ -24,6 +25,7 @@ import java.time.ZoneId;
 import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.hibernate.Session;
 import org.jspecify.annotations.Nullable;
@@ -103,7 +105,9 @@ class ConsultasDaConexaoJpa implements ConsultasDaConexao, ConexaoParaFoto {
       select p.apelido, extract(year from age(:hoje, outra.data_nascimento))::integer as idade,
         p.quer_amizade, p.quer_namoro, p.bio, f.id as foto,
         p.pronomes, p.descricao_pronomes, o.orientacao, o.descricao,
-        exists (select 1 from verificacao_idade v where v.conta_id = outra.id) as verificado
+        exists (select 1 from verificacao_idade v where v.conta_id = outra.id) as verificado,
+        p.fala_ingles, p.fala_portugues,
+        meu.fala_ingles as falo_ingles, meu.fala_portugues as falo_portugues
       from conexao c
       """
           + CONTAS_E_ACL
@@ -112,6 +116,7 @@ class ConsultasDaConexaoJpa implements ConsultasDaConexao, ConexaoParaFoto {
           + "\n"
           + """
           join perfil p on p.conta_id = outra.id
+          left join perfil meu on meu.conta_id = :conta
           left join foto f on f.conta_id = outra.id and f.estado = 'APROVADA'
           left join orientacao o on o.conta_id = outra.id and o.mostrar
           where c.id = :conexao and
@@ -249,6 +254,11 @@ class ConsultasDaConexaoJpa implements ConsultasDaConexao, ConexaoParaFoto {
     }
     @Nullable String pronomes = (String) linha[6];
     @Nullable String orientacao = (String) linha[8];
+    IdiomasFalados idiomas = IdiomasFalados.deColunas((Boolean) linha[11], (Boolean) linha[12]);
+    Set<Idioma> emComum =
+        linha[13] == null
+            ? Set.of()
+            : idiomas.emComum(IdiomasFalados.deColunas((Boolean) linha[13], (Boolean) linha[14]));
     return new PerfilDaConexao(
         (String) linha[0],
         ((Number) linha[1]).intValue(),
@@ -265,7 +275,9 @@ class ConsultasDaConexaoJpa implements ConsultasDaConexao, ConexaoParaFoto {
             : orientacao.equals("OUTRA")
                 ? (String) linha[9]
                 : Orientacao.valueOf(orientacao).rotulo().em(idioma),
-        (Boolean) linha[10]);
+        (Boolean) linha[10],
+        idiomas.valores(),
+        emComum);
   }
 
   private static @Nullable String foto(@Nullable Object id) {

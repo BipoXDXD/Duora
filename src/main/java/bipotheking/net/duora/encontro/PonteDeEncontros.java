@@ -56,7 +56,7 @@ class PonteDeEncontros implements AberturaDeEncontro, OcupacaoDeEncontros {
     ParticipantePublico b = participante(par.b());
     String id =
         salas.criarPareada(
-            par.a(), a.apelido(), a.fotoEleita(), par.b(), b.apelido(), b.fotoEleita(), cenario);
+            par.a(), a.apelido(), a.cartao(), par.b(), b.apelido(), b.cartao(), cenario);
     return new EncontroAberto(id, cenario.id(), par.a(), par.b());
   }
 
@@ -72,7 +72,7 @@ class PonteDeEncontros implements AberturaDeEncontro, OcupacaoDeEncontros {
     Cenario cenario = cenario(cenarioId);
     ParticipantePublico dados = participante(criador);
     Encontros.Privada privada =
-        salas.criarPrivada(criador, dados.apelido(), dados.fotoEleita(), cenario);
+        salas.criarPrivada(criador, dados.apelido(), dados.cartao(), cenario);
     return new ConvitePrivado(privada.id(), privada.convite().valor(), cenario.id());
   }
 
@@ -86,7 +86,7 @@ class PonteDeEncontros implements AberturaDeEncontro, OcupacaoDeEncontros {
     Cenario cenario = cenario(cenarioId);
     ParticipantePublico dados = participante(criador);
     Encontros.Privada privada =
-        salas.criarPrivadaNaTransacao(criador, dados.apelido(), dados.fotoEleita(), cenario);
+        salas.criarPrivadaNaTransacao(criador, dados.apelido(), dados.cartao(), cenario);
     return new ConvitePrivado(privada.id(), privada.convite().valor(), cenario.id());
   }
 
@@ -101,7 +101,7 @@ class PonteDeEncontros implements AberturaDeEncontro, OcupacaoDeEncontros {
   public EncontroAberto entrarPrivado(String convite, ContaId convidado) {
     ParticipantePublico dados = participante(convidado);
     Encontros.EntradaPrivada entrada =
-        salas.entrarPrivado(convite, convidado, dados.apelido(), dados.fotoEleita());
+        salas.entrarPrivado(convite, convidado, dados.apelido(), dados.cartao());
     return new EncontroAberto(entrada.id(), entrada.cenario().id(), entrada.criador(), convidado);
   }
 
@@ -109,8 +109,7 @@ class PonteDeEncontros implements AberturaDeEncontro, OcupacaoDeEncontros {
   public EncontroAberto entrarPrivadoPorId(String encontroId, ContaId criador, ContaId convidado) {
     ParticipantePublico dados = participante(convidado);
     Encontros.EntradaPrivada entrada =
-        salas.entrarPrivadoPorId(
-            encontroId, criador, convidado, dados.apelido(), dados.fotoEleita());
+        salas.entrarPrivadoPorId(encontroId, criador, convidado, dados.apelido(), dados.cartao());
     return new EncontroAberto(entrada.id(), entrada.cenario().id(), entrada.criador(), convidado);
   }
 
@@ -176,7 +175,7 @@ class PonteDeEncontros implements AberturaDeEncontro, OcupacaoDeEncontros {
         .orElseThrow(() -> new IllegalArgumentException("Cenário desconhecido: " + cenarioId));
   }
 
-  private record ParticipantePublico(Apelido apelido, Optional<FotoId> fotoEleita) {}
+  private record ParticipantePublico(Apelido apelido, Cartao cartao) {}
 
   private ParticipantePublico participante(ContaId conta) {
     PerfilPublico perfil =
@@ -184,6 +183,7 @@ class PonteDeEncontros implements AberturaDeEncontro, OcupacaoDeEncontros {
             .publico(conta)
             .orElseThrow(() -> new IllegalStateException("Conta sem perfil público: " + conta));
     Optional<FotoId> fotoEleita = perfil.fotoBorradaUrl().flatMap(UrlDaFoto::idDeBorrada);
-    return new ParticipantePublico(Apelido.de(perfil.apelido()), fotoEleita);
+    return new ParticipantePublico(
+        Apelido.de(perfil.apelido()), new Cartao(fotoEleita, Optional.of(perfil.idiomas())));
   }
 }

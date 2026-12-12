@@ -2,6 +2,7 @@ package bipotheking.net.duora.pareamento;
 
 import bipotheking.net.duora.conta.ContaId;
 import bipotheking.net.duora.perfil.CelulaGeohash;
+import bipotheking.net.duora.perfil.IdiomasFalados;
 import bipotheking.net.duora.perfil.PerfilDeFila;
 import bipotheking.net.duora.perfil.Preferencias;
 import java.time.Instant;
@@ -18,19 +19,27 @@ public record Candidato(
     int idade,
     Preferencias preferencias,
     Optional<CelulaGeohash> celula,
-    boolean deTeste) {
+    boolean deTeste,
+    IdiomasFalados idiomas) {
 
   public Candidato {
     Objects.requireNonNull(conta, "conta");
     Objects.requireNonNull(entrouEm, "entrouEm");
     Objects.requireNonNull(preferencias, "preferencias");
     Objects.requireNonNull(celula, "celula");
+    Objects.requireNonNull(idiomas, "idiomas");
   }
 
   /** O candidato que entrou na fila em {@code entrouEm}, com o perfil lido para a fila. */
   public static Candidato de(ContaId conta, Instant entrouEm, PerfilDeFila perfil) {
     return new Candidato(
-        conta, entrouEm, perfil.idade(), perfil.preferencias(), perfil.celula(), perfil.deTeste());
+        conta,
+        entrouEm,
+        perfil.idade(),
+        perfil.preferencias(),
+        perfil.celula(),
+        perfil.deTeste(),
+        perfil.idiomas());
   }
 
   @Override

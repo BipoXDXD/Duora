@@ -1,5 +1,6 @@
 package bipotheking.net.duora.conexao.infra;
 
+import bipotheking.net.duora.notificacao.HorarioDosAvisos;
 import bipotheking.net.duora.retencao.Lotes;
 import bipotheking.net.duora.retencao.PoliticaDeRetencao;
 import java.time.Duration;
@@ -39,7 +40,7 @@ class RetencaoDeAvisos implements PoliticaDeRetencao {
     }
     Lotes.apagarAteAcabar(() -> coordenacao.apagarCoberturasResolvidas());
     Lotes.apagarAteAcabar(() ->
-        coordenacao.apagarCotasAntigas(limite.atZone(CoordenacaoDeAvisosJpa.FUSO).toLocalDate()));
+        coordenacao.apagarCotasAntigas(limite.atZone(HorarioDosAvisos.FUSO_PADRAO).toLocalDate()));
     return Lotes.apagarAteAcabar(() -> coordenacao.apagarTerminais(limite));
   }
 

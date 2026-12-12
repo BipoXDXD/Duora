@@ -6,20 +6,23 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * O que qualquer conta vê de outra no encontro: apelido, foto borrada, pronomes e o selo de
- * verificação. Nunca bio, idade, intenções, gênero, interesses, orientação nem localização.
+ * O que qualquer conta vê de outra no encontro: apelido, foto borrada, pronomes, o selo de
+ * verificação e os idiomas que ela fala. Nunca bio, idade, intenções, gênero, interesses,
+ * orientação nem localização.
  */
 public record PerfilPublico(
     ContaId conta,
     String apelido,
     Optional<String> fotoBorradaUrl,
     Optional<TextoPorIdioma> pronomes,
-    boolean verificado) {
+    boolean verificado,
+    IdiomasFalados idiomas) {
 
   public PerfilPublico {
     Objects.requireNonNull(conta, "conta");
     Objects.requireNonNull(apelido, "apelido");
     Objects.requireNonNull(fotoBorradaUrl, "fotoBorradaUrl");
     Objects.requireNonNull(pronomes, "pronomes");
+    Objects.requireNonNull(idiomas, "idiomas");
   }
 }

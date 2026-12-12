@@ -29,7 +29,8 @@ class FichasJdbc implements LeituraDePerfis {
   private static final String CONSULTA =
       """
       select p.conta_id, p.apelido, p.pronomes, p.descricao_pronomes, p.quer_amizade,
-          p.quer_namoro, p.bio, p.versao, p.pausada_em is not null as pausada,
+          p.quer_namoro, p.bio, p.fala_ingles, p.fala_portugues, p.versao,
+          p.pausada_em is not null as pausada,
           pr.idade_minima, pr.idade_maxima, pr.raio, pr.raio_obrigatorio,
           n.genero, n.descricao_genero, n.interesses,
           o.orientacao, o.descricao, o.mostrar, o.consentida_em,

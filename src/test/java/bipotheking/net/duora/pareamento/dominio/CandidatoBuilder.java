@@ -1,23 +1,27 @@
 package bipotheking.net.duora.pareamento.dominio;
 
 import bipotheking.net.duora.conta.ContaId;
+import bipotheking.net.duora.nucleo.Idioma;
 import bipotheking.net.duora.pareamento.Candidato;
 import bipotheking.net.duora.perfil.CelulaGeohash;
 import bipotheking.net.duora.perfil.FaixaEtaria;
 import bipotheking.net.duora.perfil.Genero;
+import bipotheking.net.duora.perfil.IdiomasFalados;
 import bipotheking.net.duora.perfil.Intencao;
 import bipotheking.net.duora.perfil.Preferencias;
 import bipotheking.net.duora.perfil.Raio;
 import java.time.Instant;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Monta {@link Candidato} para os testes do pareamento. O padrão é uma conta real de 28 anos, só
- * amizade, qualquer idade, sem limite de distância, sem célula e na fila desde {@link #T0}.
+ * Monta {@link Candidato} para os testes do pareamento. O padrão é uma conta real de 28 anos, que
+ * fala português, só amizade, qualquer idade, sem limite de distância, sem célula e na fila desde
+ * {@link #T0}.
  */
 public final class CandidatoBuilder {
 
@@ -34,6 +38,7 @@ public final class CandidatoBuilder {
   private Set<Genero> generosBuscados = EnumSet.noneOf(Genero.class);
   private @Nullable CelulaGeohash celula;
   private boolean deTeste;
+  private IdiomasFalados idiomas = IdiomasFalados.de(List.of(Idioma.PT));
 
   private CandidatoBuilder(ContaId conta) {
     this.conta = conta;
@@ -93,6 +98,11 @@ public final class CandidatoBuilder {
     return this;
   }
 
+  public CandidatoBuilder falando(Idioma... valores) {
+    idiomas = IdiomasFalados.de(List.of(valores));
+    return this;
+  }
+
   public CandidatoBuilder deTeste() {
     deTeste = true;
     return this;
@@ -108,6 +118,6 @@ public final class CandidatoBuilder {
             Optional.ofNullable(generoProprio),
             generosBuscados);
     return new Candidato(
-        conta, entrouEm, idade, preferencias, Optional.ofNullable(celula), deTeste);
+        conta, entrouEm, idade, preferencias, Optional.ofNullable(celula), deTeste, idiomas);
   }
 }

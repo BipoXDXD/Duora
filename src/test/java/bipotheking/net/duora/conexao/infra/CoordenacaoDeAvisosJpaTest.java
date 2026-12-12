@@ -43,10 +43,12 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
@@ -537,12 +539,73 @@ class CoordenacaoDeAvisosJpaTest extends BancoDeTeste {
     }
   }
 
+  @ParameterizedTest(name = "{0} às {1} → sai: {2}")
+  @CsvSource(
+      nullValues = "nulo",
+      value = {
+        "nulo, 2026-12-05T10:59:59Z, false",
+        "nulo, 2026-12-05T11:00:00Z, true",
+        "nulo, 2026-12-06T00:59:59Z, true",
+        "nulo, 2026-12-06T01:00:00Z, false",
+        "America/New_York, 2026-12-05T12:59:59Z, false",
+        "America/New_York, 2026-12-05T13:00:00Z, true",
+        "Europe/Lisbon, 2026-12-05T21:59:59Z, true",
+        "Europe/Lisbon, 2026-12-05T22:00:00Z, false",
+        "Pacific/Auckland, 2026-12-05T18:59:59Z, false",
+        "Pacific/Auckland, 2026-12-05T19:00:00Z, true",
+        "Marte/Olympus, 2026-12-05T11:00:00Z, true"
+      })
+  void mensagemSegueOFusoDaPessoa(@Nullable String fuso, Instant agora, boolean sai) {
+    var c = cenario();
+    noFuso(c.destino(), fuso);
+    doReturn(agora).when(coordenacao).agoraDoBanco();
+    UUID id = mensagem(c, agora);
+    var claim = porta.reivindicar(id).reserva().orElseThrow();
+
+    assertThat(porta.autorizarDespacho(id, claim.token()).situacao())
+        .isEqualTo(sai ? SituacaoDoDespacho.LIBERADO : SituacaoDoDespacho.TERMINAL);
+  }
+
+  /** 19h de 5/12 em São Paulo já é 11h de 6/12 em Auckland: cada pessoa na sua hora. */
+  @ParameterizedTest(name = "{0} às {1} → lembretes: {2}")
+  @CsvSource(
+      nullValues = "nulo",
+      value = {
+        "nulo, 2026-12-05T21:00:00Z, 0",
+        "nulo, 2026-12-05T22:00:00Z, 1",
+        "nulo, 2026-12-05T23:00:00Z, 0",
+        "Europe/Lisbon, 2026-12-05T19:00:00Z, 1",
+        "Europe/Lisbon, 2026-12-05T22:00:00Z, 0",
+        "Asia/Kolkata, 2026-12-06T14:00:00Z, 1",
+        "Pacific/Auckland, 2026-12-06T06:00:00Z, 1"
+      })
+  void lembreteSaiNaHoraDas19DaPessoa(@Nullable String fuso, Instant agora, int lembretesDoDia) {
+    var c = cenario();
+    noFuso(c.destino(), fuso);
+    envelhecerConexoes();
+    doReturn(agora).when(coordenacao).agoraDoBanco();
+
+    new bipotheking.net.duora.conexao.ManipuladorDeLembrete(lembretes).preparar();
+
+    assertThat(contar("lembrete_conversa_dia")).isEqualTo(lembretesDoDia);
+  }
+
   @Test
-  void fronteirasDoSilencioSaoDeterministicasNoFusoDaPessoa() {
-    assertThat(CoordenacaoDeAvisosJpa.silencio(Instant.parse("2026-12-05T10:59:59Z"))).isTrue();
-    assertThat(CoordenacaoDeAvisosJpa.silencio(Instant.parse("2026-12-05T11:00:00Z"))).isFalse();
-    assertThat(CoordenacaoDeAvisosJpa.silencio(Instant.parse("2026-12-06T00:59:59Z"))).isFalse();
-    assertThat(CoordenacaoDeAvisosJpa.silencio(Instant.parse("2026-12-06T01:00:00Z"))).isTrue();
+  void quotaDoLembreteSegueODiaDaPessoa() {
+    var c = cenario();
+    noFuso(c.destino(), "Pacific/Auckland");
+    envelhecerConexoes();
+    Instant manhaLa = Instant.parse("2026-12-05T20:00:00Z");
+    doReturn(manhaLa).when(coordenacao).agoraDoBanco();
+
+    assertThat(
+            porta.reservarLembrete(
+                c.destino().valor(), List.of(primeira(c)), LocalDate.of(2026, 12, 5), manhaLa))
+        .isFalse();
+    assertThat(
+            porta.reservarLembrete(
+                c.destino().valor(), List.of(primeira(c)), LocalDate.of(2026, 12, 6), manhaLa))
+        .isTrue();
   }
 
   @Test
@@ -550,6 +613,7 @@ class CoordenacaoDeAvisosJpaTest extends BancoDeTeste {
     var a = cenario();
     cenario(a.destino());
     envelhecerConexoes();
+    doReturn(Instant.parse("2026-12-05T22:00:00Z")).when(coordenacao).agoraDoBanco();
     var job = new bipotheking.net.duora.conexao.ManipuladorDeLembrete(lembretes);
     job.preparar();
     job.preparar();
@@ -825,6 +889,13 @@ class CoordenacaoDeAvisosJpaTest extends BancoDeTeste {
                 .single())
         .isEqualTo("INCERTO");
     assertThat(contar("aviso_conversa_cadencia")).isOne();
+  }
+
+  private void noFuso(ContaId conta, @Nullable String fuso) {
+    jdbc.sql("update push_inscricao set fuso = :fuso where conta_id = :conta")
+        .param("fuso", fuso)
+        .param("conta", conta.valor())
+        .update();
   }
 
   private void envelhecerConexoes() {

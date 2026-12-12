@@ -47,7 +47,9 @@ class PushController {
     }
   }
 
-  record InscricaoJson(@Nullable String endpoint, @Nullable ChavesJson chaves) {
+  /** O {@code fuso} (nome IANA) é opcional: a página aberta antes dele existir não o manda. */
+  record InscricaoJson(
+      @Nullable String endpoint, @Nullable ChavesJson chaves, @Nullable String fuso) {
 
     @Override
     public String toString() {
@@ -83,7 +85,7 @@ class PushController {
     if (chaves == null) {
       throw CodigoPush.INSCRICAO_INVALIDA.erro();
     }
-    inscricoes.inscrever(conta, corpo.endpoint(), chaves.p256dh(), chaves.auth());
+    inscricoes.inscrever(conta, corpo.endpoint(), chaves.p256dh(), chaves.auth(), corpo.fuso());
   }
 
   /** Idempotente: endpoint desconhecido ou de outra conta também é 204, sem apagar nada. */
