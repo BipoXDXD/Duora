@@ -21,7 +21,8 @@ import org.springframework.test.annotation.DirtiesContext;
 
 /**
  * Num 4G lento a página mostra o título e o céu antes de o JS chegar, não uma tela em branco: o
- * esqueleto estático do index.html pinta sozinho, e o React o substitui depois.
+ * esqueleto estático do index.html pinta sozinho, e o React o substitui depois. O esqueleto é um
+ * só, em inglês: o idioma da página chega com o JS.
  */
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -50,8 +51,7 @@ class PrimeiraPinturaIT {
 
       assertThat(
               page.getByRole(
-                  AriaRole.HEADING,
-                  new Page.GetByRoleOptions().setName("Antes da primeira estrela")))
+                  AriaRole.HEADING, new Page.GetByRoleOptions().setName("Before the first star")))
           .isVisible(new LocatorAssertions.IsVisibleOptions().setTimeout(ESPERA_MS));
       Locator ceu = page.locator(".cena > .ceu");
       assertThat(ceu).isVisible(new LocatorAssertions.IsVisibleOptions().setTimeout(ESPERA_MS));

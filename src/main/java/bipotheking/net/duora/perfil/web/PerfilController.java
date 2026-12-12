@@ -2,8 +2,10 @@ package bipotheking.net.duora.perfil.web;
 
 import bipotheking.net.duora.conta.ContaAtual;
 import bipotheking.net.duora.conta.ContaId;
+import bipotheking.net.duora.nucleo.Idioma;
 import bipotheking.net.duora.perfil.FotoDoTitular;
 import bipotheking.net.duora.perfil.FotosDoPerfil;
+import bipotheking.net.duora.perfil.IdiomasFalados;
 import bipotheking.net.duora.perfil.Intencao;
 import bipotheking.net.duora.perfil.Pendencia;
 import bipotheking.net.duora.perfil.Perfis;
@@ -17,8 +19,11 @@ import bipotheking.net.duora.perfil.dominio.EdicaoDoPerfil;
 import bipotheking.net.duora.perfil.dominio.Intencoes;
 import bipotheking.net.duora.perfil.dominio.Perfil;
 import bipotheking.net.duora.perfil.dominio.PronomesEscolhidos;
+import bipotheking.net.duora.web.IdiomaDoPedido;
+import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import org.jspecify.annotations.Nullable;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -41,18 +46,22 @@ class PerfilController {
     this.fotos = fotos;
   }
 
-  /** Campo ausente chega nulo; o domínio recusa com o código do contrato. */
+  /**
+   * Campo ausente chega nulo; o domínio recusa com o código do contrato. Só {@code idiomasFalados}
+   * pode faltar: a página aberta antes dele existir continua salvando.
+   */
   record EdicaoDoPerfilJson(
       @Nullable Long versao,
       @Nullable String apelido,
       @Nullable Pronomes pronomes,
       @Nullable String descricaoPronomes,
       @Nullable List<Intencao> intencoes,
-      @Nullable String bio) {}
+      @Nullable String bio,
+      @Nullable List<Idioma> idiomasFalados) {}
 
   /**
-   * O perfil como o front o lê. Sem perfil: nulos, {@code []}, {@code ""}, {@code false}, {@code
-   * false} e {@code ["PERFIL"]}; a foto vem de qualquer jeito.
+   * O perfil como o front o lê. Sem perfil: nulos, {@code []}, {@code ""}, {@code []}, {@code
+   * false}, {@code false} e {@code ["PERFIL"]}; a foto vem de qualquer jeito.
    */
   record PerfilJson(
       @Nullable Long versao,
@@ -61,6 +70,7 @@ class PerfilController {
       @Nullable String descricaoPronomes,
       List<Intencao> intencoes,
       String bio,
+      List<Idioma> idiomasFalados,
       boolean pausada,
       boolean prontoParaFila,
       List<Pendencia> pendencias,
@@ -70,7 +80,7 @@ class PerfilController {
       List<Pendencia> pendencias = List.copyOf(prontidao.pendencias());
       if (perfil == null) {
         return new PerfilJson(
-            null, null, null, null, List.of(), "", false, false, pendencias, foto);
+            null, null, null, null, List.of(), "", List.of(), false, false, pendencias, foto);
       }
       EdicaoDoPerfil dados = perfil.dados();
       Optional<PronomesEscolhidos> pronomes = dados.pronomes();
@@ -81,6 +91,7 @@ class PerfilController {
           pronomes.flatMap(PronomesEscolhidos::descricao).map(DescricaoCurta::valor).orElse(null),
           List.copyOf(dados.intencoes().valores()),
           dados.bio().valor(),
+          List.copyOf(dados.idiomas().valores()),
           prontidao.pausada(),
           prontidao.prontoParaFila(),
           pendencias,
@@ -94,14 +105,33 @@ class PerfilController {
   }
 
   @PutMapping
-  PerfilJson salvar(@ContaAtual ContaId conta, @RequestBody EdicaoDoPerfilJson corpo) {
+  PerfilJson salvar(
+      @ContaAtual ContaId conta,
+      @RequestBody EdicaoDoPerfilJson corpo,
+      HttpServletRequest request) {
     EdicaoDoPerfil dados =
         new EdicaoDoPerfil(
             Apelido.de(corpo.apelido()),
             PronomesEscolhidos.de(corpo.pronomes(), corpo.descricaoPronomes()),
             Intencoes.de(corpo.intencoes()),
-            Bio.de(corpo.bio()));
+            Bio.de(corpo.bio()),
+            idiomas(conta, corpo, request));
     return corpo(conta, servico.salvar(conta, corpo.versao(), dados));
+  }
+
+  /**
+   * Sem o campo, fica o que está gravado e, no perfil novo, o idioma do pedido. Uma edição que
+   * chegue entre esta leitura e a gravação muda a versão, e a gravação é recusada.
+   */
+  private IdiomasFalados idiomas(
+      ContaId conta, EdicaoDoPerfilJson corpo, HttpServletRequest request) {
+    if (corpo.idiomasFalados() != null) {
+      return IdiomasFalados.de(corpo.idiomasFalados());
+    }
+    return servico
+        .meu(conta)
+        .map(perfil -> perfil.dados().idiomas())
+        .orElseGet(() -> new IdiomasFalados(Set.of(IdiomaDoPedido.de(request))));
   }
 
   private PerfilJson corpo(ContaId conta, @Nullable Perfil perfil) {

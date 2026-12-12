@@ -115,7 +115,7 @@ class VerificacaoController {
             corpo.finalidadeOuSelfie(),
             Boolean.TRUE.equals(corpo.consentimentoBiometrico()),
             corpo.versaoConsentimento(),
-            IdiomaDoPedido.de(request));
+            IdiomaDoPedido.doTextoLido(request));
     HttpHeaders cabecalhos = new HttpHeaders();
     cabecalhos.setDate(relogio.millis());
     return ResponseEntity.status(HttpStatus.CREATED)

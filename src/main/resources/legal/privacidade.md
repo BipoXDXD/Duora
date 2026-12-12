@@ -1,5 +1,5 @@
 ---
-versao: 2026-12-12
+versao: 2026-12-13
 ---
 
 # Política de privacidade
@@ -14,16 +14,18 @@ O controlador dos dados é o responsável pelo Duora. Para dúvidas e pedidos so
 
 - **E-mail e nascimento:** acesso, avisos e confirmação de idade mínima de 18 anos. Nascimento não é público.
 - **Aceites:** versão e data dos termos, desta política e do consentimento biométrico.
+- **Idioma do site:** guardado na conta para seus e-mails e avisos.
 - **Apelido, intenção, bio e pronomes opcionais:** apresentação nos encontros.
+- **Idiomas que você fala:** para o pareamento; a outra pessoa vê no seu cartão.
 - **Busca:** idade e raio escolhidos, para selecionar pessoas compatíveis.
 - **Foto:** reprocessada sem metadados e moderada. A Amazon Web Services, nos Estados Unidos, recebe cópia para análise, sem armazená-la. Sinalização ou falha exige revisão humana. Conexões veem a versão nítida; demais pessoas, borrada.
 - **Gênero e quem quer conhecer:** dados sensíveis, com consentimento, só para pareamento, nunca exibidos. Desligar namoro ou apagar esses dados remove-os.
 - **Orientação:** opcional e sensível, com consentimento; não participa do pareamento e só conexões veem, se você permitir.
 - **Localização:** com consentimento, guardamos área de cerca de 5 km, descartando coordenadas exatas; exibimos faixas de distância.
-- **Fila e pareamento:** usamos idade, intenções, ajustes de busca, dados de namoro (com seu consentimento) e a área de cerca de 5 km para achar alguém compatível. Nada disso é copiado para a fila.
+- **Fila e pareamento:** usamos idade, idiomas, intenções, ajustes de busca, dados de namoro (com seu consentimento) e a área de cerca de 5 km para achar alguém compatível. Nada disso é copiado para a fila.
 - **Sala e conexões:** apelidos, assentos, reservas, contatos, sessões e chaves de repetição mantêm a continuidade com segurança. Convite reapresentável fica em claro; credencial de assento, só como resumo criptográfico.
 - **Chat, denúncias e bloqueios:** encontro e proteção. Em conexões, texto persistente; avisos trazem só referências atuais.
-- **Avisos no navegador:** opcionais para compatibilidade e mensagens; guardamos só o endereço de entrega, sem nome, foto ou texto.
+- **Avisos no navegador:** opcionais para compatibilidade e mensagens; guardamos só o endereço de entrega e o fuso horário, para não avisar de madrugada, sem nome, foto ou texto.
 
 ## Verificação de idade
 
@@ -99,7 +101,7 @@ Por obrigação legal (Marco Civil da Internet), IP, porta e horário de login/r
 
 ## Cookies e denúncia sem conta
 
-Usamos dois cookies essenciais (sessão e assento no terraço), sem publicidade ou análise. Qualquer pessoa, mesmo sem conta, pode denunciar em `/denunciar`.
+Usamos três cookies essenciais (sessão, assento no terraço e idioma do site), sem publicidade ou análise. Qualquer pessoa, mesmo sem conta, pode denunciar em `/denunciar`.
 
 ## Incidentes de segurança
 

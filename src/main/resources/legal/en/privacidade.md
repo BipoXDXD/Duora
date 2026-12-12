@@ -1,5 +1,5 @@
 ---
-versao: 2026-12-12
+versao: 2026-12-13
 ---
 
 # Privacy Policy
@@ -14,16 +14,18 @@ The data controller is the person responsible for Duora. For questions and reque
 
 - **Email and date of birth:** sign-in, notices, and confirming the minimum age of 18. Your date of birth isn't public.
 - **Acceptances:** version and date of the terms, this policy, and the biometric consent.
+- **Site language:** kept in your account for your emails and notifications.
 - **Nickname, what you're looking for, bio, and optional pronouns:** how you're introduced in hangouts.
+- **Languages you speak:** for matching; the other person sees them on your card.
 - **Search:** the age range and distance you choose, to find compatible people.
 - **Photo:** reprocessed without metadata and moderated. Amazon Web Services, in the United States, receives a copy to analyze and doesn't store it. If the photo is flagged or the analysis fails, a person has to review it. Connections see the sharp version; everyone else sees it blurred.
 - **Gender and who you want to meet:** sensitive data, used with your consent, only for matching, and never shown. Turning off dating or erasing this data removes it.
 - **Orientation:** optional and sensitive, used with your consent; it plays no part in matching, and only connections see it, if you allow it.
 - **Location:** with your consent, we keep an area about 5 km (3 mi) wide and discard the exact coordinates; we show distance ranges.
-- **Queue and matching:** we use age, what you're looking for, search settings, dating details (with your consent), and the area about 5 km (3 mi) wide to find someone compatible. None of this is copied to the queue.
+- **Queue and matching:** we use age, languages, what you're looking for, search settings, dating details (with your consent), and the area about 5 km (3 mi) wide to find someone compatible. None of this is copied to the queue.
 - **Room and connections:** nicknames, seats, reservations, contacts, sessions, and keys that prevent repeated requests keep things running safely. An invite that can be shown again is stored as plain text; a seat credential, only as a cryptographic hash.
 - **Chat, reports, and blocks:** for the hangout and for protection. In connections, text is kept; notifications carry only current references.
-- **Browser notifications:** optional, for compatible people and messages; we keep only the delivery address, with no name, photo, or text.
+- **Browser notifications:** optional, for compatible people and messages; we keep only the delivery address and your time zone (so we don't notify you at night), never a name, photo, or text.
 
 ## Age verification
 
@@ -99,7 +101,7 @@ Because of a legal obligation (Brazil's internet law, the Marco Civil da Interne
 
 ## Cookies and reports without an account
 
-We use two essential cookies (session and terrace seat), with no advertising or analytics. Anyone, even without an account, can send a report at `/denunciar`.
+We use three essential cookies (session, terrace seat, and site language), with no advertising or analytics. Anyone, even without an account, can send a report at `/denunciar`.
 
 ## Security incidents
 

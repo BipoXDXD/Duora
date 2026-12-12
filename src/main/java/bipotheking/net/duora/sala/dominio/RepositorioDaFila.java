@@ -7,6 +7,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 /** A fila de espera (tabela {@code fila_espera}, V53). */
@@ -34,6 +35,13 @@ public interface RepositorioDaFila {
    * de 1; 0 se ela não está esperando.
    */
   int posicaoDe(ContaId conta);
+
+  /**
+   * Das contas pedidas que ainda esperam, as que não têm na fila, esperando, nenhuma outra do mesmo
+   * grupo (contas de teste ou reais) que fale um idioma delas. Uma consulta só para o lote. Vetos e
+   * preferências não contam: a resposta não deixa ninguém descobrir o que outra pessoa escolheu.
+   */
+  Set<ContaId> semGenteDoIdioma(Collection<ContaId> contas);
 
   /** Quem ainda espera e entrou até {@code limite}, por ordem de chegada. */
   List<EntradaNaFila> esperandoDesde(Instant limite);

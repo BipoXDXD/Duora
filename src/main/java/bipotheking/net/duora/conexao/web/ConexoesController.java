@@ -8,6 +8,7 @@ import bipotheking.net.duora.conexao.PerfilDaConexao;
 import bipotheking.net.duora.conta.ContaAtual;
 import bipotheking.net.duora.conta.SessaoAtiva;
 import bipotheking.net.duora.web.IdiomaDoPedido;
+import bipotheking.net.duora.web.PaginaAntiga;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import java.util.UUID;
@@ -27,10 +28,12 @@ class ConexoesController {
 
   private final Conexoes conexoes;
   private final ConsultasDaConexao consultas;
+  private final PaginaAntiga paginaAntiga;
 
-  ConexoesController(Conexoes conexoes, ConsultasDaConexao consultas) {
+  ConexoesController(Conexoes conexoes, ConsultasDaConexao consultas, PaginaAntiga paginaAntiga) {
     this.conexoes = conexoes;
     this.consultas = consultas;
+    this.paginaAntiga = paginaAntiga;
   }
 
   @GetMapping
@@ -42,11 +45,13 @@ class ConexoesController {
   }
 
   @GetMapping("/{id}/perfil")
-  PerfilDaConexao perfil(
+  Object perfil(
       @ContaAtual SessaoAtiva sessao, @PathVariable String id, HttpServletRequest request) {
-    return consultas
-        .perfil(uuid(id), sessao.conta(), IdiomaDoPedido.de(request))
-        .orElseThrow(CodigoConexao.CONEXAO_INEXISTENTE::erro);
+    PerfilDaConexao perfil =
+        consultas
+            .perfil(uuid(id), sessao.conta(), IdiomaDoPedido.de(request))
+            .orElseThrow(CodigoConexao.CONEXAO_INEXISTENTE::erro);
+    return paginaAntiga.corpoPara(request, perfil, "idiomasFalados", "idiomasEmComum");
   }
 
   @DeleteMapping("/{id}")

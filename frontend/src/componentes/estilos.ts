@@ -70,6 +70,10 @@ export const TITULO_DA_CASCA = "m-0 font-titulo font-semibold text-[2rem] leadin
 /** Elemento focado por script (título na chegada, aviso, alerta): sem o anel quando o foco não veio do teclado. */
 export const FOCAVEL_POR_SCRIPT = "focus:not-focus-visible:[outline:none]";
 
+/** Link discreto do rodapé e do seletor de idioma, com alvo de toque de 44 px. */
+export const LINK_DO_RODAPE =
+  "inline-flex items-center min-h-[44px] text-texto-2 underline underline-offset-3 hover:text-marfim [transition:color_var(--transicao)]";
+
 /** Link para o próximo passo numa tela da casca; sem margem, que cada tela dá a sua. */
 export const LINK_DE_ACAO = [
   "inline-flex items-center min-h-[44px] text-ambar text-[1.0625rem] font-semibold underline underline-offset-4",

@@ -20,6 +20,7 @@ import bipotheking.net.duora.game.Peca;
 import bipotheking.net.duora.game.Recusa;
 import bipotheking.net.duora.game.Regras;
 import bipotheking.net.duora.perfil.FotoId;
+import bipotheking.net.duora.perfil.IdiomasFalados;
 import bipotheking.net.duora.perfil.UrlDaFoto;
 import bipotheking.net.duora.sala.CodigoSala;
 import java.time.Clock;
@@ -76,6 +77,7 @@ final class Encontro {
   private final @Nullable Instant terminaEm;
   private final @Nullable Persistidor persistidor;
   private final Map<ContaId, Optional<FotoId>> fotosEleitas;
+  private final Map<ContaId, IdiomasFalados> idiomasFalados;
   private final Set<Assento> consentimentoDeImagens;
   private FaseDoEncontro faseNativa;
   private boolean avisoFinalEnviado;
@@ -144,6 +146,7 @@ final class Encontro {
     this.terminaEm = null;
     this.persistidor = null;
     this.fotosEleitas = Map.of();
+    this.idiomasFalados = Map.of();
     this.consentimentoDeImagens = Set.of();
     this.faseNativa =
         tipo == Tipo.PAREADA || reservado != null
@@ -170,6 +173,7 @@ final class Encontro {
     this.terminaEm = null;
     this.persistidor = null;
     this.fotosEleitas = Map.of();
+    this.idiomasFalados = Map.of();
     this.consentimentoDeImagens = Set.of();
     this.avisoFinalEnviado = false;
     this.reservado = conteudo.reservado() == null ? null : participante(conteudo.reservado());
@@ -221,6 +225,12 @@ final class Encontro {
     Map<ContaId, Optional<FotoId>> fotos = new HashMap<>();
     gravado.participantes().values().forEach(p -> fotos.put(p.conta(), p.fotoEleita()));
     this.fotosEleitas = Map.copyOf(fotos);
+    Map<ContaId, IdiomasFalados> idiomas = new HashMap<>();
+    gravado
+        .participantes()
+        .values()
+        .forEach(p -> p.idiomas().ifPresent(falados -> idiomas.put(p.conta(), falados)));
+    this.idiomasFalados = Map.copyOf(idiomas);
     this.consentimentoDeImagens = EnumSet.noneOf(Assento.class);
     this.consentimentoDeImagens.addAll(gravado.consentimentoDeImagens());
     this.ultimaFasePersistida = gravado.faseDoEncontro();
@@ -1281,7 +1291,8 @@ final class Encontro {
         encontroId(),
         visaoEncontro(quem, agora),
         fotoBorradaDoParceiro(atual, quem.parceiro()),
-        visaoImagens(quem));
+        visaoImagens(quem),
+        idiomasDoParceiro(atual, quem).orElse(null));
   }
 
   private Visao.@Nullable VisaoImagens visaoImagens(Assento quem) {
@@ -1304,6 +1315,22 @@ final class Encontro {
         .flatMap(conta -> fotosEleitas.getOrDefault(conta, Optional.empty()))
         .map(UrlDaFoto::borrada)
         .orElse(null);
+  }
+
+  /** Vazio quando falta o idioma de um dos dois: a versão anterior abriu o encontro sem eles. */
+  private Optional<Visao.IdiomasDoParceiro> idiomasDoParceiro(Retrato atual, Assento quem) {
+    return idiomasDe(atual, quem)
+        .flatMap(meus ->
+            idiomasDe(atual, quem.parceiro())
+                .map(dele -> new Visao.IdiomasDoParceiro(dele.valores(), dele.emComum(meus))));
+  }
+
+  private Optional<IdiomasFalados> idiomasDe(Retrato atual, Assento assento) {
+    return atual
+        .participante(assento)
+        .map(Participante::conta)
+        .filter(conta -> !conta.equals(contaRedigida))
+        .map(idiomasFalados::get);
   }
 
   private Visao.@Nullable VisaoEncontro visaoEncontro(Assento quem, Instant agora) {
@@ -1329,7 +1356,9 @@ final class Encontro {
     String apelido = redigir ? "Conta excluída" : p.apelido().valor();
     Optional<FotoId> foto =
         redigir ? Optional.empty() : fotosEleitas.getOrDefault(conta, Optional.empty());
-    return new RetratoGravado.ParticipanteGravado(p.assento(), conta, apelido, foto);
+    Optional<IdiomasFalados> idiomas =
+        redigir ? Optional.empty() : Optional.ofNullable(idiomasFalados.get(conta));
+    return new RetratoGravado.ParticipanteGravado(p.assento(), conta, apelido, foto, idiomas);
   }
 
   private String faseDoEncontro(Retrato r) {

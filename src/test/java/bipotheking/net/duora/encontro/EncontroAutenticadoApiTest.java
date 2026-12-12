@@ -2,7 +2,10 @@ package bipotheking.net.duora.encontro;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -25,6 +28,7 @@ import bipotheking.net.duora.conta.Sessoes;
 import bipotheking.net.duora.eventos.EntregaEspia;
 import bipotheking.net.duora.game.Terraco;
 import bipotheking.net.duora.nucleo.ErroDeNegocio;
+import bipotheking.net.duora.nucleo.Idioma;
 import bipotheking.net.duora.perfil.FotoId;
 import bipotheking.net.duora.perfil.FotosDeTeste;
 import bipotheking.net.duora.perfil.UrlDaFoto;
@@ -429,6 +433,60 @@ class EncontroAutenticadoApiTest extends BancoDeTeste {
     mvc.perform(get(urlBorrada).cookie(cookie(carla))).andExpect(status().isNotFound());
     mvc.perform(get("/api/perfis/{id}", ana.id().valor()).cookie(cookie(carla)))
         .andExpect(status().isNotFound());
+  }
+
+  @Test
+  void parceiroTrazOsIdiomasFaladosEEmComum() throws Exception {
+    ContaDeTeste ana = conta("Ana");
+    ContaDeTeste bia = conta("Bia");
+    contas.falar(ana.id(), Idioma.EN, Idioma.PT);
+    pares.parear(ana, bia);
+    consultar(ana);
+
+    consultar(bia)
+        .andExpect(jsonPath("$.parceiro.idiomasFalados").value(containsInAnyOrder("EN", "PT")))
+        .andExpect(jsonPath("$.parceiro.idiomasEmComum").value(contains("PT")));
+    consultar(ana)
+        .andExpect(jsonPath("$.parceiro.idiomasFalados").value(contains("PT")))
+        .andExpect(jsonPath("$.parceiro.idiomasEmComum").value(contains("PT")));
+  }
+
+  /** Quem convida escolheu a pessoa: o convite privado não exige idioma em comum. */
+  @Test
+  void convitePrivadoSemIdiomaEmComumAbreEMostraOsFalados() throws Exception {
+    ContaDeTeste ana = conta("Ana");
+    ContaDeTeste bia = conta("Bia");
+    contas.falar(bia.id(), Idioma.EN);
+
+    abertura.entrarPrivado(abertura.abrirPrivado(ana.id(), Terraco.ID).convite(), bia.id());
+    consultar(bia);
+
+    consultar(ana)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.parceiro.idiomasFalados").value(contains("EN")))
+        .andExpect(jsonPath("$.parceiro.idiomasEmComum").value(empty()));
+  }
+
+  /** O encontro aberto pela versão anterior não guardou os idiomas: as chaves ficam de fora. */
+  @Test
+  void encontroAbertoPelaVersaoAnteriorOmiteOsIdiomas() throws Exception {
+    ContaDeTeste ana = conta("Ana");
+    ContaDeTeste bia = conta("Bia");
+    pares.parear(ana, bia);
+    consultar(bia);
+    jdbc.sql(
+            """
+            update encontro set estado = jsonb_set(jsonb_set(estado,
+                '{participantes,0}', (estado #> '{participantes,0}') - 'idiomas'),
+                '{participantes,1}', (estado #> '{participantes,1}') - 'idiomas')
+            """)
+        .update();
+
+    consultar(ana)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.parceiro.nome").value("Bia"))
+        .andExpect(jsonPath("$.parceiro.idiomasFalados").doesNotExist())
+        .andExpect(jsonPath("$.parceiro.idiomasEmComum").doesNotExist());
   }
 
   @Test

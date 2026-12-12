@@ -5,11 +5,14 @@ import bipotheking.net.duora.conta.ContaId;
 import bipotheking.net.duora.nucleo.Idioma;
 import bipotheking.net.duora.perfil.AcessoAFoto;
 import bipotheking.net.duora.perfil.CodigoPerfil;
+import bipotheking.net.duora.perfil.IdiomasFalados;
 import bipotheking.net.duora.perfil.NivelDeAcesso;
 import bipotheking.net.duora.perfil.PerfilPublico;
 import bipotheking.net.duora.perfil.Perfis;
 import bipotheking.net.duora.web.IdiomaDoPedido;
 import jakarta.servlet.http.HttpServletRequest;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -33,16 +36,27 @@ class PerfisController {
     this.acesso = acesso;
   }
 
-  /** Exatamente as quatro chaves do contrato; nada de bio, idade, intenções ou dados sensíveis. */
+  /**
+   * Exatamente as seis chaves do contrato; nada de bio, idade, intenções ou dados sensíveis. Os
+   * idiomas em comum são os que quem vê também fala; vazio se quem vê ainda não tem perfil.
+   */
   record PerfilPublicoJson(
-      String apelido, @Nullable String foto, @Nullable String pronomes, boolean verificado) {
+      String apelido,
+      @Nullable String foto,
+      @Nullable String pronomes,
+      boolean verificado,
+      Set<Idioma> idiomasFalados,
+      Set<Idioma> idiomasEmComum) {
 
-    static PerfilPublicoJson de(PerfilPublico perfil, Idioma idioma) {
+    static PerfilPublicoJson de(
+        PerfilPublico perfil, Optional<IdiomasFalados> deQuemVe, Idioma idioma) {
       return new PerfilPublicoJson(
           perfil.apelido(),
           perfil.fotoBorradaUrl().orElse(null),
           perfil.pronomes().map(pronomes -> pronomes.em(idioma)).orElse(null),
-          perfil.verificado());
+          perfil.verificado(),
+          perfil.idiomas().valores(),
+          deQuemVe.map(perfil.idiomas()::emComum).orElse(Set.of()));
     }
   }
 
@@ -55,7 +69,8 @@ class PerfisController {
     }
     return perfis
         .publico(titular)
-        .map(perfil -> PerfilPublicoJson.de(perfil, IdiomaDoPedido.de(request)))
+        .map(perfil ->
+            PerfilPublicoJson.de(perfil, perfis.idiomas(quemVe), IdiomaDoPedido.de(request)))
         .orElseThrow(CodigoPerfil.PERFIL_INEXISTENTE::erro);
   }
 }

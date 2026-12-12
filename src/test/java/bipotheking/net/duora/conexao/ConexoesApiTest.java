@@ -1,6 +1,8 @@
 package bipotheking.net.duora.conexao;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -10,6 +12,7 @@ import bipotheking.net.duora.conta.ContaId;
 import bipotheking.net.duora.conta.ContasDeTeste;
 import bipotheking.net.duora.conta.ContasDeTeste.ContaDeTeste;
 import bipotheking.net.duora.moderacao.Bloqueios;
+import bipotheking.net.duora.nucleo.Idioma;
 import bipotheking.net.duora.pareamento.ParDeContas;
 import bipotheking.net.duora.perfil.FotosDeTeste;
 import bipotheking.net.duora.perfil.UrlDaFoto;
@@ -158,6 +161,35 @@ class ConexoesApiTest extends BancoDeTeste {
   }
 
   @Test
+  void perfilDaConexaoTrazOsIdiomasFaladosEEmComum() throws Exception {
+    ContaDeTeste ana = contas.criar("Ana", NASCIMENTO);
+    ContaDeTeste bia = contas.criar("Bia", NASCIMENTO);
+    contas.falar(ana.id(), Idioma.EN);
+    contas.falar(bia.id(), Idioma.EN, Idioma.PT);
+    UUID id = inserir(ana.id(), bia.id());
+
+    perfil(ana, id)
+        .andExpect(jsonPath("$.idiomasFalados").value(containsInAnyOrder("EN", "PT")))
+        .andExpect(jsonPath("$.idiomasEmComum").value(contains("EN")));
+    perfil(bia, id)
+        .andExpect(jsonPath("$.idiomasFalados").value(contains("EN")))
+        .andExpect(jsonPath("$.idiomasEmComum").value(contains("EN")));
+  }
+
+  /** A página aberta antes dos campos recusa as chaves que não conhece. */
+  @Test
+  void aPaginaAntigaNaoRecebeOsIdiomasDoPerfil() throws Exception {
+    ContaDeTeste ana = contas.criar("Ana", NASCIMENTO);
+    ContaDeTeste bia = contas.criar("Bia", NASCIMENTO);
+    UUID id = inserir(ana.id(), bia.id());
+
+    mvc.perform(get("/api/conexoes/" + id + "/perfil").cookie(cookie(ana)))
+        .andExpect(jsonPath("$.apelido").value("Bia"))
+        .andExpect(jsonPath("$.idiomasFalados").doesNotExist())
+        .andExpect(jsonPath("$.idiomasEmComum").doesNotExist());
+  }
+
+  @Test
   void ocultasVazioAntesDaExtensao() throws Exception {
     ContaDeTeste ana = contas.criar("Ana", NASCIMENTO);
     inserir(ana.id(), contas.criar("Bia", NASCIMENTO).id());
@@ -232,7 +264,8 @@ class ConexoesApiTest extends BancoDeTeste {
                     """
                     {"apelido":"Bia","idade":36,"intencao":["AMIZADE"],
                      "bio":"Gosto de conversar","fotoUrl":"%s","pronomes":"elu/dela",
-                     "orientacao":null,"verificado":true}
+                     "orientacao":null,"verificado":true,
+                     "idiomasFalados":["PT"],"idiomasEmComum":["PT"]}
                     """
                         .formatted(foto),
                     JsonCompareMode.STRICT));
@@ -475,7 +508,10 @@ class ConexoesApiTest extends BancoDeTeste {
   }
 
   private ResultActions perfil(ContaDeTeste conta, UUID id) throws Exception {
-    return mvc.perform(get("/api/conexoes/" + id + "/perfil").cookie(cookie(conta)));
+    return mvc.perform(
+        get("/api/conexoes/" + id + "/perfil")
+            .header("X-Duora-Idioma", "pt")
+            .cookie(cookie(conta)));
   }
 
   private JsonNode corpo(ResultActions resposta) throws Exception {

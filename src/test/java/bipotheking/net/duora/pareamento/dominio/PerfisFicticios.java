@@ -394,7 +394,8 @@ public final class PerfisFicticios {
             montado.idade(),
             montado.preferencias(),
             montado.celula(),
-            montado.deTeste());
+            montado.deTeste(),
+            montado.idiomas());
     return new Ficha(candidato, desfecho);
   }
 }

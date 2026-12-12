@@ -2,6 +2,7 @@ package bipotheking.net.duora.notificacao;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -46,7 +47,9 @@ public interface CoordenacaoDeAvisos {
 
   record PendenciaDoAviso(UUID conexaoId, String id) {}
 
-  record CandidatoDeLembrete(UUID destino, List<PendenciaDoAviso> pendencias) {}
+  /** O fuso é vazio para quem não tem inscrição de push: não há como avisar. */
+  record CandidatoDeLembrete(
+      UUID destino, List<PendenciaDoAviso> pendencias, Optional<ZoneId> fuso) {}
 
   UUID registrarIntencaoDeMensagem(UUID destino, UUID conexaoId, UUID mensagemId, Instant criadaEm);
 

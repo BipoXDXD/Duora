@@ -45,6 +45,7 @@ describe("requisitarHttp", () => {
     expect(url).toBe("/api/sala");
     expect(cabecalhosEnviados(fetchFalso)["X-Duora"]).toBe("1");
     expect(cabecalhosEnviados(fetchFalso)["Accept"]).toContain("application/problem+json");
+    expect(cabecalhosEnviados(fetchFalso)["X-Duora-Idioma"]).toBe("pt");
     expect(init?.credentials).toBe("same-origin");
     expect(init?.cache).toBe("no-store");
   });

@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { stubarFetch } from "../teste/fetchFalso";
 import { CAMINHOS_DA_CASCA, PREFIXOS_DA_CASCA } from "./caminhosDaCasca";
 import { guardarConvitePendente, haConvitePendente } from "./convitePendente";
+import { SEM_SELETOR } from "./LayoutDeConta";
 import { CAMINHO_DA_VERIFICACAO, criarRotas, isolarDocumentoDaVerificacao } from "./rotas";
 
 /** O cabeçalho que o redirectDocument (react-router 7.18.6) põe para o roteador recarregar o documento. */
@@ -315,6 +316,7 @@ describe("criarRotas", () => {
     const clienteDeConsulta = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
     const localizacao = { consentida: false, atualizadaEm: null };
     clienteDeConsulta.setQueryData(["conta"], contaNoEstado("ATIVA"));
+    clienteDeConsulta.setQueryData(["perfil"], { apelido: "Lua", idiomasFalados: ["EN"] });
     clienteDeConsulta.setQueryData(["fila"], null);
     clienteDeConsulta.setQueryData(["perfil", "localizacao"], localizacao);
     stubarFetch(() => Promise.resolve(new Response(null, { status: 500 })));
@@ -324,7 +326,23 @@ describe("criarRotas", () => {
       "/encontrar/fila",
     );
 
-    expect(dados).toEqual({ fila: null, movimento: null, localizacao });
+    expect(dados).toEqual({ fila: null, movimento: null, localizacao, idiomasFalados: ["EN"] });
+  });
+
+  it("perfilQueFalhaNaoDerrubaAFila", async () => {
+    const clienteDeConsulta = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+    const localizacao = { consentida: false, atualizadaEm: null };
+    clienteDeConsulta.setQueryData(["conta"], contaNoEstado("ATIVA"));
+    clienteDeConsulta.setQueryData(["fila"], null);
+    clienteDeConsulta.setQueryData(["perfil", "localizacao"], localizacao);
+    stubarFetch(() => Promise.resolve(new Response(null, { status: 500 })));
+
+    const dados = await carregar(
+      filha(rotasDaCasca("/encontrar/fila", { clienteDeConsulta }), "encontrar/fila"),
+      "/encontrar/fila",
+    );
+
+    expect(dados).toEqual({ fila: null, movimento: null, localizacao, idiomasFalados: [] });
   });
 
   it("perfilComContaAguardandoVaiParaVerificacao", async () => {
@@ -386,6 +404,8 @@ describe("criarRotas", () => {
 
     expect(await screen.findByRole("heading", { level: 1, name: "Conversa com Lua" })).toBeVisible();
     expect(screen.getByRole("link", { name: "Ver perfil" })).toHaveAttribute("href", "/conexoes/conexao-lua/perfil");
+    // Trocar de idioma recarrega a página: derrubaria a chamada de voz.
+    expect(screen.queryByRole("button", { name: "English" })).not.toBeInTheDocument();
   });
 
   it("perfisComIdMalformadoMostraPerfilIndisponivel", async () => {
@@ -441,6 +461,10 @@ describe("isolarDocumentoDaVerificacao", () => {
     expect(resposta.status).toBe(302);
     expect(resposta.headers.get("Location")).toBe("/verificacao");
     expect(resposta.headers.get(RECARGA_DO_DOCUMENTO)).toBe("true");
+  });
+
+  it.each(["verificacao", "encontrar/fila", "conexoes/:id"])("trocarDeIdiomaNaoRecarrega %s", (caminho) => {
+    expect(filha(rotasDaCasca(`/${caminho}`), caminho).handle).toEqual(SEM_SELETOR);
   });
 
   it("saidaDaVerificacaoPeloRoteadorRecarregaODocumento", async () => {

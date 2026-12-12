@@ -66,6 +66,9 @@ export const FILA = emIdioma({
     limiteDosAvisos: "No máximo um aviso por dia, nunca entre 22h e 8h.",
     vazioSemAvisos: "Ninguém compatível agora. Fique nesta tela ou ative os avisos.",
     vazioSemPush: "Ninguém compatível agora. Fique nesta tela para encontrar alguém.",
+    /** Depois de 60 s sem outra pessoa do mesmo idioma; `idiomas` já vem como "inglês ou português". */
+    ninguemDoIdioma: (idiomas: string) =>
+      `Ninguém que fala ${idiomas} está na fila agora. Você pode esperar ou convidar alguém.`,
     pareado: "Encontramos alguém. Abrindo o encontro…",
     assentoPerdido: "O encontro não começou a tempo e você saiu da fila.",
     conexaoInstavel: "Conexão instável. Tentando reconectar…",
@@ -83,9 +86,11 @@ export const FILA = emIdioma({
     estado: "Queue status",
     tituloDaAbaPareado: "We found someone · Duora",
     vazioComAvisos: "No one compatible right now. If you leave, we'll notify you when someone compatible is waiting.",
-    limiteDosAvisos: "At most one notification a day, never between 10 PM and 8 AM Brasília time.",
+    limiteDosAvisos: "At most one notification a day, never between 10 PM and 8 AM.",
     vazioSemAvisos: "No one compatible right now. Stay on this page or turn on notifications.",
     vazioSemPush: "No one compatible right now. Stay on this page to meet someone.",
+    ninguemDoIdioma: (idiomas: string) =>
+      `Nobody who speaks ${idiomas} is in the queue right now. You can keep waiting or invite someone you know.`,
     pareado: "We found someone. Opening your hangout…",
     assentoPerdido: "The hangout didn't start in time, so you're no longer in the queue.",
     conexaoInstavel: "Your connection is unstable. Trying to reconnect…",
@@ -104,6 +109,7 @@ export const CRIAR_CONVITE = emIdioma({
     titulo: "Criar convite",
     tituloDaAba: "Criar convite · Duora",
     explicacao: "Escolha o cenário e crie um convite. O link vale para uma pessoa e uma entrada.",
+    aindaNaFila: "Você continua na fila. Criar o convite tira você dela.",
     legenda: "Cenário",
     sortear: "Sortear",
     dicaDoSorteio: "Escolhemos o cenário que você jogou menos.",
@@ -119,6 +125,7 @@ export const CRIAR_CONVITE = emIdioma({
     titulo: "Create invite",
     tituloDaAba: "Create invite · Duora",
     explicacao: "Choose a scene and create an invite. The link works for one person, one time.",
+    aindaNaFila: "You're still in the queue. Creating the invite takes you out of it.",
     legenda: "Scene",
     sortear: "Surprise me",
     dicaDoSorteio: "We'll pick the scene you've played least.",

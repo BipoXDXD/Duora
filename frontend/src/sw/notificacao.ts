@@ -2,6 +2,7 @@
 // destino são textos fixos daqui. Nenhum outro campo do payload chega à notificação: a tela bloqueada
 // não mostra nada pessoal, e o clique nunca abre um endereço vindo de fora.
 
+import { fusoDoNavegador } from "../fuso";
 import { escolherTextos, type Idioma } from "../idioma/catalogo";
 
 /** A mensagem que a página manda ao worker para saber se ele já trata push (resposta em ports[0]). */
@@ -130,6 +131,7 @@ export function janelaParaFocar<T extends { url: string }>(
 export interface CorpoDaInscricao {
   endpoint: string;
   chaves: { p256dh: string; auth: string };
+  fuso: string;
 }
 
 /** Converte o toJSON() da inscrição; sem endpoint ou sem as duas chaves, null. */
@@ -139,5 +141,5 @@ export function corpoDaInscricao(json: PushSubscriptionJSON): CorpoDaInscricao |
   if (!json.endpoint || !p256dh || !auth) {
     return null;
   }
-  return { endpoint: json.endpoint, chaves: { p256dh, auth } };
+  return { endpoint: json.endpoint, chaves: { p256dh, auth }, fuso: fusoDoNavegador() };
 }

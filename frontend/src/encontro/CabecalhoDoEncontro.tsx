@@ -1,4 +1,5 @@
 import type { ReactElement } from "react";
+import { textoDosIdiomas } from "../componentes/idiomasDaPessoa";
 import type { Visao } from "../dominio/visao";
 import { AcoesDeSeguranca } from "../moderacao/AcoesDeSeguranca";
 import type { ClipeDeVoz } from "../voz/clipe/ClipeDeVoz";
@@ -30,6 +31,7 @@ export function CabecalhoDoEncontro({
 }: PropsCabecalhoDoEncontro): ReactElement {
   const { parceiro, encontro } = visao;
   const apelido = parceiro?.nome ?? TELA.essaPessoa;
+  const idiomas = textoDosIdiomas(parceiro?.idiomasFalados, parceiro?.idiomasEmComum);
   const encontroId = encontro?.id ?? "";
 
   return (
@@ -42,6 +44,10 @@ export function CabecalhoDoEncontro({
           <>
             <FotoDoPar parceiro={parceiro} />
             <span className="font-semibold text-marfim">{parceiro.nome}</span>
+            {/* No celular a barra não tem folga: a linha empurraria o cronômetro. */}
+            {idiomas !== null && (
+              <span className="text-[0.875rem] text-texto-2 celular:hidden celular-deitado:hidden">{idiomas}</span>
+            )}
           </>
         ) : (
           <span className="text-texto-2">{TELA.aguardando}</span>

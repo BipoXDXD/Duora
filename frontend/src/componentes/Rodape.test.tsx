@@ -83,6 +83,19 @@ describe("Rodape", () => {
     expect(screen.getByRole("link", { name: "Encarregado de dados" })).toHaveAttribute("href", "/falso/encarregado");
   });
 
+  it("temOSeletorDeIdioma", () => {
+    render(<Rodape obterContato={() => new Promise<string>(() => {})} />);
+
+    expect(screen.getByRole("navigation", { name: "Idioma" })).toBeInTheDocument();
+  });
+
+  it("semSeletorOndeRecarregarAtrapalha", () => {
+    render(<Rodape obterContato={() => new Promise<string>(() => {})} semSeletor />);
+
+    expect(screen.queryByRole("navigation", { name: "Idioma" })).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Termos de uso" })).toBeInTheDocument();
+  });
+
   it("antesDaRespostaNaoMostraContato", () => {
     render(<Rodape obterContato={() => new Promise<string>(() => {})} />);
 

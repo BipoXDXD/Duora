@@ -1,11 +1,14 @@
 package bipotheking.net.duora.push.dominio;
 
 import bipotheking.net.duora.conta.ContaId;
+import bipotheking.net.duora.notificacao.HorarioDosAvisos;
 import bipotheking.net.duora.push.InscricaoDePush;
 import bipotheking.net.duora.push.InscritaSemAviso;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
@@ -13,11 +16,11 @@ import org.jspecify.annotations.Nullable;
 public interface RepositorioDeInscricoes {
 
   /**
-   * Grava a inscrição ou, se o endpoint já existe, renova as chaves e {@code atualizada_em}. Se o
-   * endpoint era de outra conta, ele passa para esta com o id novo e sem marca de aviso: os avisos
-   * pendentes da outra conta não acham mais a inscrição.
+   * Grava a inscrição ou, se o endpoint já existe, renova as chaves, o fuso e {@code
+   * atualizada_em}. Se o endpoint era de outra conta, ele passa para esta com o id novo e sem marca
+   * de aviso: os avisos pendentes da outra conta não acham mais a inscrição.
    */
-  void gravar(InscricaoDePush inscricao, Instant agora);
+  void gravar(InscricaoDePush inscricao, @Nullable ZoneId fuso, Instant agora);
 
   /** Apaga as inscrições da conta além das {@code maximo} renovadas por último. */
   void manterAsMaisRecentes(ContaId conta, int maximo);
@@ -29,6 +32,12 @@ public interface RepositorioDeInscricoes {
 
   List<InscricaoDePush> daConta(ContaId conta);
 
+  /**
+   * O fuso gravado da conta: entre os navegadores que mandaram um, o renovado por último. Vazio se
+   * nenhum mandou.
+   */
+  Optional<String> fusoDe(ContaId conta);
+
   void apagar(UUID id);
 
   void apagarDaConta(ContaId conta);
@@ -39,8 +48,10 @@ public interface RepositorioDeInscricoes {
   /**
    * Até {@code maximo} contas com inscrição e sem aviso em nenhuma delas desde {@code desde} (ou
    * nunca avisadas): as nunca avisadas primeiro, depois as avisadas há mais tempo, no empate pela
-   * conta. Com {@code depoisDe}, a página começa logo depois dele nessa ordem (keyset).
+   * conta. Só entram as contas cujo fuso (o de {@link #fusoDe}; sem ele, o padrão de {@link
+   * HorarioDosAvisos}) está em {@code fusos}. Com {@code depoisDe}, a página começa logo depois
+   * dele nessa ordem (keyset).
    */
   List<InscritaSemAviso> semAvisoDesde(
-      Instant desde, @Nullable InscritaSemAviso depoisDe, int maximo);
+      Instant desde, Set<String> fusos, @Nullable InscritaSemAviso depoisDe, int maximo);
 }

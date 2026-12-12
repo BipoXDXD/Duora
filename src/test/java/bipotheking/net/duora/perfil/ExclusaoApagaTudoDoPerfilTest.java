@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import bipotheking.net.duora.conta.ContaId;
 import bipotheking.net.duora.conta.ContasDeTeste;
 import bipotheking.net.duora.conta.ExclusaoDeConta;
+import bipotheking.net.duora.nucleo.Idioma;
 import bipotheking.net.duora.perfil.dominio.Apelido;
 import bipotheking.net.duora.perfil.dominio.Bio;
 import bipotheking.net.duora.perfil.dominio.EdicaoDoPerfil;
@@ -106,7 +107,8 @@ class ExclusaoApagaTudoDoPerfilTest extends BancoDeTeste {
             Apelido.de("Lia"),
             PronomesEscolhidos.de(Pronomes.ELU_DELU, null),
             new Intencoes(EnumSet.of(Intencao.AMIZADE, Intencao.NAMORO)),
-            Bio.de("")));
+            Bio.de(""),
+            IdiomasFalados.de(List.of(Idioma.PT))));
     orientacoes.salvar(conta, Orientacao.BISSEXUAL, null, true, true);
     FotoId aprovada = fotosDeTeste.enviarAprovada(conta);
     FotoId pendente = fotosDeTeste.enviar(conta);

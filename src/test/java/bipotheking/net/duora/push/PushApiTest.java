@@ -20,10 +20,12 @@ import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -144,6 +146,46 @@ class PushApiTest extends BancoDeTeste {
 
       assertThat(endpointsDa(lia.id())).containsExactly(endpoint("a"));
       assertThat(atualizadaEm(endpoint("a"))).isEqualTo(INICIO.plus(Duration.ofDays(1)));
+    }
+
+    @Test
+    void fusoDoNavegadorEGravado() throws Exception {
+      ContaDeTeste lia = contasLigado.criarAtiva();
+
+      inscreverComFuso(lia, "\"Pacific/Auckland\"").andExpect(status().isNoContent());
+
+      assertThat(fusoDa(lia.id())).isEqualTo("Pacific/Auckland");
+    }
+
+    /** Um nome que o PostgreSQL não conhece derrubaria qualquer conta feita com ele na consulta. */
+    @ParameterizedTest
+    @ValueSource(
+        strings = {"\"Marte/Olympus\"", "\"\"", "\"+03:00\"", "\"america/new_york\"", "null"})
+    void fusoDesconhecidoEIgnoradoEGravaNulo(String fuso) throws Exception {
+      ContaDeTeste lia = contasLigado.criarAtiva();
+      inscreverComFuso(lia, "\"Europe/Lisbon\"").andExpect(status().isNoContent());
+
+      inscreverComFuso(lia, fuso).andExpect(status().isNoContent());
+
+      assertThat(fusoDa(lia.id())).isNull();
+    }
+
+    private ResultActions inscreverComFuso(ContaDeTeste conta, String fuso) throws Exception {
+      return mvcLigado.perform(
+          put("/api/push/inscricao")
+              .header(MesmaOrigem.CABECALHO, "1")
+              .contentType(MediaType.APPLICATION_JSON)
+              .content(
+                  corpo(endpoint("a"), P256DH, AUTH).replaceFirst("\\{", "{\"fuso\":" + fuso + ","))
+              .cookie(cookieDe(conta)));
+    }
+
+    private @Nullable String fusoDa(ContaId conta) {
+      return jdbc.sql("select fuso from push_inscricao where conta_id = :conta")
+          .param("conta", conta.valor())
+          .query((linha, _) -> linha.getString("fuso"))
+          .list()
+          .getFirst();
     }
 
     @Test

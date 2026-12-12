@@ -64,7 +64,7 @@ class ConteudoLegalTest {
   @Test
   void privacidadeTrazOObrigatorio() {
     assertThat(DOCUMENTOS.atual(DocumentoLegal.PRIVACIDADE, Idioma.PT).versao())
-        .isEqualTo("2026-12-12");
+        .isEqualTo("2026-12-13");
     assertThat(texto(DocumentoLegal.PRIVACIDADE))
         .contains(
             "cerca de 5 km",
@@ -103,6 +103,21 @@ class ConteudoLegalTest {
     assertThat(texto(DocumentoLegal.PRIVACIDADE)).doesNotContainIgnoringCase("sightengine");
   }
 
+  /** O site grava o cookie {@code idioma}, e a conta guarda o idioma dos e-mails e avisos. */
+  @Test
+  void privacidadeTrazOIdiomaDoSite() {
+    assertThat(texto(DocumentoLegal.PRIVACIDADE))
+        .contains(
+            "três cookies essenciais (sessão, assento no terraço e idioma do site)",
+            "Idioma do site:",
+            "para seus e-mails e avisos");
+    assertThat(texto(DocumentoLegal.PRIVACIDADE, Idioma.EN))
+        .contains(
+            "three essential cookies (session, terrace seat, and site language)",
+            "Site language:",
+            "for your emails and notifications");
+  }
+
   @Test
   void segurancaTrazOObrigatorioEAte700Palavras() {
     assertThat(DOCUMENTOS.atual(DocumentoLegal.SEGURANCA, Idioma.PT).versao())
@@ -137,7 +152,7 @@ class ConteudoLegalTest {
     assertThat(texto(DocumentoLegal.PRIVACIDADE))
         .contains(
             "Fila e pareamento:",
-            "usamos idade, intenções, ajustes de busca, dados de namoro (com seu consentimento) e"
+            "usamos idade, idiomas, intenções, ajustes de busca, dados de namoro (com seu consentimento) e"
                 + " a área de cerca de 5 km para achar alguém compatível. Nada disso é copiado para"
                 + " a fila.");
   }

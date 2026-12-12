@@ -3,17 +3,42 @@ package bipotheking.net.duora.pareamento.dominio;
 import static bipotheking.net.duora.pareamento.dominio.CandidatoBuilder.candidato;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import bipotheking.net.duora.nucleo.Idioma;
 import bipotheking.net.duora.pareamento.Candidato;
 import bipotheking.net.duora.perfil.Genero;
 import bipotheking.net.duora.perfil.Intencao;
 import bipotheking.net.duora.perfil.Raio;
+import java.util.Arrays;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class CompatibilidadeTest {
 
   @Test
   void amizadeComAmizadeECompativel() {
     assertThat(Compatibilidade.compativeis(candidato(1).build(), candidato(2).build())).isTrue();
+  }
+
+  @ParameterizedTest(name = "{0} com {1}: {2}")
+  @CsvSource({
+    "EN, PT, false",
+    "EN, EN PT, true",
+    "PT, EN PT, true",
+    "PT, PT, true",
+    "EN, EN, true",
+    "EN PT, EN PT, true"
+  })
+  void exigeUmIdiomaEmComumNosDoisSentidos(String de, String outra, boolean compativeis) {
+    Candidato a = candidato(1).falando(idiomas(de)).build();
+    Candidato b = candidato(2).falando(idiomas(outra)).build();
+
+    assertThat(Compatibilidade.compativeis(a, b)).isEqualTo(compativeis);
+    assertThat(Compatibilidade.compativeis(b, a)).isEqualTo(compativeis);
+  }
+
+  private static Idioma[] idiomas(String nomes) {
+    return Arrays.stream(nomes.split(" ")).map(Idioma::valueOf).toArray(Idioma[]::new);
   }
 
   @Test

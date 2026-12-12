@@ -1,6 +1,8 @@
 // O terraço do ponto de vista de quem pede, campo a campo como o room/Visao.java serializa.
 // Campos anuláveis do contrato chegam como null (o Jackson não omite nulos).
 
+import type { IdiomaFalado } from "../api/perfil";
+
 export type MotivoEncerramento = "SAIU" | "EXPIROU" | "CANCELADA" | "CONTA_EXCLUIDA";
 
 export type Fase = "AGUARDANDO_PAR" | "MONTANDO" | "REVELADO";
@@ -18,6 +20,9 @@ export interface Parceiro {
   assento: Assento;
   nome: string;
   conectado: boolean;
+  /** Só no encontro com conta; ausentes também no servidor da versão anterior. */
+  idiomasFalados?: IdiomaFalado[];
+  idiomasEmComum?: IdiomaFalado[];
 }
 
 /** Peças próprias trazem lugares permitidos e bloqueio; as do parceiro, os destinos sugeríveis. */

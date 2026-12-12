@@ -1,4 +1,4 @@
-import type { TextosDosComponentes } from "./textos";
+import type { TextosDosComponentes } from "./textos.pt";
 
 export const componentes: TextosDosComponentes = {
   COMUNS: { enviando: "Sending…", semFoto: "No photo" },
@@ -80,6 +80,8 @@ export const componentes: TextosDosComponentes = {
     denunciar: "Report",
     encarregado: "Data protection contact",
     contato: "Contact",
+    /** O nome do seletor de idioma do site. */
+    idioma: "Language",
   },
 
   TOPO: { titulo: "Before the first star", sair: "Leave", continuar: "Stay on the terrace" },

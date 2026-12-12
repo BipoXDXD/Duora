@@ -1,5 +1,6 @@
 package bipotheking.net.duora.e2e.smoke;
 
+import bipotheking.net.duora.e2e.IdiomaDoNavegador;
 import com.microsoft.playwright.APIResponse;
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserContext;
@@ -125,7 +126,7 @@ final class AmbienteDeSmoke {
     if (inseguro) {
       opcoes.setIgnoreHTTPSErrors(true);
     }
-    return browser.newContext(opcoes);
+    return browser.newContext(IdiomaDoNavegador.aplicar(opcoes));
   }
 
   ContaDeSmoke novaConta(BrowserContext contexto) {

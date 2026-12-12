@@ -29,8 +29,8 @@ class PushAoExcluirContaTest extends BancoDeTeste {
   void excluirApagaInscricoesEEsqueceAsPendentes() {
     ContaId lia = contas.criarAtiva().id();
     ContaId rui = contas.criarAtiva().id();
-    inscricoes.inscrever(lia, endpoint("a"), P256DH, AUTH);
-    inscricoes.inscrever(rui, endpoint("b"), P256DH, AUTH);
+    inscricoes.inscrever(lia, endpoint("a"), P256DH, AUTH, null);
+    inscricoes.inscrever(rui, endpoint("b"), P256DH, AUTH, null);
     transacao.executeWithoutResult(status -> {
       avisos.registrar(lia, TipoDePush.COMPATIVEL);
       avisos.registrar(rui, TipoDePush.COMPATIVEL);

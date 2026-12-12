@@ -1,10 +1,18 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useEffectEvent, useRef, useState, type ReactElement, type ReactNode } from "react";
-import { useLoaderData, useNavigate } from "react-router";
+import { Link, useLoaderData, useNavigate } from "react-router";
 import { conferirEncontro } from "../../api/encontros";
 import { lerEstadoNaFila, lerPareado, obterFila, sairDaFila, type EstadoNaFila } from "../../api/fila";
 import { ErroHttp } from "../../api/http";
-import { BOTAO_PRIMARIO, BOTAO_SECUNDARIO, DICA, FOCAVEL_POR_SCRIPT, TITULO_DA_CASCA } from "../../componentes/estilos";
+import {
+  BOTAO_PRIMARIO,
+  BOTAO_SECUNDARIO,
+  DICA,
+  FOCAVEL_POR_SCRIPT,
+  LINK_DE_ACAO,
+  TITULO_DA_CASCA,
+} from "../../componentes/estilos";
+import { listarIdiomas } from "../../componentes/idiomasDaPessoa";
 import { canal as canalDaAba, type Canal } from "../../eventos/canal";
 import { useAoReconectar, useEstadoDaConexao, useEvento } from "../../eventos/useEvento";
 import { situacaoDosAvisos, type SituacaoDosAvisos } from "../../notificacao/avisos";
@@ -13,6 +21,7 @@ import type { DadosDaFila } from "../../rotas/rotas";
 import { useFocoNaChegada } from "../../rotas/useFocoNaChegada";
 import { textoDeEspera } from "../conta/textos";
 import { AtivarAvisos } from "./AtivarAvisos";
+import { DA_FILA } from "./daFila";
 import { entrarNaFilaComPosicao } from "./entrarNaFila";
 import { avancar, etapaInicial, type EtapaDaFila, type EventoDaFila } from "./etapasDaFila";
 import { textoDaEsperaTipica, textoDaVaga, textoDoTempoNaFila } from "./liquidez";
@@ -20,6 +29,8 @@ import { ENCONTRAR, FILA } from "./textos";
 
 /** De quanto em quanto tempo o "Na fila há" anda. */
 const PASSO_DO_CRONOMETRO_MS = 15_000;
+/** Quanto tempo seguido sem outra pessoa do mesmo idioma até a tela dizer isso. */
+const ESPERA_SEM_NINGUEM_DO_IDIOMA_MS = 60_000;
 /** Quedas curtas não assustam: o aviso de conexão instável só depois disso. */
 const AVISO_DE_INSTABILIDADE_MS = 3_000;
 /** Primeira espera depois de um assento que falhou com o par de pé; dobra a cada tentativa. */
@@ -93,18 +104,24 @@ function textosDaEspera(estado: EstadoNaFila, avisos: SituacaoDosAvisos | null):
     : [avisos === "inativos" ? FILA.vazioSemAvisos : FILA.vazioSemPush];
 }
 
+/** Esperando alguém compatível, e não há na fila outra pessoa que fale um idioma dela. */
+function semGenteDoIdioma(estado: EstadoNaFila | null): boolean {
+  return estado?.situacao === "AGUARDANDO_COMPATIVEL" && estado.semGenteDoIdioma === true;
+}
+
 /**
  * A espera na fila contínua, com o estado dito sem enfeite. Os eventos fila.estado e fila.pareado
  * movem a tela; a cada reconexão do canal o GET corrige o que se perdeu na queda. Com o par, pede
  * a confirmação da conta uma vez e abre o encontro (fora da casca). O estado fica numa região viva; o tempo na
- * fila, que anda sozinho, fica fora dela para não falar a cada 15 s.
+ * fila, que anda sozinho, fica fora dela para não falar a cada 15 s. Depois de 60 s seguidos sem outra
+ * pessoa do mesmo idioma, o texto da espera diz isso e aparece o atalho para o convite privado.
  */
 export function Fila({
   canal = canalDaAba,
   lerSituacaoDosAvisos = situacaoDosAvisos,
   ativarAvisos = botaoDeAvisos,
 }: PropsDaFila): ReactElement {
-  const { fila, movimento, localizacao } = useLoaderData<DadosDaFila>();
+  const { fila, movimento, localizacao, idiomasFalados } = useLoaderData<DadosDaFila>();
   const clienteDeConsulta = useQueryClient();
   const navegar = useNavigate();
   const [etapa, setEtapa] = useState(() => etapaInicial(fila));
@@ -113,6 +130,7 @@ export function Fila({
   const [falha, setFalha] = useState<string | null>(null);
   const [avisos, setAvisos] = useState<SituacaoDosAvisos | null>(null);
   const [agora, setAgora] = useState(() => Date.now());
+  const [sozinhaHaTempo, setSozinhaHaTempo] = useState(false);
   const [instavelHaTempo, setInstavelHaTempo] = useState(false);
   const novaTentativa = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const novaLeitura = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -126,6 +144,7 @@ export function Fila({
   const avisoDeFora = useRef<HTMLParagraphElement>(null);
   const alerta = useRef<HTMLDivElement>(null);
   const caixaDosAvisos = useRef<HTMLDivElement>(null);
+  const linkDoConvite = useRef<HTMLAnchorElement>(null);
   const conexao = useEstadoDaConexao(canal);
   useFocoNaChegada(titulo);
 
@@ -255,6 +274,10 @@ export function Fila({
       return;
     }
     clienteDeConsulta.setQueryData(consultaDaFila.queryKey, estado);
+    // Alguém do idioma chegou, e o link do convite sai de cena: o foco que estava nele vai para o título.
+    if (!semGenteDoIdioma(estado) && linkDoConvite.current === document.activeElement) {
+      titulo.current?.focus();
+    }
     receber({ tipo: "recebeuEstado", estado });
   }
 
@@ -374,6 +397,22 @@ export function Fila({
     };
   }, [esperando]);
 
+  const estadoDaEspera = etapa.tipo === "naFila" || etapa.tipo === "saindo" ? etapa.estado : null;
+  // Um booleano: outro fila.estado igual não recomeça a conta.
+  const sozinha = semGenteDoIdioma(estadoDaEspera) && idiomasFalados.length > 0;
+  useEffect(() => {
+    if (!sozinha) {
+      return;
+    }
+    const id = setTimeout(() => {
+      setSozinhaHaTempo(true);
+    }, ESPERA_SEM_NINGUEM_DO_IDIOMA_MS);
+    return () => {
+      clearTimeout(id);
+      setSozinhaHaTempo(false);
+    };
+  }, [sozinha]);
+
   const conferirSessao = useEffectEvent(() => {
     relerAFila(true);
   });
@@ -464,12 +503,14 @@ export function Fila({
     });
   }
 
-  const estadoDaEspera = etapa.tipo === "naFila" || etapa.tipo === "saindo" ? etapa.estado : null;
+  const ninguemDoIdioma = sozinha && sozinhaHaTempo;
   const vazio = estadoDaEspera?.situacao === "AGUARDANDO_COMPATIVEL";
   const esperaTipica = vazio && movimento !== null ? movimento.esperaTipicaMinutos : null;
   const textosDoStatus =
     estadoDaEspera !== null
-      ? textosDaEspera(estadoDaEspera, avisos)
+      ? ninguemDoIdioma
+        ? [FILA.ninguemDoIdioma(listarIdiomas(idiomasFalados, "disjunction"))]
+        : textosDaEspera(estadoDaEspera, avisos)
       : grupo === "abrindo"
         ? [FILA.pareado]
         : etapa.tipo === "foraDaFila" && etapa.motivo === "assentoPerdido"
@@ -505,6 +546,11 @@ export function Fila({
 
         {estadoDaEspera !== null && (
           <>
+            {ninguemDoIdioma && (
+              <Link ref={linkDoConvite} to="/encontrar/convite" state={DA_FILA} className={LINK_DE_ACAO}>
+                {ENCONTRAR.criarConvite}
+              </Link>
+            )}
             {vazio && avisos === "inativos" && <div ref={caixaDosAvisos}>{ativarAvisos(aoMudarOsAvisos)}</div>}
             <div className="grid gap-(--e-1)">
               <p className={DICA}>{textoDoTempoNaFila((agora - Date.parse(estadoDaEspera.desde)) / 1000)}</p>

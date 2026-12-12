@@ -337,4 +337,79 @@ describe("MeuPerfil", () => {
 
     expect(screen.getByRole("region", { name: "Como os outros veem você" })).toHaveTextContent("ilu/dilu");
   });
+
+  describe("idiomas que você fala", () => {
+    const DICA = "Na fila, você só encontra quem fala um destes idiomas.";
+    const grupo = () => screen.getByRole("group", { name: "Idiomas que você fala" });
+
+    it("ficamDepoisDeComoUsarComADica", () => {
+      renderizar({ ...SALVO, idiomasFalados: ["PT"] });
+
+      expect(screen.getAllByRole("checkbox").map((caixa) => caixa.closest("label")?.textContent)).toEqual([
+        "Amizade",
+        "Namoro",
+        "Inglês",
+        "Português",
+      ]);
+      expect(screen.getByRole("checkbox", { name: "Inglês" })).not.toBeChecked();
+      expect(screen.getByRole("checkbox", { name: "Português" })).toBeChecked();
+      expect(grupo()).toHaveAccessibleDescription(DICA);
+    });
+
+    it("perfilNovoMandaOIdiomaDoSiteEOsMarcados", async () => {
+      const { corposDoPut } = prepararFetch([{ status: 200, corpo: { ...SALVO, versao: 1 } }]);
+      renderizar({ ...NAO_SALVO, idiomasFalados: [] });
+      const usuario = userEvent.setup();
+      expect(screen.getByRole("checkbox", { name: "Português" })).toBeChecked();
+
+      await usuario.type(campoDoApelido(), "Lua");
+      await usuario.click(screen.getByRole("checkbox", { name: "Amizade" }));
+      await usuario.click(screen.getByRole("checkbox", { name: "Inglês" }));
+      await usuario.click(botaoSalvar());
+
+      await waitFor(() => {
+        expect(corposDoPut).toHaveLength(1);
+      });
+      expect(corposDoPut[0]).toMatchObject({ idiomasFalados: ["EN", "PT"] });
+    });
+
+    it("semNenhumMostraOErroNoGrupoEFocaAPrimeiraCaixa", async () => {
+      const { corposDoPut } = prepararFetch([]);
+      renderizar({ ...SALVO, idiomasFalados: ["PT"] });
+      const usuario = userEvent.setup();
+
+      await usuario.click(screen.getByRole("checkbox", { name: "Português" }));
+      await usuario.click(botaoSalvar());
+
+      expect(grupo()).toHaveAccessibleDescription(`${DICA} Escolha ao menos um idioma que você fala.`);
+      expect(grupo()).toHaveClass("border-coral");
+      expect(screen.getByRole("checkbox", { name: "Inglês" })).toHaveFocus();
+      expect(corposDoPut).toHaveLength(0);
+    });
+
+    it("recusaDoServidorVaiParaOGrupo", async () => {
+      const mensagem = "Escolha ao menos um idioma que você fala.";
+      prepararFetch([{ status: 400, corpo: { codigo: "IDIOMAS_INVALIDOS", mensagem } }]);
+      renderizar({ ...SALVO, idiomasFalados: ["PT"] });
+
+      await userEvent.setup().click(botaoSalvar());
+
+      await waitFor(() => {
+        expect(grupo()).toHaveAccessibleDescription(`${DICA} ${mensagem}`);
+      });
+      expect(screen.getByRole("checkbox", { name: "Inglês" })).toHaveFocus();
+    });
+
+    it("servidorAnteriorSemOCampoFicaSemOGrupo", () => {
+      renderizar(SALVO);
+
+      expect(screen.queryByRole("group", { name: "Idiomas que você fala" })).not.toBeInTheDocument();
+    });
+
+    it("oCartaoDizOQueVoceFala", () => {
+      renderizar({ ...SALVO, idiomasFalados: ["EN", "PT"] });
+
+      expect(screen.getByText("Fala inglês e português.")).toBeInTheDocument();
+    });
+  });
 });

@@ -32,7 +32,7 @@ class SessaoApiTest extends BancoDeTeste {
   @Autowired private ContasDeTeste contas;
 
   @Test
-  void ativaRecebeOsTresCampos() throws Exception {
+  void ativaRecebeOsQuatroCampos() throws Exception {
     ContaDeTeste conta = contas.criarAtiva();
 
     obterConta(cookieDe(conta))
@@ -40,7 +40,8 @@ class SessaoApiTest extends BancoDeTeste {
         .andExpect(
             content()
                 .json(
-                    "{\"estado\":\"ATIVA\",\"cadastroConcluido\":true,\"verificada\":false}",
+                    "{\"estado\":\"ATIVA\",\"cadastroConcluido\":true,\"verificada\":false,"
+                        + "\"idioma\":\"pt\"}",
                     JsonCompareMode.STRICT));
   }
 

@@ -85,7 +85,7 @@ describe("obterVerificacao", () => {
 });
 
 describe("iniciarSessao", () => {
-  it("iniciarSessaoMandaConsentimentoVersaoEFinalidade", async () => {
+  it("iniciarSessaoMandaConsentimentoVersaoFinalidadeEIdioma", async () => {
     const fetchFalso = responder(201, SESSAO);
 
     await iniciarSessao("DOCUMENTO", "2026-11-28");

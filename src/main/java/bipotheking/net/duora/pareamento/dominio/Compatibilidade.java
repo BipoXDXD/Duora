@@ -28,12 +28,13 @@ public final class Compatibilidade {
   }
 
   /**
-   * Compatíveis quando: as duas são contas de teste ou nenhuma é; há intenção em comum; a idade de
-   * cada uma cabe na faixa da outra; e o raio obrigatório de cada lado é respeitado (as duas
-   * células conhecidas e a distância dentro do raio).
+   * Compatíveis quando: as duas são contas de teste ou nenhuma é; falam ao menos um idioma em
+   * comum; há intenção em comum; a idade de cada uma cabe na faixa da outra; e o raio obrigatório
+   * de cada lado é respeitado (as duas células conhecidas e a distância dentro do raio).
    */
   public static boolean compativeis(Candidato a, Candidato b) {
     return a.deTeste() == b.deTeste()
+        && !a.idiomas().emComum(b.idiomas()).isEmpty()
         && !intencoesEmComum(a.preferencias(), b.preferencias()).isEmpty()
         && b.preferencias().faixaEtaria().contem(a.idade())
         && a.preferencias().faixaEtaria().contem(b.idade())

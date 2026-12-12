@@ -42,4 +42,15 @@ describe("PerfilDaConexaoTela", () => {
     expect(screen.queryByRole("img", { name: "Foto de Lua" })).not.toBeInTheDocument();
     expect(ambiente.cliente.getQueryData(["conexoes", CONEXAO_ID, "perfil"])).toBeUndefined();
   });
+
+  it("mostraOIdiomaEmComum", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      jsonDaConexao({ ...PERFIL_DA_CONEXAO, idiomasFalados: ["EN", "PT"], idiomasEmComum: ["PT"] }),
+    );
+    render(<PerfilDaConexaoTela conexaoId={CONEXAO_ID} canalEventos={canalDaConexao().canal} />, {
+      wrapper: ambienteDaConexao().wrapper,
+    });
+
+    expect(await screen.findByText("Vocês falam português.")).toBeVisible();
+  });
 });

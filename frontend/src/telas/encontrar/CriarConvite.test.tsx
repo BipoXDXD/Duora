@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { CenarioDoConvite } from "../../api/encontros";
 import { pedidosDe, prepararRespostas, type RespostaFalsa } from "../../teste/respostasFalsas";
 import { CriarConvite } from "./CriarConvite";
+import { DA_FILA } from "./daFila";
 
 const TERRACO: CenarioDoConvite = { id: "terraco", nome: "Terraço" };
 const PRAIA: CenarioDoConvite = { id: "praia", nome: "Praia" };
@@ -22,7 +23,7 @@ function erro(status: number, codigo: string, mensagem = "Mensagem do servidor."
 }
 
 /** Abre a tela com a lista de cenários que o loader da rota deixaria no cache. */
-function abrir(cenarios: CenarioDoConvite[], chegouNavegando = false) {
+function abrir(cenarios: CenarioDoConvite[], chegouNavegando = false, state?: unknown) {
   const cliente = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   cliente.setQueryData(["encontros", "cenarios"], cenarios);
   const navegarParaPagina = vi.fn<(url: string) => void>();
@@ -40,7 +41,7 @@ function abrir(cenarios: CenarioDoConvite[], chegouNavegando = false) {
     </QueryClientProvider>,
   );
   // A chegada por navegação: o teste aguarda antes de conferir o foco.
-  const chegada = chegouNavegando ? act(() => roteador.navigate("/encontrar/convite")) : Promise.resolve();
+  const chegada = chegouNavegando ? act(() => roteador.navigate("/encontrar/convite", { state })) : Promise.resolve();
   return { usuario: userEvent.setup(), navegarParaPagina, chegada };
 }
 
@@ -59,6 +60,23 @@ describe("CriarConvite", () => {
     await abrir([TERRACO], true).chegada;
 
     expect(await screen.findByRole("heading", { level: 1, name: "Criar convite" })).toHaveFocus();
+  });
+
+  it("quemVemDaFilaSabeQueOConviteATiraDela", async () => {
+    prepararRespostas({});
+
+    await abrir([TERRACO], true, DA_FILA).chegada;
+
+    expect(await screen.findByText("Você continua na fila. Criar o convite tira você dela.")).toBeInTheDocument();
+  });
+
+  it("foraDaFilaNaoFalaDela", async () => {
+    prepararRespostas({});
+
+    abrir([TERRACO]);
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Criar convite" })).toBeInTheDocument();
+    expect(screen.queryByText(/na fila/)).not.toBeInTheDocument();
   });
 
   it("umCenarioSoNaoMostraRadio", async () => {

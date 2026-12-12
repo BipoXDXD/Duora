@@ -14,6 +14,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -103,6 +104,32 @@ class FilaJdbc implements RepositorioDaFila {
         .param("conta", conta.valor())
         .query(Integer.class)
         .single();
+  }
+
+  /** Os totais do grupo contam a própria pessoa: há mais alguém quando passam de um. */
+  @Override
+  public Set<ContaId> semGenteDoIdioma(Collection<ContaId> contas) {
+    if (contas.isEmpty()) {
+      return Set.of();
+    }
+    return jdbc.sql(
+            """
+            with espera as (
+                select f.conta_id, f.de_teste, p.fala_ingles, p.fala_portugues
+                from fila_espera f join perfil p on p.conta_id = f.conta_id
+                where f.encontro_id is null),
+            grupo as (
+                select de_teste, count(*) filter (where fala_ingles) as de_ingles,
+                    count(*) filter (where fala_portugues) as de_portugues
+                from espera group by de_teste)
+            select e.conta_id from espera e join grupo g on g.de_teste = e.de_teste
+            where e.conta_id = any(:contas)
+              and not (e.fala_ingles and g.de_ingles > 1)
+              and not (e.fala_portugues and g.de_portugues > 1)
+            """)
+        .param("contas", contas.stream().map(ContaId::valor).toArray(UUID[]::new))
+        .query((rs, linha) -> new ContaId(rs.getObject("conta_id", UUID.class)))
+        .set();
   }
 
   @Override

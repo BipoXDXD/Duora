@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import bipotheking.net.duora.conta.ContaId;
 import bipotheking.net.duora.conta.ContasDeTeste;
 import bipotheking.net.duora.conta.EstadoConta;
+import bipotheking.net.duora.nucleo.Idioma;
 import bipotheking.net.duora.nucleo.TextoPorIdioma;
 import bipotheking.net.duora.perfil.dominio.AjustesDeBusca;
 import bipotheking.net.duora.perfil.dominio.Apelido;
@@ -19,6 +20,7 @@ import bipotheking.net.duora.web.Variante;
 import java.lang.reflect.RecordComponent;
 import java.time.LocalDate;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import org.jspecify.annotations.Nullable;
@@ -56,7 +58,8 @@ class PerfisTest extends BancoDeTeste {
                 "Bia",
                 Optional.empty(),
                 Optional.of(new TextoPorIdioma("ele/dele", "he/him")),
-                true));
+                true,
+                IdiomasFalados.de(List.of(Idioma.PT))));
   }
 
   @Test
@@ -120,7 +123,7 @@ class PerfisTest extends BancoDeTeste {
 
     assertThat(PerfilPublico.class.getRecordComponents())
         .extracting(RecordComponent::getName)
-        .containsExactly("conta", "apelido", "fotoBorradaUrl", "pronomes", "verificado");
+        .containsExactly("conta", "apelido", "fotoBorradaUrl", "pronomes", "verificado", "idiomas");
     assertThat(publico.toString()).doesNotContain("Lésbica").doesNotContain("LESBICA");
   }
 
@@ -268,6 +271,7 @@ class PerfisTest extends BancoDeTeste {
             Apelido.de("Bia"),
             pronomes == null ? Optional.empty() : PronomesEscolhidos.de(pronomes, null),
             new Intencoes(intencoes),
-            Bio.de("oi")));
+            Bio.de("oi"),
+            IdiomasFalados.de(List.of(Idioma.PT))));
   }
 }

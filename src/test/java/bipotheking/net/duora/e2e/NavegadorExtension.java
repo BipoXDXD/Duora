@@ -152,8 +152,8 @@ final class NavegadorExtension
 
     /**
      * Contexto com as opções como vêm (aparelho, densidade, toque); só põe movimento reduzido e
-     * service worker bloqueado se elas não disserem nada sobre isso. Esses padrões são gravados no
-     * próprio {@code opcoes} recebido ({@code reducedMotion} e {@code serviceWorkers}), então
+     * service worker bloqueado se elas não disserem nada sobre isso, e o idioma de {@link
+     * IdiomaDoNavegador}. Esses padrões são gravados no próprio {@code opcoes} recebido, então
      * reaproveitar o objeto num segundo contexto leva os mesmos valores.
      */
     TerracoPagina novo(Browser.NewContextOptions opcoes) {
@@ -169,6 +169,15 @@ final class NavegadorExtension
               .setIsMobile(true)
               .setHasTouch(true)
               .setReducedMotion(ReducedMotion.REDUCE));
+    }
+
+    /** Como {@link #novo(Consumer)}, com o navegador em inglês. */
+    TerracoPagina novoEmIngles(Consumer<Page> preparar) {
+      return novo(
+          new Browser.NewContextOptions()
+              .setViewportSize(LARGURA, ALTURA)
+              .setLocale(IdiomaDoNavegador.INGLES),
+          preparar);
     }
 
     /**
@@ -189,7 +198,7 @@ final class NavegadorExtension
       if (opcoes.serviceWorkers == null) {
         opcoes.setServiceWorkers(ServiceWorkerPolicy.BLOCK);
       }
-      BrowserContext contexto = browser.newContext(opcoes);
+      BrowserContext contexto = browser.newContext(IdiomaDoNavegador.aplicar(opcoes));
       contextos.add(contexto);
       Page page = contexto.newPage();
       preparar.accept(page);

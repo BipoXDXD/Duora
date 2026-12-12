@@ -29,6 +29,7 @@ const PERFIL: MeuPerfil = {
   pendencias: [],
   foto: { aprovada: null, pendente: null, recusadaEm: null },
 };
+const SAO_PAULO = "America/Sao_Paulo";
 const LOCALIZACAO = { consentida: false, atualizadaEm: null };
 const MOVIMENTO = { esperaTipicaMinutos: 4, horasDePico: [0, 12, 21] };
 const ESPERANDO: EstadoNaFila = {
@@ -64,6 +65,7 @@ async function abrir(Tela: ComponentType, dados: unknown, caminho = "/", cache: 
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllGlobals();
 });
 
@@ -71,8 +73,9 @@ describe("encontrar em inglês", () => {
   it("catalogoTraduzido", async () => {
     const textos = await importarEmIngles(() => import("./textos"));
 
-    expect(textosDe(textos).flatMap((texto) => portuguesEm(texto, ["Brasília"]))).toEqual([]);
+    expect(textosDe(textos).flatMap((texto) => portuguesEm(texto))).toEqual([]);
     expect(textosIguais(textosEmPortugues, textos)).toEqual([]);
+    expect(textos.FILA.limiteDosAvisos).toBe("At most one notification a day, never between 10 PM and 8 AM.");
   });
 
   it("nomeDoCenario", async () => {
@@ -89,12 +92,15 @@ describe("encontrar em inglês", () => {
       () => import("./liquidez"),
     );
     // O Intl separa a hora do AM/PM com um espaço estreito.
-    const horas = (lista: number[]) => textoDasHorasDePico(lista)?.replace(/\s/g, " ");
+    const horas = (lista: number[]) => textoDasHorasDePico(lista, SAO_PAULO)?.replace(/\s/g, " ");
 
     expect(horas([])).toBeUndefined();
-    expect(horas([0])).toBe("Busiest times (Brasília time): 12 AM.");
-    expect(horas([1, 13])).toBe("Busiest times (Brasília time): 1 AM and 1 PM.");
-    expect(horas([19, 20, 21])).toBe("Busiest times (Brasília time): 7 PM, 8 PM, and 9 PM.");
+    expect(horas([0])).toBe("Busiest times: 12 AM.");
+    expect(horas([1, 13])).toBe("Busiest times: 1 AM and 1 PM.");
+    expect(horas([19, 20, 21])).toBe("Busiest times: 7 PM, 8 PM, and 9 PM.");
+    expect(textoDasHorasDePico([19, 20], "Asia/Kolkata")?.replace(/\s/g, " ")).toBe(
+      "Busiest times: 3:30 AM and 4:30 AM.",
+    );
     expect(textoDaEsperaTipica(0)).toBe("Typical wait right now: less than 1 min.");
     expect(textoDaVaga(3, 9)).toBe(
       "All hangouts are full right now. You're number 3 in the queue. Estimated wait: about 9 min.",
@@ -125,14 +131,14 @@ describe("encontrar em inglês", () => {
     const botao = screen.getAllByRole("button", { name: "Join the queue" }).at(-1);
     await usuario.click(botao ?? document.body);
     expect(await screen.findByRole("link", { name: "Back to the hangout" })).toBeInTheDocument();
-    expect(portuguesNaTela(["Brasília"])).toEqual([]);
+    expect(portuguesNaTela()).toEqual([]);
   });
 
   it("fila", async () => {
     const { Fila } = await importarEmIngles(() => import("./Fila"));
     const { canal } = canalDaConexao();
     const Tela = () => <Fila canal={canal} />;
-    const comuns = { movimento: MOVIMENTO, localizacao: LOCALIZACAO };
+    const comuns = { movimento: MOVIMENTO, localizacao: LOCALIZACAO, idiomasFalados: ["EN"] };
 
     const usuario = await abrir(Tela, { ...comuns, fila: ESPERANDO });
     await usuario.click(await screen.findByRole("button", { name: "Turn on notifications" }));
@@ -142,6 +148,25 @@ describe("encontrar em inglês", () => {
 
     expect(screen.getByRole("button", { name: "Join the queue again" })).toBeInTheDocument();
     expect(screen.getAllByRole("status", { name: "Queue status" })).toHaveLength(3);
+    expect(portuguesNaTela()).toEqual([]);
+  });
+
+  it("filaSemNinguemDoIdioma", async () => {
+    const { Fila } = await importarEmIngles(() => import("./Fila"));
+    const { canal } = canalDaConexao();
+    const dados = { fila: { ...ESPERANDO, semGenteDoIdioma: true }, movimento: null, localizacao: LOCALIZACAO };
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+
+    await abrir(() => <Fila canal={canal} />, { ...dados, idiomasFalados: ["EN"] });
+    await abrir(() => <Fila canal={canal} />, { ...dados, idiomasFalados: ["EN", "PT"] });
+    await act(() => vi.advanceTimersByTimeAsync(60_000));
+
+    const [so, duas] = screen.getAllByRole("status", { name: "Queue status" });
+    expect(so).toHaveTextContent(
+      "Nobody who speaks English is in the queue right now. You can keep waiting or invite someone you know.",
+    );
+    expect(duas).toHaveTextContent("Nobody who speaks English or Portuguese is in the queue right now.");
+    expect(screen.getAllByRole("link", { name: "Create invite" })).toHaveLength(2);
     expect(portuguesNaTela()).toEqual([]);
   });
 

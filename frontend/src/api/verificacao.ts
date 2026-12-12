@@ -201,7 +201,7 @@ export async function obterVerificacao(): Promise<SituacaoDaVerificacao> {
 
 /**
  * Abre a sessão de captura; mandar a requisição já é o consentimento biométrico da pessoa, na versão
- * do texto que ela viu.
+ * do texto que ela viu; o idioma dele é o desta página, que vai no cabeçalho.
  */
 export async function iniciarSessao(finalidade: Finalidade, versaoConsentimento: string): Promise<SessaoDeCaptura> {
   const resposta = await requisitarHttp("POST", "/conta/verificacao/sessao", {

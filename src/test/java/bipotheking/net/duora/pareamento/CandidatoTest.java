@@ -3,15 +3,18 @@ package bipotheking.net.duora.pareamento;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import bipotheking.net.duora.conta.ContaId;
+import bipotheking.net.duora.nucleo.Idioma;
 import bipotheking.net.duora.perfil.CelulaGeohash;
 import bipotheking.net.duora.perfil.FaixaEtaria;
 import bipotheking.net.duora.perfil.Genero;
+import bipotheking.net.duora.perfil.IdiomasFalados;
 import bipotheking.net.duora.perfil.Intencao;
 import bipotheking.net.duora.perfil.PerfilDeFila;
 import bipotheking.net.duora.perfil.Preferencias;
 import bipotheking.net.duora.perfil.Raio;
 import java.time.Instant;
 import java.util.EnumSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -32,9 +35,12 @@ class CandidatoTest {
             EnumSet.of(Genero.HOMEM));
     Optional<CelulaGeohash> celula = Optional.of(new CelulaGeohash("6gyf4"));
 
-    Candidato candidato =
-        Candidato.de(conta, entrouEm, new PerfilDeFila(31, preferencias, celula, true));
+    IdiomasFalados idiomas = IdiomasFalados.de(List.of(Idioma.EN));
 
-    assertThat(candidato).isEqualTo(new Candidato(conta, entrouEm, 31, preferencias, celula, true));
+    Candidato candidato =
+        Candidato.de(conta, entrouEm, new PerfilDeFila(31, preferencias, celula, true, idiomas));
+
+    assertThat(candidato)
+        .isEqualTo(new Candidato(conta, entrouEm, 31, preferencias, celula, true, idiomas));
   }
 }

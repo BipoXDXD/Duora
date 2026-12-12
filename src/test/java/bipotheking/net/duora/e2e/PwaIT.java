@@ -88,7 +88,7 @@ class PwaIT {
     assertThat(manifest.<String>read("$.display")).isEqualTo("standalone");
     assertThat(manifest.<String>read("$.background_color")).isEqualTo(COR);
     assertThat(manifest.<String>read("$.theme_color")).isEqualTo(COR);
-    assertThat(manifest.<String>read("$.lang")).isEqualTo("pt-BR");
+    assertThat(manifest.<String>read("$.lang")).isEqualTo("en-US");
     List<Map<String, String>> icones = manifest.read("$.icons");
     assertThat(icones)
         .extracting(icone -> icone.get("sizes") + " " + icone.get("purpose"))

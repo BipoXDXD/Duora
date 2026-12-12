@@ -1,6 +1,7 @@
 package bipotheking.net.duora.conta;
 
 import bipotheking.net.duora.nucleo.GeradorDeIds;
+import bipotheking.net.duora.nucleo.Idioma;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -175,6 +176,20 @@ public class ContasDeTeste {
             """)
         .param("conta", conta.valor())
         .param("agora", OffsetDateTime.ofInstant(relogio.instant(), ZoneOffset.UTC))
+        .update();
+  }
+
+  /** Troca os idiomas que a pessoa fala; o perfil precisa existir. */
+  public void falar(ContaId conta, Idioma primeiro, Idioma... outros) {
+    Set<Idioma> falados = EnumSet.of(primeiro, outros);
+    jdbc.sql(
+            """
+            update perfil set fala_ingles = :ingles, fala_portugues = :portugues
+            where conta_id = :conta
+            """)
+        .param("ingles", falados.contains(Idioma.EN))
+        .param("portugues", falados.contains(Idioma.PT))
+        .param("conta", conta.valor())
         .update();
   }
 

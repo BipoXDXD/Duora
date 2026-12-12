@@ -152,6 +152,7 @@ export const MINHA_CONTA = emIdioma({
     avisosAtivos: "Você recebe um aviso quando alguém compatível está esperando.",
     avisosInativos: "Receba um aviso quando alguém compatível estiver esperando.",
     desativarAvisos: "Desativar avisos",
+    tituloDoIdioma: "Idioma do site",
     sair: "Sair da conta",
     saindo: "Saindo…",
     /** Falha sem resposta conclusiva (rede, servidor fora do ar): a sessão pode seguir aberta. */
@@ -186,6 +187,7 @@ export const MINHA_CONTA = emIdioma({
     avisosAtivos: "You get a notification when someone compatible is waiting.",
     avisosInativos: "Get a notification when someone compatible is waiting.",
     desativarAvisos: "Turn off notifications",
+    tituloDoIdioma: "Site language",
     sair: "Sign out",
     saindo: "Signing out…",
     falhaAoSair: "We couldn't sign you out. Try again in a moment.",

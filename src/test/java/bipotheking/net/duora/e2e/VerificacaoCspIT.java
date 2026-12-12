@@ -117,10 +117,11 @@ class VerificacaoCspIT extends ContaE2eBase {
               .launch(new BrowserType.LaunchOptions().setHeadless(true).setArgs(CAMERA_SINTETICA));
       BrowserContext contexto =
           chromium.newContext(
-              new Browser.NewContextOptions()
-                  .setViewportSize(1440, 900)
-                  .setReducedMotion(ReducedMotion.REDUCE)
-                  .setServiceWorkers(ServiceWorkerPolicy.BLOCK));
+              IdiomaDoNavegador.aplicar(
+                  new Browser.NewContextOptions()
+                      .setViewportSize(1440, 900)
+                      .setReducedMotion(ReducedMotion.REDUCE)
+                      .setServiceWorkers(ServiceWorkerPolicy.BLOCK)));
       contexto.grantPermissions(
           List.of("camera"), new BrowserContext.GrantPermissionsOptions().setOrigin(origem()));
       Page page = contexto.newPage();

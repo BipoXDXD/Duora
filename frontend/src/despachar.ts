@@ -2,10 +2,12 @@ import type { Root } from "react-dom/client";
 import { lerConvite } from "./convite";
 import { emIdioma } from "./idioma/idioma";
 
-const AVISO_DE_FALHA = emIdioma({
-  pt: "A página não carregou. Confira a conexão e recarregue.",
-  en: "This page didn't load. Check your connection and reload.",
-});
+// Lido na hora: se o chunk do português não carrega, a página muda de idioma depois deste módulo.
+const avisoDeFalha = () =>
+  emIdioma({
+    pt: "A página não carregou. Confira a conexão e recarregue.",
+    en: "This page didn't load. Check your connection and reload.",
+  });
 
 /** O terraço vive em "/" (e no index.html servido direto); todo o resto é da casca de conta. */
 export function ehCaminhoDoTerraco(caminho: string): boolean {
@@ -49,7 +51,7 @@ export function despachar(local: Location, historia: History, raiz: HTMLElement,
       const aviso = document.createElement("p");
       aviso.setAttribute("role", "alert");
       aviso.className = "m-0 p-(--e-6) max-w-[40ch] text-[1.125rem] leading-[1.4]";
-      aviso.textContent = AVISO_DE_FALHA;
+      aviso.textContent = avisoDeFalha();
       raiz.replaceChildren(aviso);
     },
   );

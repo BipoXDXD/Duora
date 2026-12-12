@@ -39,6 +39,8 @@ export function PerfilDaConexaoTela({
               foto: perfil.fotoUrl,
               pronomes: perfil.pronomes,
               verificado: perfil.verificado,
+              idiomasFalados: perfil.idiomasFalados,
+              idiomasEmComum: perfil.idiomasEmComum,
             }}
             semApelido
           />

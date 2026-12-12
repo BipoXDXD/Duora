@@ -1,26 +1,49 @@
-// O idioma da página: português ou inglês, resolvido uma vez por carga a partir do cookie `idioma`, que
-// o servidor também lê (IdiomaDoPedido). Trocar de idioma recarrega a página, então os textos podem
-// ser constantes de módulo.
+// O idioma da página: português ou inglês, resolvido uma vez por carga. A mesma regra vale no servidor
+// (IdiomaDoPedido), e os dois passam pela mesma tabela de casos. Trocar de idioma recarrega a página,
+// então os textos podem ser constantes de módulo.
 
 import { escolherTextos, type Catalogos, type Idioma, type MesmaForma } from "./catalogo";
 
 export { escolherTextos, type Idioma } from "./catalogo";
 
-const PADRAO: Idioma = "pt";
-const NOME_DO_COOKIE = "idioma";
+const PADRAO: Idioma = "en";
 
-/** Como no servidor: vale o primeiro cookie `idioma`; ausente ou desconhecido dá português. */
-export function lerIdioma(cookies: string): Idioma {
+export const NOME_DO_COOKIE = "idioma";
+
+export function ehIdioma(valor: unknown): valor is Idioma {
+  return valor === "en" || valor === "pt";
+}
+
+/** A escolha guardada neste aparelho: vale o primeiro cookie `idioma`; ausente ou desconhecido dá null. */
+export function idiomaEscolhido(cookies: string): Idioma | null {
   const valor = cookies
     .split(";")
     .map((cookie) => cookie.trim())
     .find((cookie) => cookie.startsWith(`${NOME_DO_COOKIE}=`))
     ?.slice(NOME_DO_COOKIE.length + 1);
-  return valor === "en" || valor === "pt" ? valor : PADRAO;
+  return ehIdioma(valor) ? valor : null;
 }
 
-/** Os testes do build rodam sem DOM. */
-export const idiomaDaPagina: Idioma = typeof document === "undefined" ? PADRAO : lerIdioma(document.cookie);
+/** A escolha do aparelho; sem ela, o primeiro entre português e inglês em `preferidos`; sem nenhum, inglês. */
+export function escolherIdioma(cookies: string, preferidos: readonly string[]): Idioma {
+  return (
+    idiomaEscolhido(cookies) ??
+    preferidos.map((preferido) => preferido.split("-")[0]?.toLowerCase()).find(ehIdioma) ??
+    PADRAO
+  );
+}
+
+/** Só muda em voltarAoPadrao, antes de a página montar. Os testes do build rodam sem DOM. */
+export let idiomaDaPagina: Idioma =
+  typeof document === "undefined" ? PADRAO : escolherIdioma(document.cookie, navigator.languages);
+
+/**
+ * Sem os textos em português do JS inicial, a página inteira segue em inglês: metade em cada idioma leria
+ * pior, e o leitor de tela usaria a voz errada.
+ */
+export function voltarAoPadrao(): void {
+  idiomaDaPagina = PADRAO;
+}
 
 /** O locale das datas e números e do `<html lang>`. */
 export function localeDe(idioma: Idioma): "pt-BR" | "en-US" {

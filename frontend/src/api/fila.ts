@@ -21,6 +21,8 @@ const EsquemaEstadoNaFila = v.pipe(
     estimativaMinutos: v.nullable(v.pipe(Inteiro, v.minValue(0))),
     encontroId: v.nullable(v.string()),
     cenario: v.nullable(v.string()),
+    /** Ausente no servidor da versão anterior, que ainda responde durante o deploy. */
+    semGenteDoIdioma: v.optional(v.boolean()),
   }),
   // posicao e estimativaMinutos só em AGUARDANDO_VAGA (a estimativa pode faltar nela); encontroId e
   // cenario só, e sempre, em PAREADO.

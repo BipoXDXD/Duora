@@ -33,6 +33,9 @@ public interface RepositorioDeContas {
    */
   Optional<Conta> travar(ContaId id);
 
+  /** Troca o idioma em que a conta recebe e-mails e avisos, em qualquer estado. */
+  void trocarIdioma(ContaId id, Idioma idioma);
+
   /**
    * Grava a data de nascimento e leva a conta a {@code AGUARDANDO_VERIFICACAO} num UPDATE
    * condicional: só sai de {@code PENDENTE}, e só um entre concorrentes vence.

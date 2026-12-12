@@ -13,6 +13,10 @@ public enum CodigoPerfil implements CodigoDeErro {
   BIO_INVALIDA(TipoDeErro.REGRA_DE_NEGOCIO, "Bio inválida", "A bio pode ter até 280 caracteres."),
   INTENCAO_INVALIDA(
       TipoDeErro.REGRA_DE_NEGOCIO, "Intenção inválida", "Escolha amizade, namoro ou os dois."),
+  IDIOMAS_INVALIDOS(
+      TipoDeErro.ENTRADA_INVALIDA,
+      "Idiomas inválidos",
+      "Escolha ao menos um idioma que você fala."),
   PERFIL_NECESSARIO(
       TipoDeErro.REGRA_DE_NEGOCIO, "Perfil necessário", "Salve seu perfil antes de continuar."),
   FAIXA_ETARIA_INVALIDA(

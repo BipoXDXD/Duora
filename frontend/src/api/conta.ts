@@ -100,11 +100,14 @@ function ehRespostaDoCadastro(dados: unknown): dados is RespostaDoCadastro {
 }
 
 /**
- * Conclui o cadastro da conta da sessão (C7) com as versões legais lidas do servidor. A recusa por
- * idade (422 MENOR_DE_IDADE) já chega com a conta excluída e o cookie expirado.
+ * Conclui o cadastro da conta da sessão (C7) com as versões legais lidas do servidor. O idioma
+ * dos textos que a pessoa leu é o desta página, que vai no cabeçalho de todo pedido. A recusa por idade (422 MENOR_DE_IDADE) já chega com a conta
+ * excluída e o cookie expirado.
  */
 export async function concluirCadastro(dados: DadosDoCadastro): Promise<RespostaDoCadastro> {
-  const resposta = await requisitarHttp("POST", "/conta/cadastro", { corpo: dados });
+  const resposta = await requisitarHttp("POST", "/conta/cadastro", {
+    corpo: { ...dados },
+  });
   if (!ehRespostaDoCadastro(resposta.dados)) {
     throw new ErroHttp({ status: resposta.status, codigo: "RESPOSTA_INVALIDA" });
   }

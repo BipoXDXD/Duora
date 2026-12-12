@@ -22,7 +22,9 @@ import bipotheking.net.duora.game.Fase;
 import bipotheking.net.duora.game.Lugar;
 import bipotheking.net.duora.game.Peca;
 import bipotheking.net.duora.game.Sinal;
+import bipotheking.net.duora.nucleo.Idioma;
 import bipotheking.net.duora.perfil.FotoId;
+import bipotheking.net.duora.perfil.IdiomasFalados;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Instant;
 import java.util.EnumMap;
@@ -90,7 +92,8 @@ public final class RetratoJson {
                 pessoa.assento(),
                 new ContaId(pessoa.conta()),
                 pessoa.apelido(),
-                Optional.ofNullable(pessoa.fotoEleita()).map(FotoId::new));
+                Optional.ofNullable(pessoa.fotoEleita()).map(FotoId::new),
+                Optional.ofNullable(pessoa.idiomas()).map(IdiomasFalados::de));
         exigir(participantes.putIfAbsent(participante.assento(), participante) == null);
       }
       RetratoGravado retrato =
@@ -137,7 +140,8 @@ public final class RetratoJson {
                     p.assento(),
                     p.conta().valor(),
                     p.apelido(),
-                    p.fotoEleita().map(FotoId::valor).orElse(null)))
+                    p.fotoEleita().map(FotoId::valor).orElse(null),
+                    p.idiomas().map(falados -> List.copyOf(falados.valores())).orElse(null)))
             .toList();
     Pedido pedido = retrato.pedidoDeEncerrar().map(p -> new Pedido(p.de(), p.em())).orElse(null);
     FaseNativa faseNativa = retrato.faseNativa().map(RetratoJson::gravarFaseNativa).orElse(null);
@@ -222,6 +226,11 @@ public final class RetratoJson {
       exigir(pessoa.isObject() && pessoa.has("fotoEleita"));
       JsonNode foto = pessoa.get("fotoEleita");
       exigir(foto.isNull() || foto.isString());
+      JsonNode idiomas = pessoa.get("idiomas");
+      if (idiomas != null && !idiomas.isNull()) {
+        exigir(idiomas.isArray());
+        for (JsonNode idioma : idiomas) exigir(idioma.isString());
+      }
       texto(pessoa, "conta");
       texto(pessoa, "apelido");
       assento(pessoa.get("assento"));
@@ -485,7 +494,12 @@ public final class RetratoJson {
       @Nullable Assento pedidoDeAjuste) {}
 
   @JsonInclude(JsonInclude.Include.ALWAYS)
-  private record Pessoa(Assento assento, UUID conta, String apelido, @Nullable UUID fotoEleita) {}
+  private record Pessoa(
+      Assento assento,
+      UUID conta,
+      String apelido,
+      @Nullable UUID fotoEleita,
+      @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable List<Idioma> idiomas) {}
 
   private record Pedido(Assento de, Instant em) {}
 

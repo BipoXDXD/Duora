@@ -53,6 +53,12 @@ describe("validar", () => {
     });
   });
 
+  it("semIdiomaRecusado", () => {
+    expect(validar({ ...VALIDA, idiomasFalados: [] })).toEqual({
+      idiomasFalados: "Escolha ao menos um idioma que você fala.",
+    });
+  });
+
   it("intencoesVaziasRecusadas", () => {
     expect(validar({ ...VALIDA, intencoes: [] })).toEqual({ intencoes: "Marque Amizade, Namoro ou as duas." });
   });
@@ -115,5 +121,23 @@ describe("tiraNamoro", () => {
     expect(tiraNamoro(SALVO, semNamoro)).toBe(true);
     expect(tiraNamoro({ ...SALVO, intencoes: ["AMIZADE"] }, semNamoro)).toBe(false);
     expect(tiraNamoro(SALVO, deMeuPerfil(SALVO))).toBe(false);
+  });
+});
+
+describe("idiomas do formulário", () => {
+  it("perfilNovoVemComOIdiomaDoSite", () => {
+    const novo = { ...SALVO, versao: null, idiomasFalados: [] };
+
+    expect(deMeuPerfil(novo, "pt").idiomasFalados).toEqual(["PT"]);
+    expect(deMeuPerfil(novo, "en").idiomasFalados).toEqual(["EN"]);
+  });
+
+  it("perfilSalvoMantemOsDele", () => {
+    expect(deMeuPerfil({ ...SALVO, idiomasFalados: ["EN", "PT"] }, "pt").idiomasFalados).toEqual(["EN", "PT"]);
+  });
+
+  it("servidorAnteriorNaoTemIdiomas", () => {
+    expect(deMeuPerfil(SALVO, "en").idiomasFalados).toBeUndefined();
+    expect(deMeuPerfil({ ...SALVO, versao: null }, "en").idiomasFalados).toBeUndefined();
   });
 });

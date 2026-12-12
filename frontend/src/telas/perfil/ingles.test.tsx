@@ -20,6 +20,7 @@ const PERFIL: MeuPerfil = {
   descricaoPronomes: null,
   intencoes: ["AMIZADE", "NAMORO"],
   bio: BIO,
+  idiomasFalados: ["EN"],
   pausada: false,
   prontoParaFila: true,
   pendencias: [],
@@ -112,12 +113,16 @@ describe("perfil em inglês", () => {
     expect(screen.getByRole("textbox", { name: "About you" })).toHaveValue(BIO);
     expect(portuguesNaTela(DADOS_DA_PESSOA)).toEqual([]);
 
+    await usuario.click(screen.getByRole("checkbox", { name: "English" }));
     await usuario.click(screen.getByRole("checkbox", { name: "Dating" }));
     await usuario.click(screen.getByRole("radio", { name: "Prefer to describe" }));
     expect(screen.getByText(/If you save without Dating/)).toBeInTheDocument();
     await usuario.clear(screen.getByRole("textbox", { name: "Nickname" }));
     await usuario.click(screen.getByRole("button", { name: "Save profile" }));
     expect(screen.getByText("Enter a nickname.")).toBeInTheDocument();
+    expect(screen.getByRole("group", { name: "Languages you speak" })).toHaveAccessibleDescription(
+      "In the queue, you only meet people who speak one of these languages. Choose at least one language you speak.",
+    );
     expect(portuguesNaTela(DADOS_DA_PESSOA)).toEqual([]);
   });
 

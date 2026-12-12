@@ -51,6 +51,7 @@ class InstalabilidadeIT {
             .launchPersistentContext(
                 perfil,
                 new BrowserType.LaunchPersistentContextOptions()
+                    .setLocale(IdiomaDoNavegador.PORTUGUES)
                     .setChannel("chromium")
                     .setHeadless(true));
   }
