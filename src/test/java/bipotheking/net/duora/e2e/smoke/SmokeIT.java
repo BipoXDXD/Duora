@@ -4,6 +4,7 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import bipotheking.net.duora.e2e.IdiomaDoNavegador;
 import bipotheking.net.duora.e2e.RegexDoNavegador;
 import com.jayway.jsonpath.DocumentContext;
 import com.jayway.jsonpath.JsonPath;
@@ -547,7 +548,7 @@ class SmokeIT {
     if (ambiente.inseguro()) {
       opcoes.setIgnoreHTTPSErrors(true);
     }
-    APIRequestContext req = playwright.request().newContext(opcoes);
+    APIRequestContext req = playwright.request().newContext(IdiomaDoNavegador.aplicar(opcoes));
     try {
       acao.accept(req);
     } finally {

@@ -1,5 +1,6 @@
 package bipotheking.net.duora.e2e.piloto;
 
+import bipotheking.net.duora.e2e.IdiomaDoNavegador;
 import com.jayway.jsonpath.DocumentContext;
 import com.jayway.jsonpath.JsonPath;
 import com.microsoft.playwright.APIRequest;
@@ -143,7 +144,7 @@ final class PerfisDaRodada {
     if (inseguro) {
       opcoes.setIgnoreHTTPSErrors(true);
     }
-    return browser.newContext(opcoes);
+    return browser.newContext(IdiomaDoNavegador.aplicar(opcoes));
   }
 
   APIRequestContext novoRequestContext(Playwright playwright) {
@@ -151,7 +152,7 @@ final class PerfisDaRodada {
     if (inseguro) {
       opcoes.setIgnoreHTTPSErrors(true);
     }
-    return playwright.request().newContext(opcoes);
+    return playwright.request().newContext(IdiomaDoNavegador.aplicar(opcoes));
   }
 
   record EspecificacaoDePerfil(
@@ -505,8 +506,9 @@ final class PerfisDaRodada {
     return playwright
         .request()
         .newContext(
-            new APIRequest.NewContextOptions()
-                .setExtraHTTPHeaders(Map.of("Cookie", cookieDoAdmin)));
+            IdiomaDoNavegador.aplicar(
+                new APIRequest.NewContextOptions()
+                    .setExtraHTTPHeaders(Map.of("Cookie", cookieDoAdmin))));
   }
 
   private String abrirSessao(APIRequestContext req, String email, String nascimento) {
