@@ -152,7 +152,7 @@ class ConteudoLegalTest {
     assertThat(texto(DocumentoLegal.PRIVACIDADE))
         .contains(
             "Fila e pareamento:",
-            "usamos idade, intenções, ajustes de busca, dados de namoro (com seu consentimento) e"
+            "usamos idade, idiomas, intenções, ajustes de busca, dados de namoro (com seu consentimento) e"
                 + " a área de cerca de 5 km para achar alguém compatível. Nada disso é copiado para"
                 + " a fila.");
   }

@@ -14,9 +14,9 @@ The data controller is the person responsible for Duora. For questions and reque
 
 - **Email and date of birth:** sign-in, notices, and confirming the minimum age of 18. Your date of birth isn't public.
 - **Acceptances:** version and date of the terms, this policy, and the biometric consent.
-- **Site language:** kept in your account, from sign-up on, so your emails and notifications come in it.
+- **Site language:** kept in your account for your emails and notifications.
 - **Nickname, what you're looking for, bio, and optional pronouns:** how you're introduced in hangouts.
-- **Languages you speak:** to find someone who speaks one of them; the other person sees them on your card.
+- **Languages you speak:** for matching; the other person sees them on your card.
 - **Search:** the age range and distance you choose, to find compatible people.
 - **Photo:** reprocessed without metadata and moderated. Amazon Web Services, in the United States, receives a copy to analyze and doesn't store it. If the photo is flagged or the analysis fails, a person has to review it. Connections see the sharp version; everyone else sees it blurred.
 - **Gender and who you want to meet:** sensitive data, used with your consent, only for matching, and never shown. Turning off dating or erasing this data removes it.
@@ -25,7 +25,7 @@ The data controller is the person responsible for Duora. For questions and reque
 - **Queue and matching:** we use age, languages, what you're looking for, search settings, dating details (with your consent), and the area about 5 km (3 mi) wide to find someone compatible. None of this is copied to the queue.
 - **Room and connections:** nicknames, seats, reservations, contacts, sessions, and keys that prevent repeated requests keep things running safely. An invite that can be shown again is stored as plain text; a seat credential, only as a cryptographic hash.
 - **Chat, reports, and blocks:** for the hangout and for protection. In connections, text is kept; notifications carry only current references.
-- **Browser notifications:** optional, for compatible people and messages; we keep only the delivery address and your browser's time zone, so we don't notify you at night, with no name, photo, or text.
+- **Browser notifications:** optional, for compatible people and messages; we keep only the delivery address and your time zone, so we don't notify you at night, with no name, photo, or text.
 
 ## Age verification
 
@@ -60,7 +60,7 @@ The data controller is the person responsible for Duora. For questions and reque
 | Voice call and quotas | ended call for 10 minutes and voice quotas for 1 hour |
 | Temporary image files | 1 hour |
 | File of a replaced, rejected, or removed photo | removed right away; leftovers from a failure, within 1 day |
-| Account, site language, profile, and photo | until the account is deleted, including acceptances |
+| Account, profile, and photo | until the account is deleted, including acceptances |
 | Search settings (age and distance) | until the account is deleted |
 | Gender and who you want to meet | until you turn off dating, withdraw consent, or delete your account |
 | Orientation | until you erase it or delete your account |
