@@ -2,6 +2,7 @@ package bipotheking.net.duora.perfil;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -22,6 +23,8 @@ import jakarta.servlet.http.Cookie;
 import java.time.LocalDate;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.test.json.JsonCompareMode;
@@ -49,7 +52,7 @@ class PerfilApiTest extends BancoDeTeste {
             content()
                 .json(
                     "{\"versao\":null,\"apelido\":null,\"pronomes\":null,"
-                        + "\"descricaoPronomes\":null,\"intencoes\":[],\"bio\":\"\","
+                        + "\"descricaoPronomes\":null,\"intencoes\":[],\"bio\":\"\",\"idiomasFalados\":[],"
                         + "\"pausada\":false,\"prontoParaFila\":false,\"pendencias\":[\"PERFIL\"],"
                         + SEM_FOTO
                         + "}",
@@ -67,6 +70,7 @@ class PerfilApiTest extends BancoDeTeste {
                 .json(
                     "{\"versao\":1,\"apelido\":\"Bia\",\"pronomes\":null,"
                         + "\"descricaoPronomes\":null,\"intencoes\":[\"AMIZADE\"],\"bio\":\"oi\","
+                        + "\"idiomasFalados\":[\"PT\"],"
                         + "\"pausada\":false,\"prontoParaFila\":true,\"pendencias\":[],"
                         + SEM_FOTO
                         + "}",
@@ -125,6 +129,65 @@ class PerfilApiTest extends BancoDeTeste {
         .andExpect(jsonPath("$.codigo").value("VERSAO_OBSOLETA"));
 
     assertThat(linhas(conta)).isZero();
+  }
+
+  @Test
+  void perfilNovoSemIdiomasUsaODoPedido() throws Exception {
+    ContaDeTeste conta = contas.criarAtiva();
+
+    salvarEmIngles(conta, CRIAR_BIA)
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.idiomasFalados").value(contains("EN")));
+  }
+
+  /** A página aberta antes do deploy salva sem o campo: o gravado não muda, nem pelo cookie. */
+  @Test
+  void edicaoSemIdiomasMantemOsGravados() throws Exception {
+    ContaDeTeste conta = contas.criarAtiva();
+    salvar(conta, comIdiomas(CRIAR_BIA, "\"EN\",\"PT\"")).andExpect(status().isOk());
+
+    salvarEmIngles(conta, edicao(1, "Bea"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.apelido").value("Bea"))
+        .andExpect(jsonPath("$.idiomasFalados").value(containsInAnyOrder("EN", "PT")));
+  }
+
+  @Test
+  void edicaoTrocaOsIdiomas() throws Exception {
+    ContaDeTeste conta = contas.criarAtiva();
+    salvar(conta, CRIAR_BIA).andExpect(status().isOk());
+
+    salvar(conta, comIdiomas(edicao(1, "Bia"), "\"EN\"")).andExpect(status().isOk());
+
+    mvc.perform(get("/api/perfil").cookie(cookieDe(conta)))
+        .andExpect(jsonPath("$.idiomasFalados").value(contains("EN")));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"", "\"PT\",\"PT\"", "null"})
+  void idiomasVaziosRepetidosOuNulos400(String idiomas) throws Exception {
+    ContaDeTeste conta = contas.criarAtiva();
+
+    salvar(conta, comIdiomas(CRIAR_BIA, idiomas))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.codigo").value("IDIOMAS_INVALIDOS"))
+        .andExpect(jsonPath("$.mensagem").value("Escolha ao menos um idioma que você fala."));
+
+    assertThat(linhas(conta)).isZero();
+  }
+
+  @Test
+  void idiomasInvalidosEmIngles() throws Exception {
+    salvarEmIngles(contas.criarAtiva(), comIdiomas(CRIAR_BIA, ""))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.mensagem").value("Choose at least one language you speak."));
+  }
+
+  @Test
+  void idiomaDesconhecido400() throws Exception {
+    salvar(contas.criarAtiva(), comIdiomas(CRIAR_BIA, "\"FR\""))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.codigo").value("CORPO_INVALIDO"));
   }
 
   @Test
@@ -304,12 +367,24 @@ class PerfilApiTest extends BancoDeTeste {
   }
 
   private ResultActions salvar(ContaDeTeste conta, String corpo) throws Exception {
+    return salvar(conta, corpo, "pt");
+  }
+
+  private ResultActions salvarEmIngles(ContaDeTeste conta, String corpo) throws Exception {
+    return salvar(conta, corpo, "en");
+  }
+
+  private ResultActions salvar(ContaDeTeste conta, String corpo, String idioma) throws Exception {
     return mvc.perform(
         put("/api/perfil")
             .header(MesmaOrigem.CABECALHO, "1")
             .contentType(MediaType.APPLICATION_JSON)
             .content(corpo)
-            .cookie(cookieDe(conta)));
+            .cookie(cookieDe(conta), new Cookie("idioma", idioma)));
+  }
+
+  private static String comIdiomas(String corpo, String idiomas) {
+    return corpo.replaceFirst("\\{", "{\"idiomasFalados\":[" + idiomas + "],");
   }
 
   private static String edicao(long versao, String apelido) {

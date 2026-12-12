@@ -22,7 +22,8 @@ public record PerfilCompleto(
     Optional<String> fotoUrl,
     Optional<TextoPorIdioma> pronomes,
     Optional<TextoPorIdioma> orientacao,
-    boolean verificado) {
+    boolean verificado,
+    IdiomasFalados idiomas) {
 
   public PerfilCompleto {
     Objects.requireNonNull(conta, "conta");
@@ -32,6 +33,7 @@ public record PerfilCompleto(
     Objects.requireNonNull(fotoUrl, "fotoUrl");
     Objects.requireNonNull(pronomes, "pronomes");
     Objects.requireNonNull(orientacao, "orientacao");
+    Objects.requireNonNull(idiomas, "idiomas");
     intencao = Collections.unmodifiableSet(copia(intencao));
   }
 

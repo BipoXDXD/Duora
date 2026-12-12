@@ -1,6 +1,8 @@
 package bipotheking.net.duora.perfil.infra;
 
 import bipotheking.net.duora.conta.ContaId;
+import bipotheking.net.duora.nucleo.Idioma;
+import bipotheking.net.duora.perfil.IdiomasFalados;
 import bipotheking.net.duora.perfil.Intencao;
 import bipotheking.net.duora.perfil.Pronomes;
 import bipotheking.net.duora.perfil.dominio.Apelido;
@@ -38,7 +40,8 @@ class PerfisJdbc implements RepositorioDePerfis {
   public Optional<Perfil> buscar(ContaId conta) {
     return jdbc.sql(
             """
-            select apelido, pronomes, descricao_pronomes, quer_amizade, quer_namoro, bio, versao
+            select apelido, pronomes, descricao_pronomes, quer_amizade, quer_namoro, bio,
+                fala_ingles, fala_portugues, versao
             from perfil where conta_id = :conta
             """)
         .param("conta", conta.valor())
@@ -53,9 +56,9 @@ class PerfisJdbc implements RepositorioDePerfis {
     return jdbc.sql(
                 """
                 insert into perfil (conta_id, apelido, pronomes, descricao_pronomes, quer_amizade,
-                    quer_namoro, bio, versao, criado_em, atualizado_em)
-                values (:conta, :apelido, :pronomes, :descricao, :amizade, :namoro, :bio, :versao,
-                    :agora, :agora)
+                    quer_namoro, bio, fala_ingles, fala_portugues, versao, criado_em, atualizado_em)
+                values (:conta, :apelido, :pronomes, :descricao, :amizade, :namoro, :bio, :ingles,
+                    :portugues, :versao, :agora, :agora)
                 on conflict (conta_id) do nothing
                 """)
             .param("conta", perfil.conta().valor())
@@ -65,6 +68,8 @@ class PerfisJdbc implements RepositorioDePerfis {
             .param("amizade", dados.intencoes().querAmizade())
             .param("namoro", dados.intencoes().querNamoro())
             .param("bio", dados.bio().valor())
+            .param("ingles", dados.idiomas().fala(Idioma.EN))
+            .param("portugues", dados.idiomas().fala(Idioma.PT))
             .param("versao", perfil.versao())
             .param("agora", instante)
             .update()
@@ -95,8 +100,8 @@ class PerfisJdbc implements RepositorioDePerfis {
                 """
                 update perfil set apelido = :apelido, pronomes = :pronomes,
                     descricao_pronomes = :descricao, quer_amizade = :amizade,
-                    quer_namoro = :namoro, bio = :bio, versao = versao + 1,
-                    atualizado_em = :agora
+                    quer_namoro = :namoro, bio = :bio, fala_ingles = :ingles,
+                    fala_portugues = :portugues, versao = versao + 1, atualizado_em = :agora
                 where conta_id = :conta and versao = :versao
                 """)
             .param("conta", perfil.conta().valor())
@@ -106,6 +111,8 @@ class PerfisJdbc implements RepositorioDePerfis {
             .param("amizade", dados.intencoes().querAmizade())
             .param("namoro", dados.intencoes().querNamoro())
             .param("bio", dados.bio().valor())
+            .param("ingles", dados.idiomas().fala(Idioma.EN))
+            .param("portugues", dados.idiomas().fala(Idioma.PT))
             .param("versao", perfil.versao())
             .param("agora", OffsetDateTime.ofInstant(agora, ZoneOffset.UTC))
             .update();
@@ -158,7 +165,9 @@ class PerfisJdbc implements RepositorioDePerfis {
             new Apelido(rs.getString("apelido")),
             escolhidos,
             new Intencoes(intencoes),
-            new Bio(rs.getString("bio")));
+            new Bio(rs.getString("bio")),
+            IdiomasFalados.deColunas(
+                rs.getBoolean("fala_ingles"), rs.getBoolean("fala_portugues")));
     return new Perfil(conta, dados, rs.getLong("versao"));
   }
 

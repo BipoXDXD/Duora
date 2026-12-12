@@ -10,12 +10,14 @@ import bipotheking.net.duora.game.Lugar;
 import bipotheking.net.duora.game.Peca;
 import bipotheking.net.duora.game.Regras;
 import bipotheking.net.duora.game.Resultado;
+import bipotheking.net.duora.nucleo.Idioma;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import org.jspecify.annotations.Nullable;
 
 /**
@@ -63,12 +65,12 @@ record Visao(
       Assento assento,
       String nome,
       boolean conectado,
-      @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable String fotoBorradaUrl) {
+      @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable String fotoBorradaUrl,
+      @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Set<Idioma> idiomasFalados,
+      @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Set<Idioma> idiomasEmComum) {}
 
-    Parceiro(Assento assento, String nome, boolean conectado) {
-      this(assento, nome, conectado, null);
-    }
-  }
+  /** Os idiomas que o parceiro fala e, deles, os que quem pede também fala. */
+  record IdiomasDoParceiro(Set<Idioma> falados, Set<Idioma> emComum) {}
 
   /** Peças próprias trazem lugares permitidos e bloqueio; as do parceiro, destinos sugeríveis. */
   sealed interface VisaoPeca permits PecaPropria, PecaDoParceiro {}
@@ -150,6 +152,7 @@ record Visao(
         encontroId,
         encontro,
         fotoBorradaParceiro,
+        null,
         null);
   }
 
@@ -163,7 +166,8 @@ record Visao(
       @Nullable String encontroId,
       @Nullable VisaoEncontro encontro,
       @Nullable String fotoBorradaParceiro,
-      @Nullable VisaoImagens imagens) {
+      @Nullable VisaoImagens imagens,
+      @Nullable IdiomasDoParceiro idiomas) {
     Estado estado = retrato.estado();
     Assento outro = quem.parceiro();
     return new Visao(
@@ -178,7 +182,9 @@ record Visao(
                     outro,
                     p.apelido().valor(),
                     retrato.conectado(outro, agora, limites),
-                    fotoBorradaParceiro))
+                    fotoBorradaParceiro,
+                    idiomas == null ? null : idiomas.falados(),
+                    idiomas == null ? null : idiomas.emComum()))
             .orElse(null),
         conviteVisivel(retrato, quem),
         cenario.pecas().stream().map(peca -> visaoDa(cenario, peca, estado, quem)).toList(),

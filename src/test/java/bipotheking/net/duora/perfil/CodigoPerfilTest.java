@@ -17,6 +17,7 @@ class CodigoPerfilTest {
           APELIDO_INVALIDO         | REGRA_DE_NEGOCIO | O apelido precisa ter de 1 a 20 caracteres.
           BIO_INVALIDA             | REGRA_DE_NEGOCIO | A bio pode ter até 280 caracteres.
           INTENCAO_INVALIDA        | REGRA_DE_NEGOCIO | Escolha amizade, namoro ou os dois.
+          IDIOMAS_INVALIDOS        | ENTRADA_INVALIDA | Escolha ao menos um idioma que você fala.
           PERFIL_NECESSARIO        | REGRA_DE_NEGOCIO | Salve seu perfil antes de continuar.
           FAIXA_ETARIA_INVALIDA    | REGRA_DE_NEGOCIO | Escolha idades de 18 a 99, com a primeira até a segunda.
           LOCALIZACAO_NECESSARIA   | REGRA_DE_NEGOCIO | Ative a localização para usar um raio.
@@ -33,7 +34,7 @@ class CodigoPerfilTest {
   }
 
   @Test
-  void contratoTemDozeCodigos() {
-    assertThat(CodigoPerfil.values()).hasSize(12);
+  void contratoTemTrezeCodigos() {
+    assertThat(CodigoPerfil.values()).hasSize(13);
   }
 }

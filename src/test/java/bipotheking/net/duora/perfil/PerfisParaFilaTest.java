@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import bipotheking.net.duora.conta.ContaId;
 import bipotheking.net.duora.conta.ContasDeTeste;
 import bipotheking.net.duora.conta.EstadoConta;
+import bipotheking.net.duora.nucleo.Idioma;
 import bipotheking.net.duora.web.BancoDeTeste;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -106,7 +107,9 @@ class PerfisParaFilaTest extends BancoDeTeste {
 
   @Test
   void toStringSemPreferenciasNemCelula() {
-    PerfilDeFila perfil = new PerfilDeFila(36, SO_AMIZADE, Optional.of(CELULA), true);
+    PerfilDeFila perfil =
+        new PerfilDeFila(
+            36, SO_AMIZADE, Optional.of(CELULA), true, IdiomasFalados.de(List.of(Idioma.PT)));
 
     assertThat(perfil.toString())
         .isEqualTo("PerfilDeFila[idade=36, deTeste=true, ***]")

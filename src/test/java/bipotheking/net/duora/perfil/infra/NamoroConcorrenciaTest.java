@@ -7,8 +7,10 @@ import bipotheking.net.duora.conta.ContaId;
 import bipotheking.net.duora.conta.ContasDeTeste;
 import bipotheking.net.duora.nucleo.CodigoDeErro;
 import bipotheking.net.duora.nucleo.ErroDeNegocio;
+import bipotheking.net.duora.nucleo.Idioma;
 import bipotheking.net.duora.perfil.CodigoPerfil;
 import bipotheking.net.duora.perfil.Genero;
+import bipotheking.net.duora.perfil.IdiomasFalados;
 import bipotheking.net.duora.perfil.Intencao;
 import bipotheking.net.duora.perfil.ServicoDeNamoro;
 import bipotheking.net.duora.perfil.ServicoDePerfil;
@@ -169,7 +171,11 @@ class NamoroConcorrenciaTest extends BancoDeTeste {
 
   private static EdicaoDoPerfil edicao(Intencao... intencoes) {
     return new EdicaoDoPerfil(
-        Apelido.de("Bia"), Optional.empty(), new Intencoes(Set.of(intencoes)), Bio.de(null));
+        Apelido.de("Bia"),
+        Optional.empty(),
+        new Intencoes(Set.of(intencoes)),
+        Bio.de(null),
+        IdiomasFalados.de(List.of(Idioma.PT)));
   }
 
   /** Vazio se a chamada passou; o código se ela recusou com um erro de negócio. */

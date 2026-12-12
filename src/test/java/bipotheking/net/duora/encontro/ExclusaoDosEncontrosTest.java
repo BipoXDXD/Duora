@@ -11,8 +11,11 @@ import bipotheking.net.duora.encontro.RetratoGravado.ParticipanteGravado;
 import bipotheking.net.duora.game.Assento;
 import bipotheking.net.duora.game.Estado;
 import bipotheking.net.duora.game.Terraco;
+import bipotheking.net.duora.nucleo.Idioma;
 import bipotheking.net.duora.perfil.FotoId;
+import bipotheking.net.duora.perfil.IdiomasFalados;
 import bipotheking.net.duora.web.BancoDeTeste;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -84,7 +87,12 @@ class ExclusaoDosEncontrosTest extends BancoDeTeste {
             Estado.inicial(),
             Map.of(
                 Assento.A,
-                new ParticipanteGravado(Assento.A, ana, "Ana Sigilosa", Optional.of(fotoAna)),
+                new ParticipanteGravado(
+                    Assento.A,
+                    ana,
+                    "Ana Sigilosa",
+                    Optional.of(fotoAna),
+                    Optional.of(IdiomasFalados.de(List.of(Idioma.EN)))),
                 Assento.B,
                 new ParticipanteGravado(Assento.B, bruno, "Bruno Visivel", Optional.empty())),
             Optional.empty(),
@@ -106,6 +114,7 @@ class ExclusaoDosEncontrosTest extends BancoDeTeste {
     RetratoGravado atualizado = encontrosRepo.porId(encontroId).orElseThrow().retrato();
     assertThat(atualizado.participantes().get(Assento.A).apelido()).isEqualTo("Conta excluída");
     assertThat(atualizado.participantes().get(Assento.A).fotoEleita()).isEmpty();
+    assertThat(atualizado.participantes().get(Assento.A).idiomas()).isEmpty();
     assertThat(atualizado.participantes().get(Assento.B).apelido()).isEqualTo("Bruno Visivel");
     assertThat(
             jdbc.sql("select count(*) from participante_encontro where conta_id = :conta")

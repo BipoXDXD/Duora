@@ -5,6 +5,7 @@ import bipotheking.net.duora.encontro.dominio.FaseDoEncontro;
 import bipotheking.net.duora.game.Assento;
 import bipotheking.net.duora.game.Estado;
 import bipotheking.net.duora.perfil.FotoId;
+import bipotheking.net.duora.perfil.IdiomasFalados;
 import java.time.Instant;
 import java.util.Map;
 import java.util.Objects;
@@ -51,14 +52,27 @@ public record RetratoGravado(
     return "RetratoGravado[versao=" + jogo.versao() + "]";
   }
 
-  /** Ausência de foto eleita é explícita e não autoriza uma consulta posterior ao perfil. */
+  /**
+   * Ausência de foto eleita é explícita e não autoriza uma consulta posterior ao perfil. Os idiomas
+   * faltam no encontro que a versão anterior abriu.
+   */
   public record ParticipanteGravado(
-      Assento assento, ContaId conta, String apelido, Optional<FotoId> fotoEleita) {
+      Assento assento,
+      ContaId conta,
+      String apelido,
+      Optional<FotoId> fotoEleita,
+      Optional<IdiomasFalados> idiomas) {
     public ParticipanteGravado {
       Objects.requireNonNull(assento);
       Objects.requireNonNull(conta);
       Objects.requireNonNull(apelido);
       Objects.requireNonNull(fotoEleita);
+      Objects.requireNonNull(idiomas);
+    }
+
+    public ParticipanteGravado(
+        Assento assento, ContaId conta, String apelido, Optional<FotoId> fotoEleita) {
+      this(assento, conta, apelido, fotoEleita, Optional.empty());
     }
 
     @Override

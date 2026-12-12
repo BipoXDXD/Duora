@@ -1,6 +1,7 @@
 package bipotheking.net.duora.perfil;
 
 import bipotheking.net.duora.conta.ContaId;
+import bipotheking.net.duora.nucleo.Idioma;
 import bipotheking.net.duora.perfil.dominio.AjustesDeBusca;
 import bipotheking.net.duora.perfil.dominio.Apelido;
 import bipotheking.net.duora.perfil.dominio.Bio;
@@ -10,6 +11,7 @@ import bipotheking.net.duora.perfil.dominio.Intencoes;
 import bipotheking.net.duora.perfil.dominio.Perfil;
 import bipotheking.net.duora.perfil.dominio.RepositorioDeLocalizacao;
 import java.time.Clock;
+import java.util.List;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
@@ -52,7 +54,14 @@ public class PerfisDeTeste {
       ContaId conta, String apelido, Preferencias desejadas, Optional<CelulaGeohash> celula) {
     EdicaoDoPerfil dados =
         new EdicaoDoPerfil(
-            Apelido.de(apelido), Optional.empty(), new Intencoes(desejadas.intencao()), Bio.de(""));
+            Apelido.de(apelido),
+            Optional.empty(),
+            new Intencoes(desejadas.intencao()),
+            Bio.de(""),
+            perfis
+                .meu(conta)
+                .map(perfil -> perfil.dados().idiomas())
+                .orElse(IdiomasFalados.de(List.of(Idioma.PT))));
     @Nullable Long versao = perfis.meu(conta).map(Perfil::versao).orElse(null);
     perfis.salvar(conta, versao, dados);
     celula.ifPresent(c -> localizacoes.consentirEGravar(conta, c, relogio.instant()));
