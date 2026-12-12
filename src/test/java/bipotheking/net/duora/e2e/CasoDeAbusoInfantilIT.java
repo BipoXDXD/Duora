@@ -35,7 +35,10 @@ import org.springframework.test.context.TestPropertySource;
  * exigir protocolo antes de apagar o material preservado e remover em definitivo após protocolo.
  */
 @TestPropertySource(
-    properties = {"duora.admin.emails=mod@real.example", "duora.admin.sessao-maxima=PT12H"})
+    properties = {
+      "duora.admin.emails=mod@real.example,mod-hash@real.example",
+      "duora.admin.sessao-maxima=PT12H"
+    })
 class CasoDeAbusoInfantilIT extends ContaE2eBase {
 
   private static final LocalDate NASCIMENTO = LocalDate.of(1993, 6, 20);
@@ -150,7 +153,7 @@ class CasoDeAbusoInfantilIT extends ContaE2eBase {
   @Test
   void casoAutomaticoPorHashCsamApareceNoPainelEOperavel(Participantes participantes)
       throws Exception {
-    ContaDeTeste admin = contas.criarAdmin("mod@real.example", "Moderador");
+    ContaDeTeste admin = contas.criarAdmin("mod-hash@real.example", "ModeradorHash");
     ContaDeTeste suspeita = contas.criar("SuspeitaHash", NASCIMENTO);
 
     try (ImagemProcessada proc =
