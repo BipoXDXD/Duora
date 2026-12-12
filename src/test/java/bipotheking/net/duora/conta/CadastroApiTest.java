@@ -78,7 +78,7 @@ class CadastroApiTest extends BancoDeTeste {
             content()
                 .json(
                     "{\"estado\":\"AGUARDANDO_VERIFICACAO\",\"cadastroConcluido\":false,"
-                        + "\"verificada\":false}",
+                        + "\"verificada\":false,\"idioma\":\"pt\"}",
                     JsonCompareMode.STRICT));
     assertThat(nascimentoDe(conta)).isEqualTo(LocalDate.parse(MAIOR));
     assertThat(aceitesDe(conta))
@@ -97,13 +97,7 @@ class CadastroApiTest extends BancoDeTeste {
   void cadastroEmInglesGuardaOResumoDosTextosEmIngles() throws Exception {
     ContaDeTeste conta = pendente();
 
-    mvc.perform(
-            post("/api/conta/cadastro")
-                .header(MesmaOrigem.CABECALHO, "1")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(corpo(MAIOR))
-                .cookie(cookieDe(conta), new Cookie("idioma", "en")))
-        .andExpect(status().isOk());
+    cadastrar(corpo(MAIOR), cookieDe(conta), new Cookie("idioma", "en")).andExpect(status().isOk());
 
     assertThat(aceitesDe(conta))
         .containsExactlyInAnyOrder(
@@ -111,6 +105,36 @@ class CadastroApiTest extends BancoDeTeste {
             aceite(
                 DocumentoLegal.PRIVACIDADE,
                 documentos.atual(DocumentoLegal.PRIVACIDADE, Idioma.EN)));
+  }
+
+  /** Outra aba trocou o cookie para inglês; a pessoa leu e aceitou os textos em português. */
+  @Test
+  void oAceiteGuardaOResumoDoIdiomaDaPaginaENaoODoCookie() throws Exception {
+    ContaDeTeste conta = pendente();
+
+    cadastrar(
+            corpo(MAIOR).replace("}", ",\"idioma\":\"pt\"}"),
+            cookieDe(conta),
+            new Cookie("idioma", "en"))
+        .andExpect(status().isOk());
+
+    assertThat(aceitesDe(conta))
+        .containsExactlyInAnyOrder(
+            aceite(DocumentoLegal.TERMOS, documentos.atual(DocumentoLegal.TERMOS, Idioma.PT)),
+            aceite(
+                DocumentoLegal.PRIVACIDADE,
+                documentos.atual(DocumentoLegal.PRIVACIDADE, Idioma.PT)));
+  }
+
+  @Test
+  void idiomaDesconhecidoNoAceiteERecusado() throws Exception {
+    ContaDeTeste conta = pendente();
+
+    cadastrar(conta, corpo(MAIOR).replace("}", ",\"idioma\":\"fr\"}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.codigo").value("IDIOMA_INVALIDO"));
+
+    assertThat(aceitesDe(conta)).isEmpty();
   }
 
   @Test
@@ -296,7 +320,7 @@ class CadastroApiTest extends BancoDeTeste {
     Cookie sessao = confirmarLink(pedirLink(email));
     String linkB = pedirLink(email);
 
-    cadastrar(sessao, corpo(MENOR)).andExpect(status().isUnprocessableContent());
+    cadastrar(corpo(MENOR), sessao).andExpect(status().isUnprocessableContent());
 
     confirmar(linkB)
         .andExpect(status().isUnprocessableContent())
@@ -308,7 +332,7 @@ class CadastroApiTest extends BancoDeTeste {
   @Test
   void menorTentaDeNovoComVariacaoDoEmail() throws Exception {
     Cookie sessao = confirmarLink(pedirLink("Nome+x@gmail.com"));
-    cadastrar(sessao, corpo(MENOR)).andExpect(status().isUnprocessableContent());
+    cadastrar(corpo(MENOR), sessao).andExpect(status().isUnprocessableContent());
     despachante.despacharAgora();
 
     mvc.perform(
@@ -453,16 +477,16 @@ class CadastroApiTest extends BancoDeTeste {
   }
 
   private ResultActions cadastrar(ContaDeTeste conta, String corpo) throws Exception {
-    return cadastrar(cookieDe(conta), corpo);
+    return cadastrar(corpo, cookieDe(conta));
   }
 
-  private ResultActions cadastrar(Cookie sessao, String corpo) throws Exception {
+  private ResultActions cadastrar(String corpo, Cookie... cookies) throws Exception {
     return mvc.perform(
         post("/api/conta/cadastro")
             .header(MesmaOrigem.CABECALHO, "1")
             .contentType(MediaType.APPLICATION_JSON)
             .content(corpo)
-            .cookie(sessao));
+            .cookie(cookies));
   }
 
   private String corpo(String nascimento) {

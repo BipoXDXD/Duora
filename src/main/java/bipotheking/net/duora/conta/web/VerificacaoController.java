@@ -12,7 +12,6 @@ import bipotheking.net.duora.conta.dominio.CredencialCurta;
 import bipotheking.net.duora.conta.dominio.FinalidadeDaTentativa;
 import bipotheking.net.duora.conta.dominio.ModoDeCaptura;
 import bipotheking.net.duora.conta.dominio.ResultadoDaVerificacao;
-import bipotheking.net.duora.web.IdiomaDoPedido;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.time.Clock;
@@ -49,12 +48,13 @@ class VerificacaoController {
   /**
    * Corpo do pedido de sessão; campo extra recusa o corpo inteiro. Campo ausente chega nulo:
    * consentimento ou versão ausente é recusado pelo caso de uso; finalidade ausente vira {@code
-   * SELFIE}. A versão é a do texto do consentimento que o front exibiu.
+   * SELFIE}. A versão e o idioma são os do texto do consentimento que o front exibiu.
    */
   record PedidoDeSessaoJson(
       @Nullable Boolean consentimentoBiometrico,
       @Nullable String versaoConsentimento,
-      @Nullable FinalidadeDaTentativa finalidade) {
+      @Nullable FinalidadeDaTentativa finalidade,
+      @Nullable String idioma) {
 
     FinalidadeDaTentativa finalidadeOuSelfie() {
       return finalidade == null ? FinalidadeDaTentativa.SELFIE : finalidade;
@@ -115,7 +115,7 @@ class VerificacaoController {
             corpo.finalidadeOuSelfie(),
             Boolean.TRUE.equals(corpo.consentimentoBiometrico()),
             corpo.versaoConsentimento(),
-            IdiomaDoPedido.de(request));
+            IdiomaDoCorpo.ouDoPedido(corpo.idioma(), request));
     HttpHeaders cabecalhos = new HttpHeaders();
     cabecalhos.setDate(relogio.millis());
     return ResponseEntity.status(HttpStatus.CREATED)

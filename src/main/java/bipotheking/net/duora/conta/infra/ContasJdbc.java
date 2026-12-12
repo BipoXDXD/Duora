@@ -111,6 +111,14 @@ class ContasJdbc implements RepositorioDeContas {
   }
 
   @Override
+  public void trocarIdioma(ContaId id, Idioma idioma) {
+    jdbc.sql("update conta set idioma = :idioma where id = :id")
+        .param("idioma", idioma.codigo())
+        .param("id", id.valor())
+        .update();
+  }
+
+  @Override
   public boolean marcarAguardandoVerificacao(ContaId id, LocalDate nascimento) {
     return jdbc.sql(
                 """

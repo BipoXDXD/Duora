@@ -6,19 +6,24 @@ import bipotheking.net.duora.conta.ContaId;
 import bipotheking.net.duora.conta.ContaIndisponivel;
 import bipotheking.net.duora.conta.ContaResumo;
 import bipotheking.net.duora.conta.EstadoConta;
+import bipotheking.net.duora.conta.IdiomaDaConta;
 import bipotheking.net.duora.conta.SessaoAtiva;
 import bipotheking.net.duora.conta.Sessoes;
+import bipotheking.net.duora.conta.dominio.RepositorioDeContas;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.Optional;
+import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** A conta da sessão, como o front a vê, e o logout. */
+/** A conta da sessão, como o front a vê, a troca do idioma dela e o logout. */
 @RestController
 @RequestMapping("/api/conta")
 class ContaController {
@@ -28,22 +33,31 @@ class ContaController {
   private final Sessoes sessoes;
   private final ConsultaDeContas contas;
   private final ContaIndisponivel contaIndisponivel;
+  private final IdiomaDaConta idiomas;
+  private final RepositorioDeContas repositorio;
 
   ContaController(
       SessaoDaRequisicao sessaoDaRequisicao,
       CookieSessao cookie,
       Sessoes sessoes,
       ConsultaDeContas contas,
-      ContaIndisponivel contaIndisponivel) {
+      ContaIndisponivel contaIndisponivel,
+      IdiomaDaConta idiomas,
+      RepositorioDeContas repositorio) {
     this.sessaoDaRequisicao = sessaoDaRequisicao;
     this.cookie = cookie;
     this.sessoes = sessoes;
     this.contas = contas;
     this.contaIndisponivel = contaIndisponivel;
+    this.idiomas = idiomas;
+    this.repositorio = repositorio;
   }
 
-  /** O que o front lê da conta: exatamente estes três campos. */
-  record EstadoDaConta(EstadoConta estado, boolean cadastroConcluido, boolean verificada) {}
+  /** O que o front lê da conta: exatamente estes quatro campos. */
+  record EstadoDaConta(
+      EstadoConta estado, boolean cadastroConcluido, boolean verificada, String idioma) {}
+
+  record PedidoDeIdiomaJson(@Nullable String idioma) {}
 
   /**
    * Rota pública com sessão opcional: o terraço a chama a cada carga, então anônimo recebe 204, não
@@ -60,9 +74,19 @@ class ContaController {
     if (!estado.disponivel()) {
       throw contaIndisponivel.erro(sessao.get().conta(), estado);
     }
-    boolean verificada =
-        contas.porId(sessao.get().conta()).map(ContaResumo::verificada).orElse(false);
-    return ResponseEntity.ok(new EstadoDaConta(estado, estado.cadastroConcluido(), verificada));
+    ContaId conta = sessao.get().conta();
+    boolean verificada = contas.porId(conta).map(ContaResumo::verificada).orElse(false);
+    return ResponseEntity.ok(
+        new EstadoDaConta(
+            estado, estado.cadastroConcluido(), verificada, idiomas.de(conta).codigo()));
+  }
+
+  /** O idioma dos e-mails e avisos. O do site fica no cookie, que a própria página grava. */
+  @PutMapping("/idioma")
+  ResponseEntity<Void> trocarIdioma(
+      @ContaAtual(cadastroConcluido = false) ContaId conta, @RequestBody PedidoDeIdiomaJson corpo) {
+    repositorio.trocarIdioma(conta, IdiomaDoCorpo.exigir(corpo.idioma()));
+    return ResponseEntity.noContent().build();
   }
 
   /**

@@ -180,7 +180,8 @@ class EntradaDeTesteApiTest extends BancoDeTeste {
         .andExpect(
             content()
                 .json(
-                    "{\"estado\":\"ATIVA\",\"cadastroConcluido\":true,\"verificada\":true}",
+                    "{\"estado\":\"ATIVA\",\"cadastroConcluido\":true,\"verificada\":true,"
+                        + "\"idioma\":\"pt\"}",
                     JsonCompareMode.STRICT));
 
     UUID contaId =

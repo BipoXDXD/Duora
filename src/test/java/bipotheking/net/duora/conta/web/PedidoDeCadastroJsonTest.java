@@ -12,12 +12,12 @@ class PedidoDeCadastroJsonTest {
   @Test
   void toStringOmiteDataDeNascimento() {
     PedidoDeCadastroJson corpo =
-        new PedidoDeCadastroJson(LocalDate.of(1990, 5, 10), "2026-11-01", "2026-11-02", true);
+        new PedidoDeCadastroJson(LocalDate.of(1990, 5, 10), "2026-11-01", "2026-11-02", true, "pt");
 
     assertThat(corpo.toString())
         .isEqualTo(
             "PedidoDeCadastroJson[dataDeNascimento=***, versaoTermos=2026-11-01,"
-                + " versaoPrivacidade=2026-11-02, aceito=true]")
+                + " versaoPrivacidade=2026-11-02, aceito=true, idioma=pt]")
         .doesNotContain("1990");
   }
 }
