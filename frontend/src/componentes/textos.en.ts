@@ -80,6 +80,7 @@ export const componentes: TextosDosComponentes = {
     denunciar: "Report",
     encarregado: "Data protection contact",
     contato: "Contact",
+    idioma: "Language",
   },
 
   TOPO: { titulo: "Before the first star", sair: "Leave", continuar: "Stay on the terrace" },

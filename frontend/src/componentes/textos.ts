@@ -84,6 +84,8 @@ export const componentes = {
     denunciar: "Denunciar",
     encarregado: "Encarregado de dados",
     contato: "Contato",
+    /** O nome do seletor de idioma do site. */
+    idioma: "Idioma",
   },
 
   TOPO: { titulo: "Antes da primeira estrela", sair: "Sair", continuar: "Continuar no terraço" },
