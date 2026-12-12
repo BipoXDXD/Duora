@@ -10,7 +10,7 @@ export type LinkDoRodape = ComponentType<{ href: string; className: string; chil
 interface PropsRodape {
   obterContato?: () => Promise<string>;
   link?: LinkDoRodape;
-  /** Onde recarregar a página tiraria a pessoa do que está fazendo (a fila). */
+  /** Onde recarregar a página tiraria a pessoa do que está fazendo (a fila, a conversa com voz). */
   semSeletor?: boolean;
   antesDeTrocarDeIdioma?: () => void;
 }

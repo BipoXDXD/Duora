@@ -403,6 +403,8 @@ describe("criarRotas", () => {
 
     expect(await screen.findByRole("heading", { level: 1, name: "Conversa com Lua" })).toBeVisible();
     expect(screen.getByRole("link", { name: "Ver perfil" })).toHaveAttribute("href", "/conexoes/conexao-lua/perfil");
+    // Trocar de idioma recarrega a página: derrubaria a chamada de voz.
+    expect(screen.queryByRole("button", { name: "English" })).not.toBeInTheDocument();
   });
 
   it("perfisComIdMalformadoMostraPerfilIndisponivel", async () => {

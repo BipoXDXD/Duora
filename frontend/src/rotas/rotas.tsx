@@ -362,6 +362,7 @@ export function criarRotas({
           },
           {
             path: "conexoes/:id",
+            handle: SEM_SELETOR,
             loader: () => comContaAtiva(clienteDeConsulta, () => Promise.resolve(null)),
             lazy: async () => ({ Component: (await import("../conexao/ConversaTela")).ConversaTela }),
           },
