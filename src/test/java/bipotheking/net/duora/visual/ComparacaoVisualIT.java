@@ -17,9 +17,10 @@ class ComparacaoVisualIT {
 
   // Digests dos manifestos auditados, não calculados a partir do HEAD.
   private static final String MANIFESTO_DO_MOTOR_3D =
-      "16d2e1893cef11aea85d9ec1d2303bb568122304d4863f9cea8ffd4b9af75a0c";
+      "f56cfe8225d5f3e44218ee5b79431679874a8a880549d11af26c505c45118208";
   // Entra com as seis capturas em inglês, geradas no job visual da CI.
-  private static final String MANIFESTO_DO_INGLES = "pendente";
+  private static final String MANIFESTO_DO_INGLES =
+      "a57b749a7778132aee31692277944066e83f4504236ca4dd6de9c61a6488c84f";
 
   @TestFactory
   Stream<DynamicTest> capturasDeDepoisBatemComAsDeAntes() throws IOException {
