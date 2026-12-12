@@ -155,8 +155,8 @@ export default defineConfig([
     rules: { "no-restricted-syntax": ["error", ...TEXTO_SOLTO, TEXTO_CEDO_DEMAIS] },
   },
   {
-    // Os catálogos do JS inicial têm um arquivo por idioma; o tipo cobra o inglês em textos.en.ts.
-    files: ["src/{cena,componentes,dominio,encontro,sessao}/textos.ts"],
+    // Os catálogos do JS inicial têm um arquivo por idioma; o tipo do português cobra o textos.en.ts.
+    files: ["src/{cena,componentes,dominio,encontro,sessao}/textos.pt.ts"],
     rules: { "no-restricted-syntax": "off" },
   },
   {

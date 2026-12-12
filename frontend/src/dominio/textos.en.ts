@@ -1,4 +1,4 @@
-import type { TextosDoDominio } from "./textos";
+import type { TextosDoDominio } from "./textos.pt";
 
 export const dominio: TextosDoDominio = {
   APELIDO: {

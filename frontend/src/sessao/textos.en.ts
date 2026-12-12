@@ -1,4 +1,4 @@
-import type { TextosDaSessao } from "./textos";
+import type { TextosDaSessao } from "./textos.pt";
 
 export const sessao: TextosDaSessao = {
   NOVIDADE: {
