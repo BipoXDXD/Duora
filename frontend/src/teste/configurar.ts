@@ -2,14 +2,19 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, configure } from "@testing-library/react";
 import { afterEach } from "vitest";
 
-// O jsdom se diz em inglês; os testes são de um navegador em português, e os de inglês usam o cookie
-// (emIngles.ts). Os do build rodam no ambiente node, sem DOM. O import() espera o navegador mudar: o
-// idioma da página é resolvido quando o módulo carrega.
-if (typeof document !== "undefined") {
-  Object.defineProperty(navigator, "languages", { configurable: true, value: ["pt-BR"] });
-  const { aplicarIdioma } = await import("../idioma/inicial");
-  await aplicarIdioma();
+// O navegador dos testes é brasileiro: sem o cookie `idioma`, é ele quem escolhe o idioma da página, e o
+// jsdom e o Node se apresentam em en-US. Teste em inglês põe o cookie (emIngles.ts), que vence o navegador.
+if (typeof navigator !== "undefined") {
+  Object.defineProperties(navigator, {
+    language: { configurable: true, value: "pt-BR" },
+    languages: { configurable: true, value: Object.freeze(["pt-BR"]) },
+  });
 }
+
+// Como o main.tsx: os catálogos do JS inicial ficam no idioma da página antes de qualquer tela. O import vem
+// depois do navegador porque o idioma é resolvido quando o módulo carrega.
+const { aplicarIdioma } = await import("../idioma/inicial");
+await aplicarIdioma();
 
 // O padrão de 1 s estoura com a máquina ocupada, em telas que carregam rota e dados antes do texto esperado.
 configure({ asyncUtilTimeout: 3_000 });

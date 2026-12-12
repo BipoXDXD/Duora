@@ -110,12 +110,12 @@ class ConteudoLegalTest {
         .contains(
             "três cookies essenciais (sessão, assento no terraço e idioma do site)",
             "Idioma do site:",
-            "para escrever seus e-mails e avisos");
+            "para seus e-mails e avisos");
     assertThat(texto(DocumentoLegal.PRIVACIDADE, Idioma.EN))
         .contains(
             "three essential cookies (session, terrace seat, and site language)",
             "Site language:",
-            "so your emails and notifications come in it");
+            "for your emails and notifications");
   }
 
   @Test

@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
-  Falha, PASSOS, abrirSessao, comandosParaRestaurar, escolherVariante, expressaoDoTerraco, passosDaRodada, prepararChrome,
+  Falha, PASSOS, abrirSessao, comandosParaRestaurar, escolherPortugues, escolherVariante, expressaoDoTerraco, passosDaRodada,
+  prepararChrome,
 } from './pwa-check.mjs';
 
 /** adb falso: registra os comandos de shell, responde o SDK e falha nos comandos pedidos. */
@@ -146,4 +147,21 @@ test('respostaAntesDoPrazoResolveOComando', async (t) => {
   t.mock.timers.tick(15000);
 
   assert.deepEqual(await pendente, { product: 'Chrome/124' });
+});
+
+test('escolherPortuguesGravaOCookieDoSite', async () => {
+  const enviados = [];
+  const cdp = { enviar: async (...comando) => { enviados.push(comando); return { success: true }; } };
+
+  await escolherPortugues(cdp, 'http://localhost:8080');
+
+  assert.deepEqual(enviados, [
+    ['Network.setCookie', { name: 'idioma', value: 'pt', url: 'http://localhost:8080', path: '/' }],
+  ]);
+});
+
+test('escolherPortuguesFalhaSeOChromeRecusaOCookie', async () => {
+  const cdp = { enviar: async () => ({ success: false }) };
+
+  await assert.rejects(escolherPortugues(cdp, 'http://localhost:8080'), Falha);
 });

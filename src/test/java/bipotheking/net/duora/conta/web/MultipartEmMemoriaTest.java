@@ -115,6 +115,7 @@ class MultipartEmMemoriaTest {
         HttpRequest.newBuilder(URI.create("http://localhost:" + porta + ROTA))
             .header(MesmaOrigem.CABECALHO, "1")
             .header("Cookie", cookie)
+            // Sem ele, a recusa sairia em inglês.
             .header("Accept-Language", "pt-BR")
             .header("Content-Type", "multipart/form-data; boundary=" + FRONTEIRA)
             .POST(HttpRequest.BodyPublishers.ofByteArray(corpo(frente, verso)))

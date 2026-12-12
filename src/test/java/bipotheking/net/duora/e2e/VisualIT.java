@@ -19,14 +19,19 @@ import static bipotheking.net.duora.e2e.TerracoPagina.Peca.TELESCOPIO;
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import bipotheking.net.duora.conta.ContasDeTeste;
+import bipotheking.net.duora.conta.ContasDeTeste.ContaDeTeste;
 import bipotheking.net.duora.e2e.NavegadorExtension.ComWebGLDeterministico;
 import bipotheking.net.duora.e2e.NavegadorExtension.Participantes;
 import com.microsoft.playwright.APIResponse;
+import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.Clock;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Request;
+import com.microsoft.playwright.Route;
 import com.microsoft.playwright.assertions.LocatorAssertions;
+import com.microsoft.playwright.options.AriaRole;
 import com.microsoft.playwright.options.ReducedMotion;
 import com.microsoft.playwright.options.RequestOptions;
 import com.microsoft.playwright.options.ScreenshotAnimations;
@@ -35,6 +40,7 @@ import java.io.IOException;
 import java.net.URI;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -45,15 +51,16 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.annotation.DirtiesContext;
 
 /**
  * Captura obrigatória do HEAD no gate {@code ./mvnw -Pvisual verify}, sempre no Chromium com
- * SwiftShader determinístico. A comparação dos 28 PNGs de referência roda depois, em {@code
- * ComparacaoVisualIT}. Grava os estados do {@code terraco} (22) e da {@code praia} (6) em 1440×900
- * e 390×844, com densidade 1 e movimento reduzido.
+ * SwiftShader determinístico. A comparação dos 34 PNGs de referência roda depois, em {@code
+ * ComparacaoVisualIT}. Grava os estados do {@code terraco} (22) e da {@code praia} (6) e as telas
+ * em inglês (6) em 1440×900 e 390×844, com densidade 1 e movimento reduzido.
  */
 // Aplicação nova por classe: as salas de um IT não somam com as de outro no limite de 20 salas
 // ativas (LimitesSala), que é de produção e não muda nos testes.
@@ -92,8 +99,15 @@ class VisualIT {
           .every((canvas) => canvas.dataset.assetsPendentes === "0")
       """;
 
+  private static final String MOVIMENTO_DA_FILA =
+      """
+      {"horasDePico": [], "esperaTipicaMinutos": 3}
+      """;
+
   @Value("${local.server.port}")
   private int porta;
+
+  @Autowired private ContasDeTeste contas;
 
   @BeforeAll
   static void exigeChromium() {
@@ -267,6 +281,70 @@ class VisualIT {
     capturas.gravar(baseAna, "praia-revelado");
   }
 
+  /**
+   * As telas em que o inglês muda o layout: a entrada, o perfil novo e a fila. O movimento da fila
+   * vem fixo, porque o banco guarda o dos outros testes.
+   */
+  @ParameterizedTest(name = "{0}x{1}")
+  @CsvSource({"1440, 900", "390, 844"})
+  void capturaAsTelasEmIngles(int largura, int altura, Participantes participantes)
+      throws IOException {
+    Path saida =
+        Files.createDirectories(
+            Path.of(System.getProperty("visual.saida", "target/visual-capturas")));
+    Capturas capturas = new Capturas(saida, largura, altura);
+
+    TerracoPagina visitante =
+        participantes.novo(opcoesEmIngles(largura, altura), capturas::observar);
+    visitante.abrir(raiz(porta));
+    assertThat(visitante.botao("Create a terrace")).isVisible();
+    capturas.gravar(visitante, "ingles-entrada");
+
+    TerracoPagina nova =
+        comConta(participantes.novo(opcoesEmIngles(largura, altura)), contas.criarVerificada());
+    nova.abrir(raiz(porta) + "perfil");
+    assertThat(titulo(nova, "My profile")).isVisible();
+    capturas.gravarTela(nova, "ingles-perfil");
+
+    TerracoPagina ana =
+        comConta(
+            participantes.novo(opcoesEmIngles(largura, altura)),
+            contas.criar("Ana", LocalDate.of(1990, 5, 10)));
+    ana.page()
+        .route(
+            "**/api/fila/movimento",
+            rota ->
+                rota.fulfill(
+                    new Route.FulfillOptions()
+                        .setContentType("application/json")
+                        .setBody(MOVIMENTO_DA_FILA)));
+    ana.abrir(raiz(porta) + "encontrar").botao("Join the queue").click();
+    assertThat(titulo(ana, "In the queue")).isVisible();
+    assertThat(ana.page().getByText("Stay on this page to meet someone.")).isVisible();
+    assertThat(ana.page().getByText("Typical wait right now: about 3 min.")).isVisible();
+    capturas.gravarTela(ana, "ingles-fila");
+    // Fora da fila, a conta não vira par da captura no outro tamanho.
+    ana.botao("Leave the queue").click();
+    assertThat(titulo(ana, "Meet someone")).isVisible();
+  }
+
+  private TerracoPagina comConta(TerracoPagina pagina, ContaDeTeste conta) {
+    contas.usarIngles(conta.id());
+    return Contas.comConta(pagina, conta, raiz(porta));
+  }
+
+  private static Locator titulo(TerracoPagina pagina, String nome) {
+    return pagina
+        .page()
+        .getByRole(AriaRole.HEADING, new Page.GetByRoleOptions().setName(nome).setLevel(1));
+  }
+
+  private static Browser.NewContextOptions opcoesEmIngles(int largura, int altura) {
+    return new Browser.NewContextOptions()
+        .setViewportSize(largura, altura)
+        .setLocale(IdiomaDoNavegador.INGLES);
+  }
+
   /** Controla o tempo dos estados transitórios, mantendo as consultas e os callbacks reais. */
   private static final class TempoDaCaptura {
 
@@ -360,10 +438,7 @@ class VisualIT {
 
     void gravar(TerracoPagina pagina, String estado, String... destaques) {
       Page page = pagina.page();
-      Object faltando = page.evaluate(CARREGAR_FONTES);
-      if (!(faltando instanceof List<?> lista) || !lista.isEmpty()) {
-        throw new IllegalStateException("faces sem @font-face na página: " + faltando);
-      }
+      carregarFontes(page);
       page.waitForFunction(PRONTO);
       page.waitForCondition(modelosEmVoo::isEmpty);
       // Drena microtasks e macrotasks do GLTFLoader (que decodifica texturas via Image/Blob antes
@@ -382,6 +457,25 @@ class VisualIT {
         assertThat(page.locator(".peca[data-peca=\"" + peca + "\"]"))
             .hasAttribute("data-destaque", "true");
       }
+      fotografar(page, estado);
+    }
+
+    /** Como {@link #gravar}, para as telas da casca, que não têm cenário. */
+    void gravarTela(TerracoPagina pagina, String estado) {
+      Page page = pagina.page();
+      carregarFontes(page);
+      page.waitForFunction("() => Array.from(document.images).every((img) => img.complete)");
+      fotografar(page, estado);
+    }
+
+    private static void carregarFontes(Page page) {
+      Object faltando = page.evaluate(CARREGAR_FONTES);
+      if (!(faltando instanceof List<?> lista) || !lista.isEmpty()) {
+        throw new IllegalStateException("faces sem @font-face na página: " + faltando);
+      }
+    }
+
+    private void fotografar(Page page, String estado) {
       page.screenshot(
           new Page.ScreenshotOptions()
               .setFullPage(true)

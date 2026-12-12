@@ -180,10 +180,26 @@ async function conectarCdp(adb, url, ignorar = new Set(), timeoutMs = 30000) {
 const TENTATIVAS_DE_ABRIR_URL = 3;
 
 /**
- * Abre a URL no Chrome e conecta o CDP na aba. Um aviso de primeira execução às vezes engole o
- * intent e o Chrome fica na página inicial; aí fecha os avisos e manda o intent de novo.
+ * Deixa o site em português: o Chrome do emulador está em inglês, e as verificações acham as telas
+ * pelos textos em português. Vale da próxima navegação em diante.
  */
+export async function escolherPortugues(cdp, base) {
+  const { success } = await cdp.enviar('Network.setCookie', { name: 'idioma', value: 'pt', url: base, path: '/' });
+  if (!success) throw new Falha('falha ao gravar o cookie do idioma via CDP');
+}
+
+/** Abre a URL no Chrome, conecta o CDP na aba e escolhe o português. */
 export async function abrirNoChrome(adb, url, base) {
+  const cdp = await conectarNaUrl(adb, url, base);
+  await escolherPortugues(cdp, base);
+  return cdp;
+}
+
+/**
+ * Um aviso de primeira execução às vezes engole o intent e o Chrome fica na página inicial; aí fecha
+ * os avisos e manda o intent de novo.
+ */
+async function conectarNaUrl(adb, url, base) {
   for (let tentativa = 1; ; tentativa++) {
     log(`abrindo ${url} no Chrome${tentativa > 1 ? ` (tentativa ${tentativa})` : ''}`);
     adb.shell(`am start -a android.intent.action.VIEW -d '${url}' ${CHROME}`);
