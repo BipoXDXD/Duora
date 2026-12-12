@@ -122,7 +122,8 @@ class CadastroApiTest extends BancoDeTeste {
         .andExpect(status().isOk());
 
     assertThat(aceitesDe(conta))
-        .contains(aceite(DocumentoLegal.TERMOS, documentos.atual(DocumentoLegal.TERMOS, Idioma.PT)));
+        .contains(
+            aceite(DocumentoLegal.TERMOS, documentos.atual(DocumentoLegal.TERMOS, Idioma.PT)));
   }
 
   /** Outra aba trocou o cookie para inglês; a pessoa leu e aceitou os textos em português. */

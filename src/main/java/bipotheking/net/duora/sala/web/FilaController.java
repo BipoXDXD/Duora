@@ -52,7 +52,8 @@ class FilaController {
 
   /** Só uma das duas é {@code COORDENADA_INVALIDA} (422), como a coordenada fora do globo. */
   @PostMapping
-  Object entrar(@ContaAtual ContaId conta, @RequestBody EntradaJson corpo, HttpServletRequest request) {
+  Object entrar(
+      @ContaAtual ContaId conta, @RequestBody EntradaJson corpo, HttpServletRequest request) {
     Double latitude = corpo.latitude();
     Double longitude = corpo.longitude();
     if ((latitude == null) != (longitude == null)) {
