@@ -64,7 +64,7 @@ class ConteudoLegalTest {
   @Test
   void privacidadeTrazOObrigatorio() {
     assertThat(DOCUMENTOS.atual(DocumentoLegal.PRIVACIDADE, Idioma.PT).versao())
-        .isEqualTo("2026-12-12");
+        .isEqualTo("2026-12-13");
     assertThat(texto(DocumentoLegal.PRIVACIDADE))
         .contains(
             "cerca de 5 km",
@@ -101,6 +101,21 @@ class ConteudoLegalTest {
             NOME_DO_ENCARREGADO,
             EMAIL_DO_ENCARREGADO);
     assertThat(texto(DocumentoLegal.PRIVACIDADE)).doesNotContainIgnoringCase("sightengine");
+  }
+
+  /** O site grava o cookie {@code idioma}, e a conta guarda o idioma dos e-mails e avisos. */
+  @Test
+  void privacidadeTrazOIdiomaDoSite() {
+    assertThat(texto(DocumentoLegal.PRIVACIDADE))
+        .contains(
+            "três cookies essenciais (sessão, assento no terraço e idioma do site)",
+            "Idioma do site:",
+            "para escrever seus e-mails e avisos");
+    assertThat(texto(DocumentoLegal.PRIVACIDADE, Idioma.EN))
+        .contains(
+            "three essential cookies (session, terrace seat, and site language)",
+            "Site language:",
+            "so your emails and notifications come in it");
   }
 
   @Test
