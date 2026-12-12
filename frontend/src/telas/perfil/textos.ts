@@ -1,6 +1,6 @@
 // Textos fixos das telas de perfil. As mensagens de negócio (validação do servidor) vêm da API.
 
-import type { Genero, Intencao, Orientacao, Pronomes, Raio } from "../../api/perfil";
+import type { Genero, IdiomaFalado, Intencao, Orientacao, Pronomes, Raio } from "../../api/perfil";
 import { emIdioma } from "../../idioma/idioma";
 
 /** A navegação entre as telas de perfil, no topo de cada uma. */
@@ -37,6 +37,8 @@ export const MEU_PERFIL = emIdioma({
     rotuloDaDescricaoDosPronomes: "Seus pronomes",
     dicaDaDescricaoDosPronomes: "Até 20 caracteres.",
     rotuloDasIntencoes: "Como você quer usar o Duora",
+    rotuloDosIdiomas: "Idiomas que você fala",
+    dicaDosIdiomas: "Na fila, você só encontra quem fala um destes idiomas.",
     rotuloDaBio: "Sobre você",
     dicaDaBio: "Opcional.",
     salvar: "Salvar perfil",
@@ -60,6 +62,8 @@ export const MEU_PERFIL = emIdioma({
     rotuloDaDescricaoDosPronomes: "Your pronouns",
     dicaDaDescricaoDosPronomes: "Up to 20 characters.",
     rotuloDasIntencoes: "How you want to use Duora",
+    rotuloDosIdiomas: "Languages you speak",
+    dicaDosIdiomas: "In the queue, you only meet people who speak one of these languages.",
     rotuloDaBio: "About you",
     dicaDaBio: "Optional.",
     salvar: "Save profile",
@@ -189,6 +193,17 @@ export const ROTULO_DAS_INTENCOES = emIdioma({
   },
 });
 
+export const ROTULO_DOS_IDIOMAS = emIdioma({
+  pt: {
+    EN: "Inglês",
+    PT: "Português",
+  } satisfies Record<IdiomaFalado, string>,
+  en: {
+    EN: "English",
+    PT: "Portuguese",
+  },
+});
+
 /** As recusas do formulário antes do envio. */
 export const ERROS_DO_PERFIL = emIdioma({
   pt: {
@@ -197,6 +212,7 @@ export const ERROS_DO_PERFIL = emIdioma({
     apelidoInvisivel: "Tire os caracteres invisíveis do apelido. Eles costumam vir junto ao colar um texto.",
     descricaoDosPronomes: "Escreva seus pronomes com até 20 caracteres.",
     semIntencao: "Marque Amizade, Namoro ou as duas.",
+    semIdioma: "Escolha ao menos um idioma que você fala.",
     bioLonga: "Use até 280 caracteres.",
     bioInvisivel: "Tire os caracteres invisíveis da bio. Eles costumam vir junto ao colar um texto.",
   },
@@ -206,6 +222,7 @@ export const ERROS_DO_PERFIL = emIdioma({
     apelidoInvisivel: "Remove the invisible characters from your nickname. They often come along with pasted text.",
     descricaoDosPronomes: "Enter your pronouns, up to 20 characters.",
     semIntencao: "Select Friendship, Dating, or both.",
+    semIdioma: "Choose at least one language you speak.",
     bioLonga: "Use up to 280 characters.",
     bioInvisivel: "Remove the invisible characters from your bio. They often come along with pasted text.",
   },

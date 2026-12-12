@@ -1,12 +1,15 @@
 // Regras do formulário de Meu perfil, iguais às do servidor (D1): textos sem espaços nas pontas,
 // contados por code point, com a regra de caracteres de textoDigitado.
 
-import type { EdicaoDoPerfil, MeuPerfil } from "../../api/perfil";
+import type { EdicaoDoPerfil, IdiomaFalado, MeuPerfil } from "../../api/perfil";
+import { idiomaDaPagina, type Idioma } from "../../idioma/idioma";
 import { contarCaracteres } from "./contar";
 import { semEspacosNasPontas, temCaractereProibido, temCaractereVisivel, textoCurtoCabe } from "./textoDigitado";
 import { ERROS_DO_PERFIL } from "./textos";
 
-export type ErrosDoPerfil = Partial<Record<"apelido" | "descricaoPronomes" | "intencoes" | "bio", string>>;
+export type ErrosDoPerfil = Partial<
+  Record<"apelido" | "descricaoPronomes" | "intencoes" | "idiomasFalados" | "bio", string>
+>;
 
 const APELIDO_MAXIMO = 20;
 const DESCRICAO_DOS_PRONOMES_MAXIMA = 20;
@@ -34,6 +37,9 @@ export function validar(e: EdicaoDoPerfil): ErrosDoPerfil {
   if (e.intencoes.length === 0) {
     erros.intencoes = ERROS_DO_PERFIL.semIntencao;
   }
+  if (e.idiomasFalados?.length === 0) {
+    erros.idiomasFalados = ERROS_DO_PERFIL.semIdioma;
+  }
   const bio = bioNormalizada(e.bio);
   if (temCaractereProibido(bio, true)) {
     erros.bio = ERROS_DO_PERFIL.bioInvisivel;
@@ -43,8 +49,13 @@ export function validar(e: EdicaoDoPerfil): ErrosDoPerfil {
   return erros;
 }
 
-/** O formulário a partir do perfil salvo; sem perfil, o apelido começa vazio. */
-export function deMeuPerfil(p: MeuPerfil): EdicaoDoPerfil {
+const FALADO_NO_SITE: Readonly<Record<Idioma, IdiomaFalado>> = { en: "EN", pt: "PT" };
+
+/**
+ * O formulário a partir do perfil salvo; sem perfil, o apelido começa vazio e o idioma do site, marcado.
+ * Sem o campo (o servidor da versão anterior), os idiomas seguem ausentes, e o envio não os manda.
+ */
+export function deMeuPerfil(p: MeuPerfil, idiomaDoSite: Idioma = idiomaDaPagina): EdicaoDoPerfil {
   return {
     versao: p.versao,
     apelido: p.apelido ?? "",
@@ -52,6 +63,7 @@ export function deMeuPerfil(p: MeuPerfil): EdicaoDoPerfil {
     descricaoPronomes: p.descricaoPronomes,
     intencoes: p.intencoes,
     bio: p.bio,
+    idiomasFalados: p.versao === null && p.idiomasFalados ? [FALADO_NO_SITE[idiomaDoSite]] : p.idiomasFalados,
   };
 }
 

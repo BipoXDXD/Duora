@@ -156,6 +156,24 @@ describe("salvarPerfil", () => {
     expect(perfil.versao).toBe(1);
   });
 
+  it("salvarPerfilMandaOsIdiomasFalados", async () => {
+    const fetchFalso = responder(200, { ...PERFIL, idiomasFalados: ["EN"] });
+    const edicao = {
+      versao: 3,
+      apelido: "Ana",
+      pronomes: null,
+      descricaoPronomes: null,
+      intencoes: [],
+      bio: "",
+      idiomasFalados: ["EN" as const],
+    };
+
+    const perfil = await salvarPerfil(edicao);
+
+    expect(JSON.parse(chamada(fetchFalso).init?.body as string)).toEqual(edicao);
+    expect(perfil.idiomasFalados).toEqual(["EN"]);
+  });
+
   it("versaoObsoletaReconhece409", () => {
     const obsoleta = new ErroHttp({ status: 409, codigo: "VERSAO_OBSOLETA" });
     const chaveReusada = new ErroHttp({ status: 409, codigo: "CHAVE_DE_IDEMPOTENCIA_REUSADA" });

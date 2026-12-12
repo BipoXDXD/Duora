@@ -1,14 +1,14 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
-import { useEffect, useRef, useState, type ReactElement, type SubmitEvent } from "react";
+import { useEffect, useRef, useState, type ReactElement, type ReactNode, type Ref, type SubmitEvent } from "react";
 import { ErroHttp } from "../../api/http";
 import {
   salvarPerfil,
   versaoObsoleta,
   type EdicaoDoPerfil,
-  type Intencao,
   type MeuPerfil as Perfil,
   type PerfilPublico,
   type Pronomes,
+  IDIOMAS_FALADOS,
   INTENCOES,
   PRONOMES,
 } from "../../api/perfil";
@@ -30,18 +30,19 @@ import { camposComErro } from "./camposComErro";
 import { EnviarFoto } from "./EnviarFoto";
 import { BIO_MAXIMA, bioNormalizada, deMeuPerfil, tiraNamoro, validar, type ErrosDoPerfil } from "./formularioDoPerfil";
 import { FaixaDaPausa, PausaDaConta } from "./PausaDaConta";
-import { MEU_PERFIL, ROTULO_DAS_INTENCOES, ROTULO_DOS_PRONOMES } from "./textos";
+import { MEU_PERFIL, ROTULO_DAS_INTENCOES, ROTULO_DOS_IDIOMAS, ROTULO_DOS_PRONOMES } from "./textos";
 
 type Campo = keyof ErrosDoPerfil;
 
 /** A ordem do formulário: o foco vai ao primeiro campo com erro. */
-const ORDEM_DOS_CAMPOS: readonly Campo[] = ["apelido", "descricaoPronomes", "intencoes", "bio"];
+const ORDEM_DOS_CAMPOS: readonly Campo[] = ["apelido", "descricaoPronomes", "intencoes", "idiomasFalados", "bio"];
 
 /** O código de cada recusa do servidor e o campo em que a mensagem aparece. */
 const CAMPO_DO_CODIGO: Readonly<Record<string, Campo>> = {
   APELIDO_INVALIDO: "apelido",
   IDENTIDADE_INVALIDA: "descricaoPronomes",
   INTENCAO_INVALIDA: "intencoes",
+  IDIOMAS_INVALIDOS: "idiomasFalados",
   BIO_INVALIDA: "bio",
 };
 
@@ -51,6 +52,7 @@ const ID = {
   descricaoPronomes: "perfil-descricao-pronomes",
   dicaDaDescricao: "perfil-dica-descricao-pronomes",
   avisoDeNamoro: "perfil-aviso-namoro",
+  dicaDosIdiomas: "perfil-dica-idiomas",
   bio: "perfil-bio",
   dicaDaBio: "perfil-dica-bio",
   contador: "perfil-contador-bio",
@@ -64,7 +66,7 @@ const OPCAO = "flex items-center gap-(--e-3) min-h-[44px] leading-[1.45] cursor-
 const MARCA = "size-5 flex-none accent-ambar cursor-pointer";
 const ERRO = "m-0 text-[0.875rem] leading-[1.45] text-coral";
 
-/** O que a busca mostra de si: a foto borrada da aprovada, os pronomes pelo rótulo e o selo. */
+/** O que a busca mostra de si: a foto borrada da aprovada, os pronomes pelo rótulo, os idiomas e o selo. */
 function comoOsOutrosVeem(perfil: Perfil, apelido: string, verificado: boolean): PerfilPublico {
   const pronomes =
     perfil.pronomes === null
@@ -72,7 +74,68 @@ function comoOsOutrosVeem(perfil: Perfil, apelido: string, verificado: boolean):
       : perfil.pronomes === "OUTROS"
         ? perfil.descricaoPronomes
         : ROTULO_DOS_PRONOMES[perfil.pronomes];
-  return { apelido, foto: perfil.foto.aprovada?.borrada ?? null, pronomes, verificado };
+  return {
+    apelido,
+    foto: perfil.foto.aprovada?.borrada ?? null,
+    pronomes,
+    verificado,
+    idiomasFalados: perfil.idiomasFalados,
+  };
+}
+
+interface PropsDoGrupo<O extends string> {
+  nome: string;
+  rotulo: string;
+  opcoes: readonly O[];
+  rotulos: Readonly<Record<O, string>>;
+  marcadas: readonly O[];
+  aoMudar: (marcadas: O[]) => void;
+  /** Quem recebe o foco quando o grupo é recusado. */
+  refDaPrimeira: Ref<HTMLInputElement>;
+  invalido: true | undefined;
+  descricao: string | undefined;
+  /** A dica, o erro e os avisos do grupo. */
+  children: ReactNode;
+}
+
+/** Caixas de marcar com mais de uma escolha; com erro, a borda do grupo fica coral. */
+function GrupoDeCaixas<O extends string>({
+  nome,
+  rotulo,
+  opcoes,
+  rotulos,
+  marcadas,
+  aoMudar,
+  refDaPrimeira,
+  invalido,
+  descricao,
+  children,
+}: PropsDoGrupo<O>): ReactElement {
+  return (
+    <fieldset className={`${GRUPO} ${invalido ? "border-coral" : "border-transparent"}`} aria-describedby={descricao}>
+      <legend className={`${ROTULO} p-0 mb-(--e-2)`}>{rotulo}</legend>
+      {opcoes.map((opcao, indice) => (
+        <label key={opcao} className={OPCAO}>
+          <input
+            ref={indice === 0 ? refDaPrimeira : undefined}
+            className={MARCA}
+            type="checkbox"
+            name={nome}
+            value={opcao}
+            checked={marcadas.includes(opcao)}
+            onChange={(evento) => {
+              const marcada = evento.target.checked;
+              // Na ordem do contrato, qualquer que seja a ordem dos cliques.
+              aoMudar(opcoes.filter((o) => (o === opcao ? marcada : marcadas.includes(o))));
+            }}
+            aria-invalid={invalido}
+          />
+          {rotulos[opcao]}
+        </label>
+      ))}
+      {children}
+    </fieldset>
+  );
 }
 
 /** Só os campos que valem: a descrição dos pronomes vai só com Prefiro descrever. */
@@ -81,7 +144,7 @@ function paraEnvio(e: EdicaoDoPerfil): EdicaoDoPerfil {
 }
 
 /**
- * Meu perfil: apelido, pronomes, intenções e bio, salvos com a versão lida (o 409 traz a versão
+ * Meu perfil: apelido, pronomes, intenções, idiomas e bio, salvos com a versão lida (o 409 traz a versão
  * nova e troca o formulário), a foto, o cartão com o que os outros veem e a pausa da conta. A
  * validação roda no envio, com o foco no primeiro campo recusado.
  */
@@ -98,6 +161,7 @@ export function MeuPerfil(): ReactElement {
   const campoDoApelido = useRef<HTMLInputElement>(null);
   const campoDaDescricao = useRef<HTMLInputElement>(null);
   const primeiraIntencao = useRef<HTMLInputElement>(null);
+  const primeiroIdioma = useRef<HTMLInputElement>(null);
   const campoDaBio = useRef<HTMLTextAreaElement>(null);
   const pronomeMarcado = useRef<HTMLInputElement>(null);
   const alerta = useRef<HTMLParagraphElement>(null);
@@ -114,6 +178,7 @@ export function MeuPerfil(): ReactElement {
       apelido: campoDoApelido.current,
       descricaoPronomes: campoDaDescricao.current ?? pronomeMarcado.current,
       intencoes: primeiraIntencao.current,
+      idiomasFalados: primeiroIdioma.current,
       bio: campoDaBio.current,
       alerta: alerta.current,
     }[focarEm.current];
@@ -150,7 +215,7 @@ export function MeuPerfil(): ReactElement {
         await recarregarAposConflito();
         return;
       }
-      if (erro instanceof ErroHttp && erro.status === 422) {
+      if (erro instanceof ErroHttp && (erro.status === 422 || erro.status === 400)) {
         const campo = CAMPO_DO_CODIGO[erro.codigo];
         if (campo !== undefined) {
           mostrarErros({ [campo]: erro.mensagem ?? MEU_PERFIL.falha });
@@ -192,17 +257,6 @@ export function MeuPerfil(): ReactElement {
   function escolherPronomes(pronomes: Pronomes | null) {
     mudar({ pronomes });
     setErros((atuais) => ({ ...atuais, descricaoPronomes: undefined }));
-  }
-
-  function alternarIntencao(intencao: Intencao, marcada: boolean) {
-    // Na ordem do contrato, qualquer que seja a ordem dos cliques.
-    const escolhidas = new Set(edicao.intencoes);
-    if (marcada) {
-      escolhidas.add(intencao);
-    } else {
-      escolhidas.delete(intencao);
-    }
-    mudar({ intencoes: INTENCOES.filter((i) => escolhidas.has(i)) });
   }
 
   const { descricao, erroDo, invalido } = camposComErro(erros, ID.erro, ERRO);
@@ -297,28 +351,19 @@ export function MeuPerfil(): ReactElement {
           {!prefereDescrever && erroDo("descricaoPronomes")}
         </fieldset>
 
-        <fieldset
-          className={`${GRUPO} ${erros.intencoes === undefined ? "border-transparent" : "border-coral"}`}
-          aria-describedby={descricao("intencoes", ...(avisarNamoro ? [ID.avisoDeNamoro] : []))}
+        <GrupoDeCaixas
+          nome="intencoes"
+          rotulo={MEU_PERFIL.rotuloDasIntencoes}
+          opcoes={INTENCOES}
+          rotulos={ROTULO_DAS_INTENCOES}
+          marcadas={edicao.intencoes}
+          aoMudar={(intencoes) => {
+            mudar({ intencoes });
+          }}
+          refDaPrimeira={primeiraIntencao}
+          invalido={invalido("intencoes")}
+          descricao={descricao("intencoes", ...(avisarNamoro ? [ID.avisoDeNamoro] : []))}
         >
-          <legend className={`${ROTULO} p-0 mb-(--e-2)`}>{MEU_PERFIL.rotuloDasIntencoes}</legend>
-          {INTENCOES.map((intencao, indice) => (
-            <label key={intencao} className={OPCAO}>
-              <input
-                ref={indice === 0 ? primeiraIntencao : undefined}
-                className={MARCA}
-                type="checkbox"
-                name="intencoes"
-                value={intencao}
-                checked={edicao.intencoes.includes(intencao)}
-                onChange={(evento) => {
-                  alternarIntencao(intencao, evento.target.checked);
-                }}
-                aria-invalid={invalido("intencoes")}
-              />
-              {ROTULO_DAS_INTENCOES[intencao]}
-            </label>
-          ))}
           {erroDo("intencoes")}
           {/* Sempre na árvore: o leitor de tela anuncia o aviso quando ele aparece. */}
           <p
@@ -328,7 +373,29 @@ export function MeuPerfil(): ReactElement {
           >
             {avisarNamoro ? MEU_PERFIL.avisoDeTirarNamoro : ""}
           </p>
-        </fieldset>
+        </GrupoDeCaixas>
+
+        {/* O servidor da versão anterior, que ainda responde durante o deploy, não tem os idiomas. */}
+        {edicao.idiomasFalados !== undefined && (
+          <GrupoDeCaixas
+            nome="idiomasFalados"
+            rotulo={MEU_PERFIL.rotuloDosIdiomas}
+            opcoes={IDIOMAS_FALADOS}
+            rotulos={ROTULO_DOS_IDIOMAS}
+            marcadas={edicao.idiomasFalados}
+            aoMudar={(idiomasFalados) => {
+              mudar({ idiomasFalados });
+            }}
+            refDaPrimeira={primeiroIdioma}
+            invalido={invalido("idiomasFalados")}
+            descricao={descricao("idiomasFalados", ID.dicaDosIdiomas)}
+          >
+            <p className={DICA} id={ID.dicaDosIdiomas}>
+              {MEU_PERFIL.dicaDosIdiomas}
+            </p>
+            {erroDo("idiomasFalados")}
+          </GrupoDeCaixas>
+        )}
 
         <div className={CAMPO}>
           <label className={ROTULO} htmlFor={ID.bio}>

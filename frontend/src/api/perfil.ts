@@ -23,6 +23,8 @@ export const ORIENTACOES = [
   "QUESTIONANDO",
   "OUTRA",
 ] as const;
+/** Os idiomas em que a pessoa conversa, na ordem do contrato. Não é o idioma do site. */
+export const IDIOMAS_FALADOS = ["EN", "PT"] as const;
 const PENDENCIAS = ["PERFIL", "DADOS_DE_NAMORO"] as const;
 
 export type Intencao = (typeof INTENCOES)[number];
@@ -30,10 +32,14 @@ export type Pronomes = (typeof PRONOMES)[number];
 export type Raio = (typeof RAIOS)[number];
 export type Genero = (typeof GENEROS)[number];
 export type Orientacao = (typeof ORIENTACOES)[number];
+export type IdiomaFalado = (typeof IDIOMAS_FALADOS)[number];
 export type Pendencia = (typeof PENDENCIAS)[number];
 
 const Inteiro = v.pipe(v.number(), v.integer());
 const Versao = v.nullable(v.pipe(Inteiro, v.minValue(1)));
+
+/** Opcional: durante o deploy, o servidor da versão anterior ainda responde sem ele. */
+export const EsquemaIdiomas = v.optional(v.array(v.picklist(IDIOMAS_FALADOS)));
 
 const EsquemaUrlsDaFoto = v.object({ nitida: v.string(), borrada: v.string() });
 
@@ -44,6 +50,7 @@ const EsquemaMeuPerfil = v.object({
   descricaoPronomes: v.nullable(v.string()),
   intencoes: v.array(v.picklist(INTENCOES)),
   bio: v.string(),
+  idiomasFalados: EsquemaIdiomas,
   pausada: v.boolean(),
   prontoParaFila: v.boolean(),
   pendencias: v.array(v.picklist(PENDENCIAS)),
@@ -89,6 +96,8 @@ const EsquemaPerfilPublico = v.object({
   foto: v.nullable(v.string()),
   pronomes: v.nullable(v.string()),
   verificado: v.boolean(),
+  idiomasFalados: EsquemaIdiomas,
+  idiomasEmComum: EsquemaIdiomas,
 });
 
 export type UrlsDaFoto = v.InferOutput<typeof EsquemaUrlsDaFoto>;
@@ -107,6 +116,8 @@ export interface EdicaoDoPerfil {
   descricaoPronomes: string | null;
   intencoes: Intencao[];
   bio: string;
+  /** Ausente, o servidor mantém os gravados. */
+  idiomasFalados?: IdiomaFalado[];
 }
 
 export interface Coordenada {
@@ -157,8 +168,12 @@ export function obterMeuPerfil(): Promise<MeuPerfil> {
 
 /** Manda só os campos do contrato; `versao` nula cria o perfil. */
 export function salvarPerfil(edicao: EdicaoDoPerfil): Promise<MeuPerfil> {
-  const { versao, apelido, pronomes, descricaoPronomes, intencoes, bio } = edicao;
-  return gravar("/perfil", { versao, apelido, pronomes, descricaoPronomes, intencoes, bio }, EsquemaMeuPerfil);
+  const { versao, apelido, pronomes, descricaoPronomes, intencoes, bio, idiomasFalados } = edicao;
+  return gravar(
+    "/perfil",
+    { versao, apelido, pronomes, descricaoPronomes, intencoes, bio, idiomasFalados },
+    EsquemaMeuPerfil,
+  );
 }
 
 const EsquemaFotoEnviada = v.object({ estado: v.picklist(["PENDENTE", "APROVADA"]) });
