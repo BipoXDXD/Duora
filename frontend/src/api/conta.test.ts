@@ -104,7 +104,7 @@ describe("concluirCadastro", () => {
     expect(url).toBe("/api/conta/cadastro");
     expect(opcoes?.method).toBe("POST");
     // O idioma da página é o do texto que a pessoa leu.
-    expect(opcoes?.body).toBe(JSON.stringify({ ...DADOS, idioma: "pt" }));
+    expect(opcoes?.body).toBe(JSON.stringify(DADOS));
     expect(new Headers(opcoes?.headers).get("X-Duora")).toBe("1");
   });
 

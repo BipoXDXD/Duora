@@ -11,6 +11,7 @@ import { ehToque as ehToqueDoDispositivo } from "../dispositivo";
 import { situacaoDoAjuste, textoDoPedido } from "../dominio/ajuste";
 import { type ErroComCodigo, mensagemDeErro, textoEncerrado, textoRecusaDoSinal } from "../dominio/mensagens";
 import { sinalDaMontagem, type Visao } from "../dominio/visao";
+import { esquecerFragmento } from "../idioma/trocar";
 import type { Aviso } from "./aviso";
 import { type Agendar, agendarComSetTimeout, DURACAO_DESTAQUE_MS, pecasQueMudaram } from "./destaques";
 import { instrucao, novidade, textoSinalEnviado, textoSinalRecebido } from "./novidade";
@@ -828,6 +829,7 @@ export function criarSessao({
       }
       if (erro.codigo === "CONVITE_INVALIDO") {
         estado.convite = null;
+        esquecerFragmento();
         mostrarEntrada(false);
       } else {
         publicar();

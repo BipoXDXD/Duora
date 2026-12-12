@@ -130,6 +130,17 @@ describe("trocarIdioma", () => {
     expect(endereco.href).toContain("/?cenario=praia#convite=abc");
   });
 
+  it("o convite que não vale mais não volta", async () => {
+    prepararRespostas({ "GET /api/conta": ANONIMO });
+    const { esquecerFragmento, trocarIdioma } = await abrirPagina("/#convite=abc");
+    history.replaceState(null, "", "/");
+    esquecerFragmento();
+
+    await trocarIdioma("en");
+
+    expect(endereco.href).not.toContain("#");
+  });
+
   it("em outra tela o fragmento da carga não volta", async () => {
     prepararRespostas({ "GET /api/conta": ANONIMO });
     const { trocarIdioma } = await abrirPagina("/entrar/confirmar#t=abc");

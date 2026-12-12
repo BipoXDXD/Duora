@@ -2,7 +2,6 @@
 // mão, como estadoDaConta.ts: fora do formato vira ErroHttp RESPOSTA_INVALIDA, sem levar o corpo
 // junto (a resposta da sessão traz a credencial curta, que só pode viver no objeto devolvido).
 
-import { idiomaDaPagina } from "../idioma/idioma";
 import { ErroHttp, requisitarHttp } from "./http";
 
 export type ModoDaVerificacao = "aws" | "falso";
@@ -202,11 +201,11 @@ export async function obterVerificacao(): Promise<SituacaoDaVerificacao> {
 
 /**
  * Abre a sessão de captura; mandar a requisição já é o consentimento biométrico da pessoa, na versão
- * e no idioma do texto que ela viu.
+ * do texto que ela viu; o idioma dele é o desta página, que vai no cabeçalho.
  */
 export async function iniciarSessao(finalidade: Finalidade, versaoConsentimento: string): Promise<SessaoDeCaptura> {
   const resposta = await requisitarHttp("POST", "/conta/verificacao/sessao", {
-    corpo: { consentimentoBiometrico: true, versaoConsentimento, finalidade, idioma: idiomaDaPagina },
+    corpo: { consentimentoBiometrico: true, versaoConsentimento, finalidade },
   });
   const campos = objeto(resposta.dados);
   const credencial = lerCredencial(campos?.credencial);

@@ -94,7 +94,7 @@ describe("iniciarSessao", () => {
     expect(url).toBe("/api/conta/verificacao/sessao");
     expect(init?.method).toBe("POST");
     expect(init?.body).toBe(
-      '{"consentimentoBiometrico":true,"versaoConsentimento":"2026-11-28","finalidade":"DOCUMENTO","idioma":"pt"}',
+      '{"consentimentoBiometrico":true,"versaoConsentimento":"2026-11-28","finalidade":"DOCUMENTO"}',
     );
   });
 

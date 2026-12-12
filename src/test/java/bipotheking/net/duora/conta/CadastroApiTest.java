@@ -130,10 +130,13 @@ class CadastroApiTest extends BancoDeTeste {
   void oAceiteGuardaOResumoDoIdiomaDaPaginaENaoODoCookie() throws Exception {
     ContaDeTeste conta = pendente();
 
-    cadastrar(
-            corpo(MAIOR).replace("}", ",\"idioma\":\"pt\"}"),
-            cookieDe(conta),
-            new Cookie("idioma", "en"))
+    mvc.perform(
+            post("/api/conta/cadastro")
+                .header(MesmaOrigem.CABECALHO, "1")
+                .header("X-Duora-Idioma", "pt")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(corpo(MAIOR))
+                .cookie(cookieDe(conta), new Cookie("idioma", "en")))
         .andExpect(status().isOk());
 
     assertThat(aceitesDe(conta))
@@ -142,17 +145,6 @@ class CadastroApiTest extends BancoDeTeste {
             aceite(
                 DocumentoLegal.PRIVACIDADE,
                 documentos.atual(DocumentoLegal.PRIVACIDADE, Idioma.PT)));
-  }
-
-  @Test
-  void idiomaDesconhecidoNoAceiteERecusado() throws Exception {
-    ContaDeTeste conta = pendente();
-
-    cadastrar(conta, corpo(MAIOR).replace("}", ",\"idioma\":\"fr\"}"))
-        .andExpect(status().isBadRequest())
-        .andExpect(jsonPath("$.codigo").value("IDIOMA_INVALIDO"));
-
-    assertThat(aceitesDe(conta)).isEmpty();
   }
 
   @Test

@@ -1,5 +1,6 @@
 package bipotheking.net.duora.conta.web;
 
+import bipotheking.net.duora.conta.CodigoIdioma;
 import bipotheking.net.duora.conta.ConsultaDeContas;
 import bipotheking.net.duora.conta.ContaAtual;
 import bipotheking.net.duora.conta.ContaId;
@@ -10,6 +11,7 @@ import bipotheking.net.duora.conta.IdiomaDaConta;
 import bipotheking.net.duora.conta.SessaoAtiva;
 import bipotheking.net.duora.conta.Sessoes;
 import bipotheking.net.duora.conta.dominio.RepositorioDeContas;
+import bipotheking.net.duora.nucleo.Idioma;
 import bipotheking.net.duora.web.LimiteDeTaxa;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -91,8 +93,10 @@ class ContaController {
   @PutMapping("/idioma")
   ResponseEntity<Void> trocarIdioma(
       @ContaAtual(cadastroConcluido = false) ContaId conta, @RequestBody PedidoDeIdiomaJson corpo) {
+    Idioma idioma =
+        Idioma.deCodigo(corpo.idioma()).orElseThrow(CodigoIdioma.IDIOMA_INVALIDO::erro);
     limiteDeTaxa.consumir(LIMITE_DO_IDIOMA, conta.toString());
-    repositorio.trocarIdioma(conta, IdiomaDoCorpo.exigir(corpo.idioma()));
+    repositorio.trocarIdioma(conta, idioma);
     return ResponseEntity.noContent().build();
   }
 

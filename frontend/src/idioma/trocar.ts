@@ -11,11 +11,16 @@ const ESPERA_DO_SERVIDOR_MS = 3_000;
  * O endereço em que o documento abriu. Os links de convite e de e-mail trazem o token no fragmento, que a
  * carga tira da barra: sem devolvê-lo, a recarga perderia o convite ou o link de entrada.
  */
-const NA_CARGA = { caminho: location.pathname, fragmento: location.hash };
+const naCarga = { caminho: location.pathname, fragmento: location.hash };
+
+/** O convite que não vale mais não volta na recarga. */
+export function esquecerFragmento(): void {
+  naCarga.fragmento = "";
+}
 
 function recarregar(): void {
-  if (location.pathname === NA_CARGA.caminho && location.hash === "" && NA_CARGA.fragmento !== "") {
-    history.replaceState(history.state, "", location.pathname + location.search + NA_CARGA.fragmento);
+  if (location.pathname === naCarga.caminho && location.hash === "" && naCarga.fragmento !== "") {
+    history.replaceState(history.state, "", location.pathname + location.search + naCarga.fragmento);
   }
   location.reload();
 }

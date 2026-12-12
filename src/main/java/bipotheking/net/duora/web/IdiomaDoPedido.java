@@ -47,8 +47,18 @@ public final class IdiomaDoPedido {
         .orElse(Idioma.EN);
   }
 
-  /** Só a escolha que a pessoa fez no site; vazio se ela não fez nenhuma. */
-  public static Optional<Idioma> doCookie(Cookie @Nullable [] cookies) {
+  /**
+   * O idioma do texto que a pessoa leu antes de aceitar: o da página, mesmo que outra aba já tenha
+   * trocado o cookie. A página aberta antes dos dois idiomas abria em português sem o cookie, e o
+   * navegador não contava.
+   */
+  public static Idioma doTextoLido(HttpServletRequest pedido) {
+    return Idioma.deCodigo(pedido.getHeader(CABECALHO))
+        .or(() -> doCookie(pedido.getCookies()))
+        .orElse(Idioma.PT);
+  }
+
+  private static Optional<Idioma> doCookie(Cookie @Nullable [] cookies) {
     if (cookies == null) {
       return Optional.empty();
     }

@@ -176,6 +176,19 @@ class ConexoesApiTest extends BancoDeTeste {
         .andExpect(jsonPath("$.idiomasEmComum").value(contains("EN")));
   }
 
+  /** A página aberta antes dos campos recusa as chaves que não conhece. */
+  @Test
+  void aPaginaAntigaNaoRecebeOsIdiomasDoPerfil() throws Exception {
+    ContaDeTeste ana = contas.criar("Ana", NASCIMENTO);
+    ContaDeTeste bia = contas.criar("Bia", NASCIMENTO);
+    UUID id = inserir(ana.id(), bia.id());
+
+    mvc.perform(get("/api/conexoes/" + id + "/perfil").cookie(cookie(ana)))
+        .andExpect(jsonPath("$.apelido").value("Bia"))
+        .andExpect(jsonPath("$.idiomasFalados").doesNotExist())
+        .andExpect(jsonPath("$.idiomasEmComum").doesNotExist());
+  }
+
   @Test
   void ocultasVazioAntesDaExtensao() throws Exception {
     ContaDeTeste ana = contas.criar("Ana", NASCIMENTO);
@@ -495,7 +508,10 @@ class ConexoesApiTest extends BancoDeTeste {
   }
 
   private ResultActions perfil(ContaDeTeste conta, UUID id) throws Exception {
-    return mvc.perform(get("/api/conexoes/" + id + "/perfil").cookie(cookie(conta)));
+    return mvc.perform(
+        get("/api/conexoes/" + id + "/perfil")
+            .header("X-Duora-Idioma", "pt")
+            .cookie(cookie(conta)));
   }
 
   private JsonNode corpo(ResultActions resposta) throws Exception {

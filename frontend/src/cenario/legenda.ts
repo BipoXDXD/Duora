@@ -12,11 +12,16 @@ const CAMPOS: Readonly<Record<string, (peca: PecaDoCenario) => string>> = {
   artigo: (peca) => peca.artigo,
 };
 
-/** O servidor manda o lado do evento como código em português; só a frase o traduz. */
-const LADOS: Readonly<Record<string, string>> = emIdioma({
-  pt: { esquerdo: "esquerdo", direito: "direito" },
-  en: { esquerdo: "left", direito: "right" },
-});
+/**
+ * O servidor manda o lado do evento como código em português; só a frase o traduz. Lido a cada legenda: se os
+ * textos em português não carregarem, a página volta ao inglês depois de este módulo já ter rodado.
+ */
+function lados(): Readonly<Record<string, string>> {
+  return emIdioma({
+    pt: { esquerdo: "esquerdo", direito: "direito" },
+    en: { esquerdo: "left", direito: "right" },
+  });
+}
 
 /**
  * Troca `{chave}` por `valores[chave]` e `{chave.campo}` pelo campo da peça `valores[chave]`
@@ -56,8 +61,9 @@ export function legenda(
   nomes: Readonly<Record<Assento, string>>,
   c: Pick<CenarioFront, "peca">,
 ): Legenda {
+  const doLado = lados();
   const doResultado = Object.fromEntries(
-    Object.entries(resultado).map(([chave, valor]) => [chave, entrada(LADOS, valor) ?? valor] as const),
+    Object.entries(resultado).map(([chave, valor]) => [chave, entrada(doLado, valor) ?? valor] as const),
   );
   const valores = { ...doResultado, nomeA: nomes.A, nomeB: nomes.B };
   return { titulo: interpolar(modelos.titulo, valores, c), texto: interpolar(modelos.texto, valores, c) };

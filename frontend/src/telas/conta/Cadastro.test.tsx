@@ -141,7 +141,6 @@ describe("Cadastro", () => {
           versaoTermos: "2026-11-23",
           versaoPrivacidade: "2026-11-20",
           aceito: true,
-          idioma: "pt",
         },
       ]);
     });
