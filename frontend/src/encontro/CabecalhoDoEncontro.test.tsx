@@ -37,7 +37,7 @@ describe("CabecalhoDoEncontro", () => {
   it("diz o idioma em comum, menos no celular, para não empurrar o cronômetro", () => {
     renderizar({ ...BIA, idiomasFalados: ["EN", "PT"], idiomasEmComum: ["EN"] });
 
-    expect(screen.getByText("Vocês dois falam inglês.")).toHaveClass("celular:hidden", "celular-deitado:hidden");
+    expect(screen.getByText("Vocês falam inglês.")).toHaveClass("celular:hidden", "celular-deitado:hidden");
   });
 
   it("sem idioma em comum (convite privado), diz o que a pessoa fala", () => {

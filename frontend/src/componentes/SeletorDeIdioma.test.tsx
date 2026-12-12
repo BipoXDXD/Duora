@@ -50,6 +50,16 @@ describe("SeletorDeIdioma", () => {
     expect(botao).toHaveAttribute("aria-disabled", "true");
   });
 
+  it("se a pessoa desistir de recarregar, o botão volta a valer", async () => {
+    vi.mocked(trocarIdioma).mockResolvedValue(undefined);
+    render(<SeletorDeIdioma />);
+    const botao = screen.getByRole("button", { name: "English" });
+
+    await userEvent.click(botao);
+
+    expect(botao).not.toHaveAttribute("aria-disabled");
+  });
+
   it("se a troca falhar, o botão volta a valer", async () => {
     let falhar = (_erro: Error): void => undefined;
     vi.mocked(trocarIdioma).mockReturnValue(

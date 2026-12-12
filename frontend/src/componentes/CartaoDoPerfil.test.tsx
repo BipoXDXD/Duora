@@ -57,7 +57,7 @@ describe("CartaoDoPerfil", () => {
   it("mostraOIdiomaEmComumDepoisDosPronomes", () => {
     render(<CartaoDoPerfil perfil={{ ...LUA, idiomasFalados: ["EN", "PT"], idiomasEmComum: ["EN"] }} />);
 
-    expect(screen.getByText("elu/delu").nextElementSibling).toHaveTextContent("Vocês dois falam inglês.");
+    expect(screen.getByText("elu/delu").nextElementSibling).toHaveTextContent("Vocês falam inglês.");
   });
 
   it("semIdiomaEmComumMostraOQueAPessoaFala", () => {

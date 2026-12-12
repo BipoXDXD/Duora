@@ -47,7 +47,8 @@ public final class IdiomaDoPedido {
         .orElse(Idioma.EN);
   }
 
-  private static Optional<Idioma> doCookie(Cookie @Nullable [] cookies) {
+  /** Só a escolha que a pessoa fez no site; vazio se ela não fez nenhuma. */
+  public static Optional<Idioma> doCookie(Cookie @Nullable [] cookies) {
     if (cookies == null) {
       return Optional.empty();
     }

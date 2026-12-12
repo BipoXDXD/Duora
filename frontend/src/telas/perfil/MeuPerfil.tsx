@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ReactElement, type ReactNode, type Ref, type SubmitEvent } from "react";
+import { useAvisoAoSair } from "../../rotas/useAvisoAoSair";
 import { ErroHttp } from "../../api/http";
 import {
   salvarPerfil,
@@ -157,6 +158,7 @@ export function MeuPerfil(): ReactElement {
   const [erros, setErros] = useState<ErrosDoPerfil>({});
   const [erroGeral, setErroGeral] = useState("");
   const [salvo, setSalvo] = useState(false);
+  useAvisoAoSair(JSON.stringify(edicao) !== JSON.stringify(deMeuPerfil(perfil)));
   const trava = useTravaDeEnvio();
   const campoDoApelido = useRef<HTMLInputElement>(null);
   const campoDaDescricao = useRef<HTMLInputElement>(null);

@@ -51,6 +51,6 @@ describe("PerfilDaConexaoTela", () => {
       wrapper: ambienteDaConexao().wrapper,
     });
 
-    expect(await screen.findByText("Vocês dois falam português.")).toBeVisible();
+    expect(await screen.findByText("Vocês falam português.")).toBeVisible();
   });
 });

@@ -18,8 +18,13 @@ final class IdiomaDoCorpo {
     return Idioma.deCodigo(codigo).orElseThrow(CodigoIdioma.IDIOMA_INVALIDO::erro);
   }
 
-  /** Página aberta na versão anterior não manda o campo: vale o idioma do pedido. */
-  static Idioma ouDoPedido(@Nullable String codigo, HttpServletRequest pedido) {
-    return codigo == null ? IdiomaDoPedido.de(pedido) : exigir(codigo);
+  /**
+   * A página aberta antes dos dois idiomas não manda o campo. Ela abria em português sem o cookie, e
+   * o navegador não contava: é esse o texto que a pessoa leu.
+   */
+  static Idioma ouDaPaginaAntiga(@Nullable String codigo, HttpServletRequest pedido) {
+    return codigo == null
+        ? IdiomaDoPedido.doCookie(pedido.getCookies()).orElse(Idioma.PT)
+        : exigir(codigo);
   }
 }

@@ -23,8 +23,8 @@ describe("liquidez", () => {
   it.each([
     // Meia hora a mais, e as três caem no dia seguinte.
     ["Asia/Kolkata", [19, 20, 21], "3h30, 4h30 e 5h30"],
-    // A virada do dia põe a última hora antes das outras.
-    ["Africa/Johannesburg", [17, 18, 19], "0h, 22h e 23h"],
+    // O movimento cruza a meia-noite: a lista começa onde ele começa, e não na 0h.
+    ["Africa/Johannesburg", [17, 18, 19], "22h, 23h e 0h"],
     ["Pacific/Honolulu", [3, 19, 20], "12h, 13h e 20h"],
   ])("horasDePicoNoFuso %s", (atual, horas, esperado) => {
     fuso.atual = atual;

@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ReactElement } from "react";
-import { Link } from "react-router";
+import { Link, useLocation } from "react-router";
 import { criarConvite } from "../../api/encontros";
 import { ErroHttp, novaChaveDeIdempotencia } from "../../api/http";
 import {
@@ -15,6 +15,7 @@ import { LINK_DE_SAIDA } from "../../componentes/estilosDaCasca";
 import { consultaDosCenariosDoConvite } from "../../rotas/consultas";
 import { useFocoNaChegada } from "../../rotas/useFocoNaChegada";
 import { textoDeEspera } from "../conta/textos";
+import { veioDaFila } from "./daFila";
 import { CRIAR_CONVITE as TEXTOS, JA_EM_ENCONTRO_NO_CONVITE, nomeDoCenario, SESSAO_EXPIRADA } from "./textos";
 
 const ID_DA_DICA_DO_SORTEIO = "criar-convite-dica-sorteio";
@@ -68,6 +69,7 @@ export function CriarConvite({
   },
 }: Props): ReactElement {
   const clienteDeConsulta = useQueryClient();
+  const naFila = veioDaFila(useLocation().state);
   const { data: cenarios } = useSuspenseQuery({ ...consultaDosCenariosDoConvite, refetchOnMount: false });
   // null deixa o servidor sortear.
   const [escolha, setEscolha] = useState<string | null>(null);
@@ -141,6 +143,7 @@ export function CriarConvite({
         {TEXTOS.titulo}
       </h1>
       <p className={`mt-(--e-4) mb-0 ${PARAGRAFO}`}>{TEXTOS.explicacao}</p>
+      {naFila && <p className={`mt-(--e-4) mb-0 ${PARAGRAFO}`}>{TEXTOS.aindaNaFila}</p>}
       <div className="mt-(--e-6) grid gap-(--e-4)">
         {cenarios.length > 1 ? (
           <fieldset className={GRUPO}>

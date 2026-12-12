@@ -4,8 +4,8 @@ import { textoDosIdiomas } from "./idiomasDaPessoa";
 
 describe("textoDosIdiomas", () => {
   it("com idioma em comum, diz o que os dois falam", () => {
-    expect(textoDosIdiomas(["EN", "PT"], ["EN"])).toBe("Vocês dois falam inglês.");
-    expect(textoDosIdiomas(["EN", "PT"], ["EN", "PT"])).toBe("Vocês dois falam inglês e português.");
+    expect(textoDosIdiomas(["EN", "PT"], ["EN"])).toBe("Vocês falam inglês.");
+    expect(textoDosIdiomas(["EN", "PT"], ["EN", "PT"])).toBe("Vocês falam inglês e português.");
   });
 
   it("sem idioma em comum, diz o que a pessoa fala", () => {

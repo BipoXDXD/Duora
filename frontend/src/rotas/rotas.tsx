@@ -204,6 +204,7 @@ export function criarRotas({
           },
           {
             path: "verificacao",
+            handle: SEM_SELETOR,
             loader: async (): Promise<DadosDaVerificacao> => ({
               conta: await exigirConta(clienteDeConsulta, ["AGUARDANDO_VERIFICACAO"]),
               situacao: await clienteDeConsulta.query(consultaDaVerificacao),

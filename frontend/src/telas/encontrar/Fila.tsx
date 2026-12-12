@@ -21,6 +21,7 @@ import type { DadosDaFila } from "../../rotas/rotas";
 import { useFocoNaChegada } from "../../rotas/useFocoNaChegada";
 import { textoDeEspera } from "../conta/textos";
 import { AtivarAvisos } from "./AtivarAvisos";
+import { DA_FILA } from "./daFila";
 import { entrarNaFilaComPosicao } from "./entrarNaFila";
 import { avancar, etapaInicial, type EtapaDaFila, type EventoDaFila } from "./etapasDaFila";
 import { textoDaEsperaTipica, textoDaVaga, textoDoTempoNaFila } from "./liquidez";
@@ -546,7 +547,7 @@ export function Fila({
         {estadoDaEspera !== null && (
           <>
             {ninguemDoIdioma && (
-              <Link ref={linkDoConvite} to="/encontrar/convite" className={LINK_DE_ACAO}>
+              <Link ref={linkDoConvite} to="/encontrar/convite" state={DA_FILA} className={LINK_DE_ACAO}>
                 {ENCONTRAR.criarConvite}
               </Link>
             )}

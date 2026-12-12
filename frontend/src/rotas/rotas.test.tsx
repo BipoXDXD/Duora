@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { stubarFetch } from "../teste/fetchFalso";
 import { CAMINHOS_DA_CASCA, PREFIXOS_DA_CASCA } from "./caminhosDaCasca";
 import { guardarConvitePendente, haConvitePendente } from "./convitePendente";
+import { SEM_SELETOR } from "./LayoutDeConta";
 import { CAMINHO_DA_VERIFICACAO, criarRotas, isolarDocumentoDaVerificacao } from "./rotas";
 
 /** O cabeçalho que o redirectDocument (react-router 7.18.6) põe para o roteador recarregar o documento. */
@@ -460,6 +461,10 @@ describe("isolarDocumentoDaVerificacao", () => {
     expect(resposta.status).toBe(302);
     expect(resposta.headers.get("Location")).toBe("/verificacao");
     expect(resposta.headers.get(RECARGA_DO_DOCUMENTO)).toBe("true");
+  });
+
+  it.each(["verificacao", "encontrar/fila", "conexoes/:id"])("trocarDeIdiomaNaoRecarrega %s", (caminho) => {
+    expect(filha(rotasDaCasca(`/${caminho}`), caminho).handle).toEqual(SEM_SELETOR);
   });
 
   it("saidaDaVerificacaoPeloRoteadorRecarregaODocumento", async () => {

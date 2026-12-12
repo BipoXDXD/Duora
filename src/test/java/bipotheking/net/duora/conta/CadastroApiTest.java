@@ -107,6 +107,24 @@ class CadastroApiTest extends BancoDeTeste {
                 documentos.atual(DocumentoLegal.PRIVACIDADE, Idioma.EN)));
   }
 
+  /** A página aberta antes dos dois idiomas não manda o campo e, sem cookie, abria em português. */
+  @Test
+  void aPaginaAntigaSemCookieAceitouOsTextosEmPortugues() throws Exception {
+    ContaDeTeste conta = pendente();
+
+    mvc.perform(
+            post("/api/conta/cadastro")
+                .header(MesmaOrigem.CABECALHO, "1")
+                .header(HttpHeaders.ACCEPT_LANGUAGE, "en-US")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(corpo(MAIOR))
+                .cookie(cookieDe(conta)))
+        .andExpect(status().isOk());
+
+    assertThat(aceitesDe(conta))
+        .contains(aceite(DocumentoLegal.TERMOS, documentos.atual(DocumentoLegal.TERMOS, Idioma.PT)));
+  }
+
   /** Outra aba trocou o cookie para inglês; a pessoa leu e aceitou os textos em português. */
   @Test
   void oAceiteGuardaOResumoDoIdiomaDaPaginaENaoODoCookie() throws Exception {

@@ -14,7 +14,10 @@ import { consultaDaConta, consultaDasVersoesLegais, esquecerASessao } from "./co
 /** handle da rota de um texto longo (os documentos legais): a coluna abre para a largura de leitura. */
 export const LARGURA_DE_LEITURA = { largura: "leitura" } as const;
 
-/** handle da rota em que trocar de idioma, que recarrega a página, atrapalharia: a fila e a conversa, com a chamada de voz. */
+/**
+ * handle da rota em que trocar de idioma, que recarrega a página, atrapalharia: a fila, a conversa, com a
+ * chamada de voz, e a verificação, em que a selfie gasta a tentativa do dia.
+ */
 export const SEM_SELETOR = { semSeletor: true } as const;
 
 function dispensaSeletor(handle: unknown): boolean {

@@ -38,9 +38,11 @@ export function SeletorDeIdioma({ antesDeTrocar, className = "" }: PropsDoSeleto
             onClick={seDisponivel(trocando, () => {
               setTrocando(true);
               antesDeTrocar?.();
-              trocarIdioma(idioma).catch(() => {
+              // Só volta aqui se a página não recarregou: a troca falhou, ou a pessoa preferiu ficar.
+              const liberar = () => {
                 setTrocando(false);
-              });
+              };
+              trocarIdioma(idioma).then(liberar, liberar);
             })}
           >
             {nome}

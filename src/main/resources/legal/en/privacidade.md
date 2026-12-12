@@ -25,7 +25,7 @@ The data controller is the person responsible for Duora. For questions and reque
 - **Queue and matching:** we use age, languages, what you're looking for, search settings, dating details (with your consent), and the area about 5 km (3 mi) wide to find someone compatible. None of this is copied to the queue.
 - **Room and connections:** nicknames, seats, reservations, contacts, sessions, and keys that prevent repeated requests keep things running safely. An invite that can be shown again is stored as plain text; a seat credential, only as a cryptographic hash.
 - **Chat, reports, and blocks:** for the hangout and for protection. In connections, text is kept; notifications carry only current references.
-- **Browser notifications:** optional, for compatible people and messages; we keep only the delivery address and your time zone, so we don't notify you at night, with no name, photo, or text.
+- **Browser notifications:** optional, for compatible people and messages; we keep only the delivery address and your time zone (so we don't notify you at night), never a name, photo, or text.
 
 ## Age verification
 

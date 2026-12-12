@@ -13,7 +13,7 @@ export const CARTAO_DO_PERFIL = emIdioma({
 export const IDIOMAS_DA_PESSOA = emIdioma({
   pt: {
     nomes: { EN: "inglês", PT: "português" },
-    emComum: (idiomas: string): string => `Vocês dois falam ${idiomas}.`,
+    emComum: (idiomas: string): string => `Vocês falam ${idiomas}.`,
     fala: (idiomas: string): string => `Fala ${idiomas}.`,
   },
   en: {

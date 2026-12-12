@@ -10,6 +10,7 @@ import bipotheking.net.duora.conta.IdiomaDaConta;
 import bipotheking.net.duora.conta.SessaoAtiva;
 import bipotheking.net.duora.conta.Sessoes;
 import bipotheking.net.duora.conta.dominio.RepositorioDeContas;
+import bipotheking.net.duora.web.LimiteDeTaxa;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.util.Optional;
@@ -28,6 +29,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/conta")
 class ContaController {
 
+  private static final String LIMITE_DO_IDIOMA = "idioma-conta";
+
   private final SessaoDaRequisicao sessaoDaRequisicao;
   private final CookieSessao cookie;
   private final Sessoes sessoes;
@@ -35,6 +38,7 @@ class ContaController {
   private final ContaIndisponivel contaIndisponivel;
   private final IdiomaDaConta idiomas;
   private final RepositorioDeContas repositorio;
+  private final LimiteDeTaxa limiteDeTaxa;
 
   ContaController(
       SessaoDaRequisicao sessaoDaRequisicao,
@@ -43,7 +47,8 @@ class ContaController {
       ConsultaDeContas contas,
       ContaIndisponivel contaIndisponivel,
       IdiomaDaConta idiomas,
-      RepositorioDeContas repositorio) {
+      RepositorioDeContas repositorio,
+      LimiteDeTaxa limiteDeTaxa) {
     this.sessaoDaRequisicao = sessaoDaRequisicao;
     this.cookie = cookie;
     this.sessoes = sessoes;
@@ -51,6 +56,7 @@ class ContaController {
     this.contaIndisponivel = contaIndisponivel;
     this.idiomas = idiomas;
     this.repositorio = repositorio;
+    this.limiteDeTaxa = limiteDeTaxa;
   }
 
   /** O que o front lê da conta: exatamente estes quatro campos. */
@@ -85,6 +91,7 @@ class ContaController {
   @PutMapping("/idioma")
   ResponseEntity<Void> trocarIdioma(
       @ContaAtual(cadastroConcluido = false) ContaId conta, @RequestBody PedidoDeIdiomaJson corpo) {
+    limiteDeTaxa.consumir(LIMITE_DO_IDIOMA, conta.toString());
     repositorio.trocarIdioma(conta, IdiomaDoCorpo.exigir(corpo.idioma()));
     return ResponseEntity.noContent().build();
   }

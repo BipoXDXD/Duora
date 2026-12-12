@@ -75,7 +75,7 @@ class CadastroController {
             corpo.versaoTermos(),
             corpo.versaoPrivacidade(),
             Boolean.TRUE.equals(corpo.aceito()),
-            IdiomaDoCorpo.ouDoPedido(corpo.idioma(), request));
+            IdiomaDoCorpo.ouDaPaginaAntiga(corpo.idioma(), request));
     return switch (resultado) {
       case ResultadoDoCadastro.Concluido _ -> ResponseEntity.ok(AGUARDANDO_VERIFICACAO);
       case ResultadoDoCadastro.RecusadoPorIdade _ -> {

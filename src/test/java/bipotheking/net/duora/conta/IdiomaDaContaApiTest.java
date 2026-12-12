@@ -22,6 +22,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 /** A escolha de idioma da pessoa com sessão: {@code PUT /api/conta/idioma} e o campo no GET. */
 class IdiomaDaContaApiTest extends BancoDeTeste {
 
+  private static final int TROCAS_POR_HORA = 30;
+
   @Autowired private ContasDeTeste contas;
   @Autowired private IdiomaDaConta idiomas;
 
@@ -67,6 +69,18 @@ class IdiomaDaContaApiTest extends BancoDeTeste {
     trocar("{\"idioma\":\"fr\"}", cookieDe(conta), new Cookie("idioma", "en"))
         .andExpect(status().isBadRequest())
         .andExpect(jsonPath("$.mensagem").value("Choose English or Portuguese."));
+  }
+
+  @Test
+  void trocasDemaisEsperam() throws Exception {
+    ContaDeTeste conta = contas.criarAtiva();
+    for (int i = 0; i < TROCAS_POR_HORA; i++) {
+      trocar("{\"idioma\":\"en\"}", cookieDe(conta)).andExpect(status().isNoContent());
+    }
+
+    trocar("{\"idioma\":\"pt\"}", cookieDe(conta)).andExpect(status().isTooManyRequests());
+
+    assertThat(idiomas.de(conta.id())).isEqualTo(Idioma.EN);
   }
 
   @Test

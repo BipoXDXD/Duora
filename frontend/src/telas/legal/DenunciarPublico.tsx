@@ -1,5 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useRef, useState, type ReactElement, type SubmitEvent } from "react";
+import { useAvisoAoSair } from "../../rotas/useAvisoAoSair";
 import { enviarDenuncia, type DenunciaPublica, type MotivoDaDenuncia } from "../../api/denuncia";
 import { ErroHttp } from "../../api/http";
 import {
@@ -143,6 +144,7 @@ export function DenunciarPublico({ carregarTurnstile: carregar }: PropsDeDenunci
   const [descricao, setDescricao] = useState("");
   const [falha, setFalha] = useState<Falha | null>(null);
   const [anuncio, setAnuncio] = useState("");
+  useAvisoAoSair(descricao.trim() !== "");
 
   /** Toda troca de falha limpa o anúncio; o efeito abaixo o reescreve, se a falha for de um campo. */
   function trocarFalha(nova: Falha | null) {
