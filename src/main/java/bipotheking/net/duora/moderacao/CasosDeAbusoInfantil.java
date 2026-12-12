@@ -12,6 +12,7 @@ import bipotheking.net.duora.nucleo.ErroDeNegocio;
 import bipotheking.net.duora.nucleo.GeradorDeIds;
 import bipotheking.net.duora.nucleo.Resumos;
 import bipotheking.net.duora.web.ArmazemDeImagens;
+import bipotheking.net.duora.web.ImagemProcessada;
 import bipotheking.net.duora.web.Variante;
 import java.io.IOException;
 import java.io.InputStream;
@@ -43,6 +44,8 @@ public class CasosDeAbusoInfantil {
   private static final String CATEGORIA_MODERACAO = "moderacao";
   private static final String CONTA_EXCLUIDA = "Conta excluída";
   private static final int PROTOCOLO_MAXIMO = 120;
+  private static final int CLASSIFICACAO_MAXIMA = 60;
+  private static final String CLASSIFICACAO_PADRAO = "csam";
   private static final List<String> CANAIS_OFICIAIS =
       List.of(
           "https://servicos.dpf.gov.br/ferramentas/mobile/denuncia.html",
@@ -126,13 +129,51 @@ public class CasosDeAbusoInfantil {
         denunciaId.orElse(null),
         CATEGORIA_ABUSO,
         agora,
-        admin);
+        admin,
+        null);
     auditoria.registrar(
         admin,
         TipoDeAcao.CASO_ABERTO,
         contaSuspeita,
         Optional.of(casoId.toString()),
         Optional.empty());
+    return casoId;
+  }
+
+  /**
+   * Abre caso automático por correspondência de hash CSAM: preserva as variantes em {@code abuso},
+   * suspende imediatamente a conta suspeita e grava o caso sem auditoria administrativa (que exige
+   * identificador de admin).
+   */
+  @Transactional
+  public UUID abrirAutomatico(
+      ContaId contaSuspeita, ImagemProcessada imagem, String classificacao) {
+    Objects.requireNonNull(contaSuspeita, "contaSuspeita");
+    Objects.requireNonNull(imagem, "imagem");
+
+    guardaAntesDeRevogar.travar(contaSuspeita);
+
+    UUID imagemId = geradorDeIds.novo();
+    UUID casoId = geradorDeIds.novo();
+    if (TransactionSynchronizationManager.isSynchronizationActive()) {
+      TransactionSynchronizationManager.registerSynchronization(
+          new LimparCopiaSeRollback(CATEGORIA_ABUSO, imagemId));
+    }
+    armazem.guardar(CATEGORIA_ABUSO, imagemId, imagem);
+
+    suspensaoDeContas.suspender(contaSuspeita, "suspeita de abuso infantil");
+
+    Instant agora = relogio.instant();
+    repositorio.inserir(
+        casoId,
+        imagemId,
+        OrigemCasoAbuso.HASH_CSAM,
+        contaSuspeita,
+        null,
+        CATEGORIA_ABUSO,
+        agora,
+        null,
+        normalizarClassificacao(classificacao));
     return casoId;
   }
 
@@ -215,7 +256,8 @@ public class CasosDeAbusoInfantil {
                 registro.denunciaId(),
                 registro.criadoEm(),
                 registro.reportadoEm(),
-                registro.materialApagadoEm()))
+                registro.materialApagadoEm(),
+                registro.classificacao()))
         .toList();
   }
 
@@ -242,7 +284,8 @@ public class CasosDeAbusoInfantil {
               registro.criadoEm(),
               registro.reportadoEm(),
               registro.materialApagadoEm(),
-              disponivel);
+              disponivel,
+              registro.classificacao());
         });
   }
 
@@ -309,6 +352,25 @@ public class CasosDeAbusoInfantil {
       return;
     }
     armazem.apagar(categoria, imagemId);
+  }
+
+  private static String normalizarClassificacao(@Nullable String bruto) {
+    if (bruto == null) {
+      return CLASSIFICACAO_PADRAO;
+    }
+    String limpa = bruto.strip();
+    if (limpa.isEmpty()) {
+      return CLASSIFICACAO_PADRAO;
+    }
+    if (limpa.length() <= CLASSIFICACAO_MAXIMA) {
+      return limpa;
+    }
+    int fim = CLASSIFICACAO_MAXIMA;
+    if (Character.isHighSurrogate(limpa.charAt(fim - 1))) {
+      fim--;
+    }
+    String truncada = limpa.substring(0, fim).strip();
+    return truncada.isEmpty() ? CLASSIFICACAO_PADRAO : truncada;
   }
 
   private static String validarProtocolo(@Nullable String bruto) {

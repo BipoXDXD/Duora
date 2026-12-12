@@ -68,4 +68,33 @@ describe("CasosTela", () => {
       expect(navegar).toHaveBeenCalledWith("/admin/casos/caso-novo");
     });
   });
+
+  it("exibeOrigemLegivelEClassificacaoParaCasoHashCsamSemIncluirNoSelectManual", async () => {
+    stubarFetchAdmin({
+      "/api/admin/casos?pagina=0": {
+        corpo: [
+          {
+            id: "caso-hash",
+            imagemId: "img-hash",
+            origem: "HASH_CSAM",
+            classificacao: "csam",
+            contaSuspeita: "conta-2",
+            denunciaId: null,
+            protocolo: null,
+            reportadoEm: null,
+            materialApagadoEm: null,
+            criadoEm: "2026-12-12T00:00:00Z",
+          },
+        ],
+      },
+    });
+
+    render(<CasosTela />);
+
+    expect(await screen.findByText("Origem: Detecção automática (hash)")).toBeInTheDocument();
+    expect(screen.getByText("Classificação: csam")).toBeInTheDocument();
+
+    const opcoes = Array.from(screen.getByLabelText<HTMLSelectElement>("Origem do sinal").options).map((o) => o.value);
+    expect(opcoes).toEqual(["ADMIN", "CLOUDFLARE", "DENUNCIA"]);
+  });
 });
