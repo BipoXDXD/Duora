@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import bipotheking.net.duora.conta.ContasDeTeste;
 import bipotheking.net.duora.conta.ContasDeTeste.ContaDeTeste;
+import bipotheking.net.duora.csam.RespostaACsam;
 import bipotheking.net.duora.moderacao.Auditoria;
 import bipotheking.net.duora.moderacao.RegistroDeAuditoria;
 import bipotheking.net.duora.moderacao.dominio.TipoDeAcao;
@@ -51,6 +52,7 @@ class CasosAdminApiTest extends BancoDeTeste {
   @Autowired private ArmazemDeImagens armazem;
   @Autowired private ProcessadorDeImagem processador;
   @Autowired private Auditoria auditoria;
+  @Autowired private RespostaACsam respostaACsam;
   @Autowired private JsonMapper json;
 
   private final List<UUID> imagens = new ArrayList<>();
@@ -198,6 +200,106 @@ class CasosAdminApiTest extends BancoDeTeste {
             TipoDeAcao.MATERIAL_VISTO,
             TipoDeAcao.MATERIAL_VISTO,
             TipoDeAcao.CASO_ABERTO);
+  }
+
+  @Test
+  void aberturaManualRejeitaOrigemHashCsam() throws Exception {
+    ContaDeTeste admin = contas.criarAdmin("chefe@real.example", "Mod");
+    ContaDeTeste suspeita = contas.criar("Suspeita", NASCIMENTO);
+
+    mvc.perform(
+            post("/api/admin/casos")
+                .header(MesmaOrigem.CABECALHO, "1")
+                .cookie(cookie(admin))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    json.writeValueAsString(
+                        Map.of(
+                            "imagemId",
+                            UUID.randomUUID().toString(),
+                            "origem",
+                            "HASH_CSAM",
+                            "contaSuspeita",
+                            suspeita.id().valor().toString()))))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.codigo").value("CORPO_INVALIDO"));
+
+    assertThat(jdbc.sql("select count(*) from caso_abuso_infantil").query(Long.class).single())
+        .isZero();
+  }
+
+  @Test
+  void listarDetalharVerImagemPacoteReportarEApagarMaterialDeCasoAutomatico() throws Exception {
+    ContaDeTeste admin = contas.criarAdmin("chefe@real.example", "Mod");
+    ContaDeTeste suspeita = contas.criar("Suspeita", NASCIMENTO);
+
+    try (ImagemProcessada proc =
+        processador.processar(
+            new ByteArrayInputStream(FotosDeTeste.fixture(FotosDeTeste.RETRATO)))) {
+      respostaACsam.registrar(suspeita.id().valor(), proc, "csam");
+    }
+
+    Map<String, Object> linha =
+        jdbc.sql("select id, imagem_id from caso_abuso_infantil").query().singleRow();
+    UUID casoId = (UUID) linha.get("id");
+    UUID imagemId = (UUID) linha.get("imagem_id");
+    imagens.add(imagemId);
+
+    mvc.perform(get("/api/admin/casos").cookie(cookie(admin)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].id").value(casoId.toString()))
+        .andExpect(jsonPath("$[0].origem").value("HASH_CSAM"))
+        .andExpect(jsonPath("$[0].classificacao").value("csam"));
+
+    mvc.perform(get("/api/admin/casos/{id}", casoId).cookie(cookie(admin)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.origem").value("HASH_CSAM"))
+        .andExpect(jsonPath("$.classificacao").value("csam"))
+        .andExpect(jsonPath("$.contaSuspeitaApelido").value("Suspeita"))
+        .andExpect(jsonPath("$.denunciaId").isEmpty())
+        .andExpect(jsonPath("$.materialDisponivel").value(true));
+
+    mvc.perform(get("/api/admin/casos/{id}/pacote", casoId).cookie(cookie(admin)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.origem").value("HASH_CSAM"))
+        .andExpect(jsonPath("$.sha256Nitida").isString())
+        .andExpect(jsonPath("$.sha256Borrada").isString())
+        .andExpect(jsonPath("$.materialDisponivel").value(true));
+
+    mvc.perform(get("/api/admin/casos/{id}/imagem", casoId).cookie(cookie(admin)))
+        .andExpect(status().isOk())
+        .andExpect(header().string(HttpHeaders.CONTENT_TYPE, "image/webp"))
+        .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "private, no-store"))
+        .andExpect(header().string("X-Content-Type-Options", "nosniff"));
+
+    mvc.perform(
+            post("/api/admin/casos/{id}/apagar-material", casoId)
+                .header(MesmaOrigem.CABECALHO, "1")
+                .cookie(cookie(admin)))
+        .andExpect(status().isConflict())
+        .andExpect(jsonPath("$.codigo").value("PROTOCOLO_OBRIGATORIO"));
+
+    mvc.perform(
+            post("/api/admin/casos/{id}/reporte", casoId)
+                .header(MesmaOrigem.CABECALHO, "1")
+                .cookie(cookie(admin))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"protocolo\":\"PF-2026-99999\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.situacao").value("REPORTADO"));
+
+    mvc.perform(
+            post("/api/admin/casos/{id}/apagar-material", casoId)
+                .header(MesmaOrigem.CABECALHO, "1")
+                .cookie(cookie(admin)))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.situacao").value("APAGADO"));
+
+    assertThat(armazem.ler("abuso", imagemId, Variante.NITIDA)).isEmpty();
+    assertThat(auditoria.pagina(Optional.empty(), 10).itens())
+        .extracting(RegistroDeAuditoria::tipo)
+        .containsExactly(
+            TipoDeAcao.MATERIAL_APAGADO, TipoDeAcao.REPORTE_REGISTRADO, TipoDeAcao.MATERIAL_VISTO);
   }
 
   private static Cookie cookie(ContaDeTeste conta) {

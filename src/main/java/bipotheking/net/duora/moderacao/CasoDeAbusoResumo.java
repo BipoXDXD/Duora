@@ -15,7 +15,8 @@ public record CasoDeAbusoResumo(
     @Nullable UUID denunciaId,
     Instant criadoEm,
     @Nullable Instant reportadoEm,
-    @Nullable Instant materialApagadoEm) {
+    @Nullable Instant materialApagadoEm,
+    @Nullable String classificacao) {
 
   public CasoDeAbusoResumo {
     Objects.requireNonNull(id, "id");
