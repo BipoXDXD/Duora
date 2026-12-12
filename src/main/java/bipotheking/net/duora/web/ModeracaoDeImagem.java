@@ -16,6 +16,15 @@ public interface ModeracaoDeImagem {
    */
   Veredito avaliar(Path jpeg);
 
+  /**
+   * Indica se há um provedor de moderação visual configurado. Quando {@code false}, {@link
+   * Veredito#INDISPONIVEL} reflete apenas a ausência do fornecedor em desenvolvimento e testes, não
+   * uma falha operacional.
+   */
+  default boolean configurada() {
+    return true;
+  }
+
   /** O desfecho da moderação automática. */
   enum Veredito {
     /** O fornecedor respondeu e nenhum rótulo bloqueado passou do limiar. */

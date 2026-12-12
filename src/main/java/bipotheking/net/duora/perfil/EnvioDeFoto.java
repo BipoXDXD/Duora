@@ -4,6 +4,8 @@ import bipotheking.net.duora.conta.ConsultaDeContas;
 import bipotheking.net.duora.conta.ContaId;
 import bipotheking.net.duora.conta.ContaIndisponivel;
 import bipotheking.net.duora.conta.ContaResumo;
+import bipotheking.net.duora.conta.EstadoConta;
+import bipotheking.net.duora.csam.RespostaACsam;
 import bipotheking.net.duora.nucleo.ErroDeNegocio;
 import bipotheking.net.duora.nucleo.GeradorDeIds;
 import bipotheking.net.duora.perfil.TriagemDeFoto.FotoTriada;
@@ -20,8 +22,10 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.TransactionDefinition;
@@ -39,8 +43,6 @@ import org.springframework.transaction.support.TransactionTemplate;
 class EnvioDeFoto {
 
   private static final Logger LOG = LoggerFactory.getLogger(EnvioDeFoto.class);
-  private static final String MENSAGEM_INDISPONIVEL =
-      "Não conseguimos processar a foto agora. Tente de novo em alguns minutos.";
 
   private final RepositorioDeFotos fotos;
   private final ConsultaDeContas contas;
@@ -52,6 +54,7 @@ class EnvioDeFoto {
   private final TransactionTemplate transacaoAParte;
   private final Clock relogio;
   private final ContaIndisponivel contaIndisponivel;
+  private final Supplier<RespostaACsam> respostaACsam;
 
   EnvioDeFoto(
       RepositorioDeFotos fotos,
@@ -69,7 +72,51 @@ class EnvioDeFoto {
         geradorDeIds,
         transacao,
         relogio,
-        ContaIndisponivel.semMotivoEspecifico());
+        ContaIndisponivel.semMotivoEspecifico(),
+        (_, _, _) -> {});
+  }
+
+  EnvioDeFoto(
+      RepositorioDeFotos fotos,
+      ConsultaDeContas contas,
+      TriagemDeFoto triagem,
+      ArmazemDeImagens armazem,
+      GeradorDeIds geradorDeIds,
+      TransactionTemplate transacao,
+      Clock relogio,
+      ContaIndisponivel contaIndisponivel) {
+    this(
+        fotos,
+        contas,
+        triagem,
+        armazem,
+        geradorDeIds,
+        transacao,
+        relogio,
+        contaIndisponivel,
+        (_, _, _) -> {});
+  }
+
+  EnvioDeFoto(
+      RepositorioDeFotos fotos,
+      ConsultaDeContas contas,
+      TriagemDeFoto triagem,
+      ArmazemDeImagens armazem,
+      GeradorDeIds geradorDeIds,
+      TransactionTemplate transacao,
+      Clock relogio,
+      ContaIndisponivel contaIndisponivel,
+      RespostaACsam respostaACsam) {
+    this(
+        fotos,
+        contas,
+        triagem,
+        armazem,
+        geradorDeIds,
+        transacao,
+        relogio,
+        contaIndisponivel,
+        supplierDireto(respostaACsam));
   }
 
   @Autowired
@@ -81,7 +128,30 @@ class EnvioDeFoto {
       GeradorDeIds geradorDeIds,
       TransactionTemplate transacao,
       Clock relogio,
-      ContaIndisponivel contaIndisponivel) {
+      ContaIndisponivel contaIndisponivel,
+      ObjectProvider<RespostaACsam> respostaACsam) {
+    this(
+        fotos,
+        contas,
+        triagem,
+        armazem,
+        geradorDeIds,
+        transacao,
+        relogio,
+        contaIndisponivel,
+        supplierDe(respostaACsam));
+  }
+
+  private EnvioDeFoto(
+      RepositorioDeFotos fotos,
+      ConsultaDeContas contas,
+      TriagemDeFoto triagem,
+      ArmazemDeImagens armazem,
+      GeradorDeIds geradorDeIds,
+      TransactionTemplate transacao,
+      Clock relogio,
+      ContaIndisponivel contaIndisponivel,
+      Supplier<RespostaACsam> respostaACsam) {
     this.fotos = fotos;
     this.contas = contas;
     this.triagem = triagem;
@@ -95,6 +165,24 @@ class EnvioDeFoto {
     this.transacaoAParte.setReadOnly(true);
     this.relogio = relogio;
     this.contaIndisponivel = Objects.requireNonNull(contaIndisponivel);
+    this.respostaACsam = Objects.requireNonNull(respostaACsam);
+  }
+
+  private static Supplier<RespostaACsam> supplierDireto(RespostaACsam respostaACsam) {
+    RespostaACsam validada = Objects.requireNonNull(respostaACsam, "respostaACsam");
+    return () -> validada;
+  }
+
+  private static Supplier<RespostaACsam> supplierDe(ObjectProvider<RespostaACsam> provedor) {
+    ObjectProvider<RespostaACsam> validado = Objects.requireNonNull(provedor, "respostaACsam");
+    // Resolvido sob demanda para permitir boot isolado dos módulos e evitar ciclos de singletons.
+    return () ->
+        validado
+            .orderedStream()
+            .findFirst()
+            .orElseThrow(() ->
+                new IllegalStateException(
+                    "RespostaACsam indisponível para registrar correspondência CSAM"));
   }
 
   /**
@@ -103,31 +191,43 @@ class EnvioDeFoto {
    *
    * @throws ErroDeNegocio os do {@link TriagemDeFoto}; {@code PROCESSAMENTO_INDISPONIVEL} se o
    *     armazém falhar (disco cheio, por exemplo); {@code CONTA_INDISPONIVEL} se a conta deixou de
-   *     estar ativa
+   *     estar ativa ou houve correspondência CSAM
    */
   FotoEnviada efetuar(ContaId conta, byte[] arquivo, Consumer<FotoEnviada> aoGravar) {
     try (FotoTriada triada = triagem.triar(arquivo)) {
-      ImagemProcessada imagem = triada.imagem();
-      FotoDePerfil nova =
-          FotoDePerfil.pendente(
-              new FotoId(geradorDeIds.novo()),
-              conta,
-              imagem.largura(),
-              imagem.altura(),
-              relogio.instant());
-      EstadoDaFoto estado = triada.liberada() ? EstadoDaFoto.APROVADA : EstadoDaFoto.PENDENTE;
-      FotoEnviada resposta = new FotoEnviada(estado, UrlDaFoto.de(nova.id(), Variante.NITIDA));
-      try {
-        transacao.executeWithoutResult(_ -> {
-          gravar(nova, imagem, triada.liberada());
-          aoGravar.accept(resposta);
-        });
-      } catch (UncheckedIOException erro) {
-        LOG.error("O armazém de imagens não guardou a foto enviada", erro);
-        throw new ErroDeNegocio(CodigoWeb.PROCESSAMENTO_INDISPONIVEL, MENSAGEM_INDISPONIVEL);
-      }
-      return resposta;
+      return switch (triada) {
+        case FotoTriada.CsamDetectado(ImagemProcessada imagem, String classificacao) -> {
+          respostaACsam.get().registrar(conta.valor(), imagem, classificacao);
+          throw contaIndisponivel.erro(conta, EstadoConta.SUSPENSA);
+        }
+        case FotoTriada.Aceita(ImagemProcessada imagem, boolean liberada) ->
+            persistir(conta, imagem, liberada, aoGravar);
+      };
     }
+  }
+
+  private FotoEnviada persistir(
+      ContaId conta, ImagemProcessada imagem, boolean liberada, Consumer<FotoEnviada> aoGravar) {
+    FotoDePerfil nova =
+        FotoDePerfil.pendente(
+            new FotoId(geradorDeIds.novo()),
+            conta,
+            imagem.largura(),
+            imagem.altura(),
+            relogio.instant());
+    EstadoDaFoto estado = liberada ? EstadoDaFoto.APROVADA : EstadoDaFoto.PENDENTE;
+    FotoEnviada resposta = new FotoEnviada(estado, UrlDaFoto.de(nova.id(), Variante.NITIDA));
+    try {
+      transacao.executeWithoutResult(_ -> {
+        gravar(nova, imagem, liberada);
+        aoGravar.accept(resposta);
+      });
+    } catch (UncheckedIOException erro) {
+      LOG.error("O armazém de imagens não guardou a foto enviada", erro);
+      throw new ErroDeNegocio(
+          CodigoWeb.PROCESSAMENTO_INDISPONIVEL, TriagemDeFoto.MENSAGEM_INDISPONIVEL);
+    }
+    return resposta;
   }
 
   /**

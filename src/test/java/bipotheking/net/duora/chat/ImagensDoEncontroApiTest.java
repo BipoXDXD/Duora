@@ -2,6 +2,11 @@ package bipotheking.net.duora.chat;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -11,22 +16,28 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import bipotheking.net.duora.chat.dominio.RepositorioDeImagensDoEncontro;
 import bipotheking.net.duora.chat.dominio.RepositorioDeMensagensDoEncontro;
+import bipotheking.net.duora.conta.CodigoSessao;
 import bipotheking.net.duora.conta.ContaId;
+import bipotheking.net.duora.conta.ContaIndisponivel;
 import bipotheking.net.duora.conta.ContasDeTeste;
 import bipotheking.net.duora.conta.ContasDeTeste.ContaDeTeste;
 import bipotheking.net.duora.conta.LimitesDeContaNova;
 import bipotheking.net.duora.conta.SessaoAtiva;
 import bipotheking.net.duora.conta.Sessoes;
+import bipotheking.net.duora.csam.RespostaACsam;
+import bipotheking.net.duora.csam.VerificacaoDeCsam.Resultado;
 import bipotheking.net.duora.encontro.ConsultaDeEncontros;
 import bipotheking.net.duora.eventos.CanalDeEventos;
 import bipotheking.net.duora.eventos.EntregaEspia;
 import bipotheking.net.duora.nucleo.ErroDeNegocio;
 import bipotheking.net.duora.nucleo.GeradorDeIds;
 import bipotheking.net.duora.nucleo.Origem;
+import bipotheking.net.duora.nucleo.TipoDeErro;
 import bipotheking.net.duora.perfil.FotosDeTeste;
 import bipotheking.net.duora.sala.EncontrosDeTeste;
 import bipotheking.net.duora.web.ArmazemDeImagens;
 import bipotheking.net.duora.web.BancoDeTeste;
+import bipotheking.net.duora.web.CodigoWeb;
 import bipotheking.net.duora.web.ConfigDeImagens;
 import bipotheking.net.duora.web.LimiteDeTaxa;
 import bipotheking.net.duora.web.MesmaOrigem;
@@ -448,6 +459,134 @@ class ImagensDoEncontroApiTest extends BancoDeTeste {
             erro -> assertThat(erro.codigo()).isEqualTo(CodigoChat.IMAGEM_RECUSADA));
     assertThat(contarImagensNoBanco(encontroId)).isZero();
     assertThat(contarArquivosEncontro()).isEqualTo(antesDisco);
+  }
+
+  @Test
+  void moderacaoIndisponivelQuandoConfiguradaRecusaCom503ENadaGrava() throws Exception {
+    ContaDeTeste ana = conta("Ana");
+    ContaDeTeste bia = conta("Bia");
+    String encontroId = entrarNoEncontro(ana, bia);
+    habilitarImagens(ana, bia);
+    long antesDisco = contarArquivosEncontro();
+    SessaoAtiva sessaoAna =
+        sessoes.validar(valorCookie(ana), new Origem("127.0.0.1", 0)).orElseThrow();
+    ImagensDoEncontro comFalha =
+        new ImagensDoEncontro(
+            repoImagens,
+            repoMensagens,
+            consultaDeEncontros,
+            sessoes,
+            limiteDeTaxa,
+            limitesDeContaNova,
+            processador,
+            _ -> ModeracaoDeImagem.Veredito.INDISPONIVEL,
+            armazem,
+            canalDeEventos,
+            geradorDeIds,
+            relogioSistema,
+            new TransactionTemplate(transacoes));
+
+    assertThatThrownBy(() -> comFalha.enviar(sessaoAna, RETRATO))
+        .isInstanceOfSatisfying(
+            ErroDeNegocio.class,
+            erro -> {
+              assertThat(erro.codigo()).isEqualTo(CodigoWeb.PROCESSAMENTO_INDISPONIVEL);
+              assertThat(erro.codigo().tipo()).isEqualTo(TipoDeErro.INDISPONIVEL);
+            });
+    assertThat(contarImagensNoBanco(encontroId)).isZero();
+    assertThat(contarArquivosEncontro()).isEqualTo(antesDisco);
+  }
+
+  @Test
+  void csamIndisponivelRecusaCom503SemChamarModeracao() throws Exception {
+    ContaDeTeste ana = conta("Ana");
+    ContaDeTeste bia = conta("Bia");
+    String encontroId = entrarNoEncontro(ana, bia);
+    habilitarImagens(ana, bia);
+    long antesDisco = contarArquivosEncontro();
+    SessaoAtiva sessaoAna =
+        sessoes.validar(valorCookie(ana), new Origem("127.0.0.1", 0)).orElseThrow();
+    ModeracaoDeImagem moderacao = mock(ModeracaoDeImagem.class);
+    RespostaACsam respostaACsam = mock(RespostaACsam.class);
+    ImagensDoEncontro servico =
+        new ImagensDoEncontro(
+            repoImagens,
+            repoMensagens,
+            consultaDeEncontros,
+            sessoes,
+            limiteDeTaxa,
+            limitesDeContaNova,
+            processador,
+            moderacao,
+            armazem,
+            canalDeEventos,
+            geradorDeIds,
+            relogioSistema,
+            new TransactionTemplate(transacoes),
+            _ -> new Resultado.Indisponivel(),
+            ContaIndisponivel.semMotivoEspecifico(),
+            respostaACsam);
+
+    assertThatThrownBy(() -> servico.enviar(sessaoAna, RETRATO))
+        .isInstanceOfSatisfying(
+            ErroDeNegocio.class,
+            erro -> assertThat(erro.codigo()).isEqualTo(CodigoWeb.PROCESSAMENTO_INDISPONIVEL));
+
+    verifyNoInteractions(moderacao);
+    verifyNoInteractions(respostaACsam);
+    assertThat(contarImagensNoBanco(encontroId)).isZero();
+    assertThat(contarArquivosEncontro()).isEqualTo(antesDisco);
+  }
+
+  @Test
+  void csamCorrespondenciaRegistraAbusoDevolve403ENaoGravaNemNotifica() throws Exception {
+    ContaDeTeste ana = conta("Ana");
+    ContaDeTeste bia = conta("Bia");
+    String encontroId = entrarNoEncontro(ana, bia);
+    habilitarImagens(ana, bia);
+    long antesDisco = contarArquivosEncontro();
+    espia.esquecer();
+    espia.conectar(ana.id());
+    espia.conectar(bia.id());
+    SessaoAtiva sessaoAna =
+        sessoes.validar(valorCookie(ana), new Origem("127.0.0.1", 0)).orElseThrow();
+    ModeracaoDeImagem moderacao = mock(ModeracaoDeImagem.class);
+    RespostaACsam respostaACsam = mock(RespostaACsam.class);
+    ImagensDoEncontro servico =
+        new ImagensDoEncontro(
+            repoImagens,
+            repoMensagens,
+            consultaDeEncontros,
+            sessoes,
+            limiteDeTaxa,
+            limitesDeContaNova,
+            processador,
+            moderacao,
+            armazem,
+            canalDeEventos,
+            geradorDeIds,
+            relogioSistema,
+            new TransactionTemplate(transacoes),
+            _ -> new Resultado.Correspondencia("csam"),
+            ContaIndisponivel.semMotivoEspecifico(),
+            respostaACsam);
+
+    assertThatThrownBy(() -> servico.enviar(sessaoAna, RETRATO))
+        .isInstanceOfSatisfying(
+            ErroDeNegocio.class,
+            erro -> {
+              assertThat(erro.codigo()).isEqualTo(CodigoSessao.CONTA_INDISPONIVEL);
+              assertThat(erro.codigo().tipo()).isEqualTo(TipoDeErro.PROIBIDO);
+              assertThat(erro.extras()).containsEntry("situacao", "SUSPENSA");
+              assertThat(String.valueOf(erro.extras().get("motivo")))
+                  .doesNotContainIgnoringCase("csam");
+            });
+
+    verify(respostaACsam).registrar(eq(ana.id().valor()), any(), eq("csam"));
+    verifyNoInteractions(moderacao);
+    assertThat(contarImagensNoBanco(encontroId)).isZero();
+    assertThat(contarArquivosEncontro()).isEqualTo(antesDisco);
+    assertThat(eventos(bia.id(), "chat.encontro.mensagem")).isEmpty();
   }
 
   @Test

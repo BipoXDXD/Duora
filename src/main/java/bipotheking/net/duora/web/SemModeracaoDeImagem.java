@@ -20,4 +20,9 @@ final class SemModeracaoDeImagem implements ModeracaoDeImagem {
   public Veredito avaliar(Path jpeg) {
     return Veredito.INDISPONIVEL;
   }
+
+  @Override
+  public boolean configurada() {
+    return false;
+  }
 }
