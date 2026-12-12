@@ -11,7 +11,7 @@ import {
   TITULO_DA_CASCA,
 } from "../componentes/estilos";
 import { TITULO_DE_SECAO } from "../componentes/estilosDaCasca";
-import { abrirCasoAdmin, listarCasosAdmin, type OrigemCasoAbuso } from "./api";
+import { abrirCasoAdmin, classificacaoDoCaso, listarCasosAdmin, rotuloOrigemCaso, type OrigemCasoAbuso } from "./api";
 import { formatarDataHora } from "./formatacao";
 import { AdminLink, useAdminNavegar } from "./navegacao";
 import { EstadoDeCarregamento, EstadoDeErro, EstadoVazio, PaginacaoDaFila, SeloDeSeveridade } from "./ui";
@@ -85,33 +85,39 @@ export function CasosTela(): ReactElement {
 
       {casos.length > 0 && (
         <ul role="list" className="m-0 p-0 list-none grid gap-(--e-3)">
-          {casos.map((caso) => (
-            <li
-              key={caso.id}
-              className="p-(--e-4) rounded-(--raio) border border-ceu-600 bg-noite-800 flex flex-wrap items-center justify-between gap-(--e-4)"
-            >
-              <div className="grid gap-(--e-1) min-w-0">
-                <div className="flex flex-wrap items-center gap-(--e-2)">
-                  <SeloDeSeveridade severidade="P0" />
-                  <strong className="text-marfim">Origem: {caso.origem}</strong>
-                  <span className="text-[0.875rem] text-texto-3">
-                    {caso.reportadoEm !== null ? `Protocolo: ${caso.protocolo ?? ""}` : "Aguardando reporte"}
-                  </span>
-                </div>
-                <p className="m-0 text-[0.875rem] text-texto-2 break-all">
-                  Imagem: {caso.imagemId} · Criado: {formatarDataHora(caso.criadoEm)}
-                </p>
-                {caso.materialApagadoEm !== null && (
-                  <p className="m-0 text-[0.875rem] text-verde-agua">
-                    Material apagado em {formatarDataHora(caso.materialApagadoEm)}
+          {casos.map((caso) => {
+            const classificacao = classificacaoDoCaso(caso.classificacao);
+            return (
+              <li
+                key={caso.id}
+                className="p-(--e-4) rounded-(--raio) border border-ceu-600 bg-noite-800 flex flex-wrap items-center justify-between gap-(--e-4)"
+              >
+                <div className="grid gap-(--e-1) min-w-0">
+                  <div className="flex flex-wrap items-center gap-(--e-2)">
+                    <SeloDeSeveridade severidade="P0" />
+                    <strong className="text-marfim">Origem: {rotuloOrigemCaso(caso.origem)}</strong>
+                    <span className="text-[0.875rem] text-texto-3">
+                      {caso.reportadoEm !== null ? `Protocolo: ${caso.protocolo ?? ""}` : "Aguardando reporte"}
+                    </span>
+                  </div>
+                  <p className="m-0 text-[0.875rem] text-texto-2 break-all">
+                    Imagem: {caso.imagemId} · Criado: {formatarDataHora(caso.criadoEm)}
                   </p>
-                )}
-              </div>
-              <AdminLink to={`/admin/casos/${encodeURIComponent(caso.id)}`} className={LINK_DE_ACAO}>
-                Abrir caso
-              </AdminLink>
-            </li>
-          ))}
+                  {classificacao !== null && (
+                    <p className="m-0 text-[0.875rem] text-texto-2">Classificação: {classificacao}</p>
+                  )}
+                  {caso.materialApagadoEm !== null && (
+                    <p className="m-0 text-[0.875rem] text-verde-agua">
+                      Material apagado em {formatarDataHora(caso.materialApagadoEm)}
+                    </p>
+                  )}
+                </div>
+                <AdminLink to={`/admin/casos/${encodeURIComponent(caso.id)}`} className={LINK_DE_ACAO}>
+                  Abrir caso
+                </AdminLink>
+              </li>
+            );
+          })}
         </ul>
       )}
 
