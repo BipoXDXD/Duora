@@ -14,7 +14,6 @@ import bipotheking.net.duora.perfil.PerfisDeTeste;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
-import com.microsoft.playwright.options.Cookie;
 import com.microsoft.playwright.options.RequestOptions;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -22,7 +21,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Consumer;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -34,9 +32,9 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 /**
- * O site com o cookie {@code idioma=en}: cada tela abre pelo título em inglês e não mostra nem lê
- * em voz alta nada em português, e duas pessoas vão do cadastro à conexão, com voz no encontro, sem
- * sair do inglês.
+ * O site num navegador em inglês, sem o cookie {@code idioma}: cada tela abre pelo título em inglês
+ * e não mostra nem lê em voz alta nada em português, e duas pessoas vão do cadastro à conexão, com
+ * voz no encontro, sem sair do inglês.
  */
 @ComAudioSimulado
 class JornadaEmInglesIT extends ContaE2eBase {
@@ -85,10 +83,13 @@ class JornadaEmInglesIT extends ContaE2eBase {
   private static final Pattern ACENTO = Pattern.compile("[áàâãéêíóôõúç]");
   private static final Pattern PALAVRA = Pattern.compile("\\p{L}+");
 
-  /** O órgão brasileiro, as cidades e os endereços ficam como são nos dois idiomas. */
+  /**
+   * O órgão brasileiro, as cidades, os endereços e o nome do idioma no seletor ficam como são nos
+   * dois idiomas.
+   */
   private static final Pattern NAO_SE_TRADUZ =
       Pattern.compile(
-          "https?://\\S+|\\S+@\\S+|/denunciar|Brasília|São Paulo|Autoridade Nacional de Proteção de Dados");
+          "https?://\\S+|\\S+@\\S+|/denunciar|Português|Brasília|São Paulo|Autoridade Nacional de Proteção de Dados");
 
   /** O que a pessoa vê, mais o título da aba e os nomes que o leitor de tela anuncia. */
   private static final String TEXTOS_DA_TELA =
@@ -219,9 +220,50 @@ class JornadaEmInglesIT extends ContaE2eBase {
     }
   }
 
+  /** Carla, que fala inglês, é par de Ana: a fila anda, e só o idioma segura Bruno. */
+  @Test
+  void pessoasSemIdiomaEmComumNaoSaoPareadas(Participantes participantes) {
+    TerracoPagina ana = comPerfilNovo(participantes, "Ana");
+    TerracoPagina carla = comPerfilNovo(participantes, "Carla");
+    TerracoPagina bruno =
+        paraAFila(Contas.comConta(participantes.novo(), contas.criarVerificada(), raiz()));
+    PerfilPagina perfilDeBruno = PerfilPagina.de(bruno).abrirMeuPerfil(raiz());
+    perfilDeBruno.preencherPerfil("Bruno", Set.of("Amizade"), "");
+    perfilDeBruno.salvarPerfil();
+
+    tocar(ana.abrir(raiz() + "encontrar"), "Join the queue");
+    assertTitulo(ana, "In the queue");
+    EncontrarPagina.de(bruno).abrir(raiz()).entrarNaFilaPublica();
+    // O ciclo de 1 s roda algumas vezes com os dois na fila.
+    ana.page().waitForTimeout(4_000);
+    assertThat(ana.page()).hasURL(raiz() + "encontrar/fila");
+    assertThat(bruno.page()).hasURL(raiz() + "encontrar/fila");
+
+    tocar(carla.abrir(raiz() + "encontrar"), "Join the queue");
+
+    assertThat(ana.page()).hasURL(raiz() + "encontro");
+    assertThat(carla.page()).hasURL(raiz() + "encontro");
+    assertThat(bruno.page()).hasURL(raiz() + "encontrar/fila");
+  }
+
+  private TerracoPagina comPerfilNovo(Participantes participantes, String apelido) {
+    ContaDeTeste conta = contas.criarVerificada();
+    contas.usarIngles(conta.id());
+    TerracoPagina pessoa = paraAFila(Contas.comConta(emIngles(participantes), conta, raiz()));
+    pessoa.abrir(raiz() + "perfil");
+    montarPerfil(pessoa, apelido);
+    return pessoa;
+  }
+
+  private TerracoPagina paraAFila(TerracoPagina pessoa) {
+    naFila.add(pessoa);
+    paginas.add(new EncontroDaContaPagina(pessoa));
+    return pessoa;
+  }
+
   /** Uma conta nova, do pedido do link ao perfil salvo, só pela tela e pelo e-mail. */
   private TerracoPagina cadastrar(Participantes participantes, String apelido) {
-    TerracoPagina pessoa = emIngles(participantes, VozPagina.sondas(false, false));
+    TerracoPagina pessoa = participantes.novoEmIngles(VozPagina.sondas(false, false));
     participantes.permitirMicrofone(pessoa);
     naFila.add(pessoa);
     Page page = pessoa.page();
@@ -254,13 +296,28 @@ class JornadaEmInglesIT extends ContaE2eBase {
     assertSoIngles(page);
     page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Set up my profile")).click();
 
+    montarPerfil(pessoa, apelido);
+    return pessoa;
+  }
+
+  /** O perfil novo, já aberto: só amizade e o idioma falado que vem marcado, o do site. */
+  private static void montarPerfil(TerracoPagina pessoa, String apelido) {
+    Page page = pessoa.page();
     assertTitulo(pessoa, "My profile");
+    Locator idiomas =
+        page.getByRole(AriaRole.GROUP, new Page.GetByRoleOptions().setName("Languages you speak"));
+    assertThat(caixa(idiomas, "English")).isChecked();
+    assertThat(caixa(idiomas, "Portuguese")).not().isChecked();
     page.getByLabel("Nickname").fill(apelido);
     marcar(page, "Friendship");
     tocar(pessoa, "Save profile");
     assertThat(page.getByText("Profile saved.")).isVisible();
     assertSoIngles(page);
-    return pessoa;
+  }
+
+  private static Locator caixa(Locator grupo, String nome) {
+    return grupo.getByRole(
+        AriaRole.CHECKBOX, new Locator.GetByRoleOptions().setName(nome).setExact(true));
   }
 
   /** Os dois entram na voz e Bruno ouve Ana. O WebKit do Playwright não tem captura simulada. */
@@ -300,14 +357,8 @@ class JornadaEmInglesIT extends ContaE2eBase {
     return Contas.comConta(emIngles(participantes), conta, raiz());
   }
 
-  private TerracoPagina emIngles(Participantes participantes) {
-    return emIngles(participantes, page -> {});
-  }
-
-  private TerracoPagina emIngles(Participantes participantes, Consumer<Page> preparar) {
-    TerracoPagina pagina = participantes.novoEmIngles(preparar);
-    pagina.page().context().addCookies(List.of(new Cookie("idioma", "en").setUrl(raiz())));
-    return pagina;
+  private static TerracoPagina emIngles(Participantes participantes) {
+    return participantes.novoEmIngles(page -> {});
   }
 
   private void sairDaFila(TerracoPagina pessoa) {
