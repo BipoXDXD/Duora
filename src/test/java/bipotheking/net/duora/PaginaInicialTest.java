@@ -21,7 +21,6 @@ class PaginaInicialTest {
     mockMvc
         .perform(MockMvcRequestBuilders.get("/index.html"))
         .andExpect(status().isOk())
-        .andExpect(
-            content().string(org.hamcrest.Matchers.containsString("Antes da primeira estrela")));
+        .andExpect(content().string(org.hamcrest.Matchers.containsString("Before the first star")));
   }
 }

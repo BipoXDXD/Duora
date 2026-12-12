@@ -1,4 +1,5 @@
 // Apoio dos testes em inglês: importa uma tela com o cookie `idioma=en` e procura português no que ela mostra.
+// Sem o cookie, os testes são em português (configurar.ts).
 
 import { afterEach, vi } from "vitest";
 
@@ -38,11 +39,21 @@ export function textosDe(catalogo: unknown): string[] {
 }
 
 /**
- * Importa com a página em inglês, na ordem do main.tsx: os módulos primeiro, o inglês do JS inicial depois.
- * Os módulos são novos: compare só com o que vier desta importação.
+ * Importa com a página em inglês. Os módulos são novos: compare só com o que vier desta importação.
  */
-export async function importarEmIngles<T>(importar: () => Promise<T>): Promise<T> {
+export function importarEmIngles<T>(importar: () => Promise<T>): Promise<T> {
   document.cookie = `${COOKIE}=en; path=/`;
+  return importarDeNovo(importar);
+}
+
+/** O mesmo em português, para o teste que divide o arquivo com os de inglês. */
+export function importarEmPortugues<T>(importar: () => Promise<T>): Promise<T> {
+  document.cookie = `${COOKIE}=pt; path=/`;
+  return importarDeNovo(importar);
+}
+
+/** Na ordem do main.tsx: os módulos primeiro, o português do JS inicial depois. */
+async function importarDeNovo<T>(importar: () => Promise<T>): Promise<T> {
   vi.resetModules();
   const modulo = await importar();
   const { aplicarIdioma } = await import("../idioma/inicial");

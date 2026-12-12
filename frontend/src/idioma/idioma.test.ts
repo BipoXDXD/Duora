@@ -1,20 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { emIdioma, escolherTextos, idiomaDaPagina, lerIdioma, localeDe } from "./idioma";
+import casos from "../../../src/test/resources/idioma/escolha.json";
+import { emIdioma, escolherIdioma, escolherTextos, idiomaDaPagina, localeDe } from "./idioma";
 
-describe("lerIdioma", () => {
-  it.each([
-    ["idioma=en", "en"],
-    ["idioma=pt", "pt"],
-    ["outro=1; idioma=en; mais=2", "en"],
-    ["idioma=en; idioma=pt", "en"],
-    ["", "pt"],
-    ["idioma=", "pt"],
-    ["idioma=fr", "pt"],
-    ["idioma=EN", "pt"],
-    ["meuidioma=en", "pt"],
-    ["idioma", "pt"],
-  ])("lê %j como %s", (cookie, esperado) => {
-    expect(lerIdioma(cookie)).toBe(esperado);
+// O IdiomaDoPedidoTest lê a mesma tabela: o site e o servidor escolhem o mesmo idioma. Os casos sem
+// `preferidos` são do peso do Accept-Language, que o navigator.languages já entrega em ordem.
+const doSite = casos.flatMap(({ caso, cookies, preferidos, esperado }) =>
+  preferidos === undefined ? [] : [{ caso, cookies, preferidos: preferidos as readonly string[], esperado }],
+);
+
+describe("escolherIdioma", () => {
+  it.each(doSite)("$caso: $esperado", ({ cookies, preferidos, esperado }) => {
+    expect(escolherIdioma(cookies, preferidos)).toBe(esperado);
+  });
+
+  it("cookie sem valor passa ao navegador", () => {
+    expect(escolherIdioma("idioma", ["pt-BR"])).toBe("pt");
   });
 });
 
@@ -30,7 +30,7 @@ describe("textos por idioma", () => {
     expect(escolherTextos("pt", catalogos).titulo).toBe("Na fila");
   });
 
-  it("sem cookie a página fica em português", () => {
+  it("sem cookie a página segue o navegador, que nos testes é em português", () => {
     expect(idiomaDaPagina).toBe("pt");
     expect(emIdioma(catalogos).titulo).toBe("Na fila");
   });

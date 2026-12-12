@@ -2,6 +2,15 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, configure } from "@testing-library/react";
 import { afterEach } from "vitest";
 
+// O jsdom se diz em inglês; os testes são de um navegador em português, e os de inglês usam o cookie
+// (emIngles.ts). Os do build rodam no ambiente node, sem DOM. O import() espera o navegador mudar: o
+// idioma da página é resolvido quando o módulo carrega.
+if (typeof document !== "undefined") {
+  Object.defineProperty(navigator, "languages", { configurable: true, value: ["pt-BR"] });
+  const { aplicarIdioma } = await import("../idioma/inicial");
+  await aplicarIdioma();
+}
+
 // O padrão de 1 s estoura com a máquina ocupada, em telas que carregam rota e dados antes do texto esperado.
 configure({ asyncUtilTimeout: 3_000 });
 

@@ -1,5 +1,5 @@
 ---
-versao: 2026-12-12
+versao: 2026-12-13
 ---
 
 # Privacy Policy
@@ -14,6 +14,7 @@ The data controller is the person responsible for Duora. For questions and reque
 
 - **Email and date of birth:** sign-in, notices, and confirming the minimum age of 18. Your date of birth isn't public.
 - **Acceptances:** version and date of the terms, this policy, and the biometric consent.
+- **Site language:** kept in your account, from sign-up on, so your emails and notifications come in it.
 - **Nickname, what you're looking for, bio, and optional pronouns:** how you're introduced in hangouts.
 - **Search:** the age range and distance you choose, to find compatible people.
 - **Photo:** reprocessed without metadata and moderated. Amazon Web Services, in the United States, receives a copy to analyze and doesn't store it. If the photo is flagged or the analysis fails, a person has to review it. Connections see the sharp version; everyone else sees it blurred.
@@ -58,7 +59,7 @@ The data controller is the person responsible for Duora. For questions and reque
 | Voice call and quotas | ended call for 10 minutes and voice quotas for 1 hour |
 | Temporary image files | 1 hour |
 | File of a replaced, rejected, or removed photo | removed right away; leftovers from a failure, within 1 day |
-| Account, profile, and photo | until the account is deleted, including acceptances |
+| Account, site language, profile, and photo | until the account is deleted, including acceptances |
 | Search settings (age and distance) | until the account is deleted |
 | Gender and who you want to meet | until you turn off dating, withdraw consent, or delete your account |
 | Orientation | until you erase it or delete your account |
@@ -99,7 +100,7 @@ Because of a legal obligation (Brazil's internet law, the Marco Civil da Interne
 
 ## Cookies and reports without an account
 
-We use two essential cookies (session and terrace seat), with no advertising or analytics. Anyone, even without an account, can send a report at `/denunciar`.
+We use three essential cookies (session, terrace seat, and site language), with no advertising or analytics. Anyone, even without an account, can send a report at `/denunciar`.
 
 ## Security incidents
 

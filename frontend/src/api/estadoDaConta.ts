@@ -1,6 +1,7 @@
 // Estado da conta da sessão, lido pelo terraço a cada carga do "/". Fica fora de conta.ts (só da
 // casca) e usa o fetch de http.ts, que o terraço já carrega: sem TanStack Query no JS inicial.
 
+import { ehIdioma, type Idioma } from "../idioma/idioma";
 import { ErroHttp, requisitarHttp } from "./http";
 
 export type EstadoDaConta = "PENDENTE" | "AGUARDANDO_VERIFICACAO" | "ATIVA";
@@ -9,6 +10,8 @@ export interface Conta {
   estado: EstadoDaConta;
   cadastroConcluido: boolean;
   verificada: boolean;
+  /** O idioma dos e-mails e avisos. Um servidor da versão anterior não manda. */
+  idioma?: Idioma;
 }
 
 /** Exaustivo: um estado novo no tipo obriga a listá-lo aqui. */
@@ -18,7 +21,7 @@ const ESTADOS: readonly string[] = Object.keys({
   ATIVA: true,
 } satisfies Record<EstadoDaConta, true>);
 
-function ehConta(dados: unknown): dados is Conta {
+function ehConta(dados: unknown): dados is Omit<Conta, "idioma"> & { idioma?: unknown } {
   if (typeof dados !== "object" || dados === null) {
     return false;
   }
@@ -43,6 +46,11 @@ export async function obterConta(): Promise<Conta | null> {
   if (resposta.status !== 200 || !ehConta(resposta.dados)) {
     throw new ErroHttp({ status: resposta.status, codigo: "RESPOSTA_INVALIDA" });
   }
-  const { estado, cadastroConcluido, verificada } = resposta.dados;
-  return { estado, cadastroConcluido, verificada };
+  const { estado, cadastroConcluido, verificada, idioma } = resposta.dados;
+  return { estado, cadastroConcluido, verificada, ...(ehIdioma(idioma) && { idioma }) };
+}
+
+/** Troca o idioma em que a conta da sessão recebe e-mails e avisos. */
+export async function gravarIdiomaDaConta(idioma: Idioma): Promise<void> {
+  await requisitarHttp("PUT", "/conta/idioma", { corpo: { idioma } });
 }

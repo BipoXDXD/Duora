@@ -2,7 +2,10 @@ import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Conta } from "../api/estadoDaConta";
 import { ErroHttp } from "../api/http";
+import { acompanharConta } from "../idioma/trocar";
 import { LinkDaConta } from "./LinkDaConta";
+
+vi.mock("../idioma/trocar", () => ({ acompanharConta: vi.fn() }));
 
 const ATIVA: Conta = { estado: "ATIVA", cadastroConcluido: true, verificada: false };
 
@@ -13,6 +16,7 @@ async function esperarAResposta(): Promise<void> {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.mocked(acompanharConta).mockClear();
 });
 
 describe("LinkDaConta", () => {
@@ -30,6 +34,20 @@ describe("LinkDaConta", () => {
     const link = await screen.findByRole("link", { name: "Minha conta" });
 
     expect(link).toHaveAttribute("href", "/conta");
+  });
+
+  it("acompanhaOIdiomaDaConta", async () => {
+    render(<LinkDaConta obter={() => Promise.resolve({ ...ATIVA, idioma: "en" })} />);
+    await screen.findByRole("link", { name: "Minha conta" });
+
+    expect(acompanharConta).toHaveBeenCalledExactlyOnceWith("en");
+  });
+
+  it("anonimoNaoTemIdiomaAAcompanhar", async () => {
+    render(<LinkDaConta obter={() => Promise.resolve(null)} />);
+    await screen.findByRole("link", { name: "Entrar" });
+
+    expect(acompanharConta).not.toHaveBeenCalled();
   });
 
   it("erroNaoMostraLink", async () => {

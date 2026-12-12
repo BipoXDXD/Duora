@@ -6,7 +6,6 @@ import bipotheking.net.duora.conta.ContaAtual;
 import bipotheking.net.duora.conta.ContaId;
 import bipotheking.net.duora.conta.EstadoConta;
 import bipotheking.net.duora.conta.dominio.ResultadoDoCadastro;
-import bipotheking.net.duora.web.IdiomaDoPedido;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.time.LocalDate;
@@ -39,7 +38,8 @@ class CadastroController {
       @Nullable LocalDate dataDeNascimento,
       @Nullable String versaoTermos,
       @Nullable String versaoPrivacidade,
-      @Nullable Boolean aceito) {
+      @Nullable Boolean aceito,
+      @Nullable String idioma) {
 
     /** O corpo vai para o log do Spring MVC em DEBUG: a data de nascimento não aparece. */
     @Override
@@ -50,6 +50,8 @@ class CadastroController {
           + versaoPrivacidade
           + ", aceito="
           + aceito
+          + ", idioma="
+          + idioma
           + "]";
     }
   }
@@ -73,7 +75,7 @@ class CadastroController {
             corpo.versaoTermos(),
             corpo.versaoPrivacidade(),
             Boolean.TRUE.equals(corpo.aceito()),
-            IdiomaDoPedido.de(request));
+            IdiomaDoCorpo.ouDoPedido(corpo.idioma(), request));
     return switch (resultado) {
       case ResultadoDoCadastro.Concluido _ -> ResponseEntity.ok(AGUARDANDO_VERIFICACAO);
       case ResultadoDoCadastro.RecusadoPorIdade _ -> {

@@ -74,11 +74,11 @@ class ChunksDoFrontTest {
   }
 
   /**
-   * O inglês da primeira tela e o leitor do cenário: fora do JS inicial, que tem teto, e no shell,
-   * para a página abrir sem rede.
+   * O português da primeira tela e o leitor do cenário: fora do JS inicial, que tem teto, e no
+   * shell, para a página abrir sem rede.
    */
   @ParameterizedTest
-  @CsvSource({"inicial\\.en, Terms of Use", "ler, cena3d"})
+  @CsvSource({"inicial\\.pt, Termos de uso", "ler, cena3d"})
   void partesSobDemandaDaPrimeiraTelaFicamNoShell(String nome, String conteudo) {
     String chunk = chunkUnico("app/" + nome + "-[^/]+\\.js");
 

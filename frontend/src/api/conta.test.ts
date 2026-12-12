@@ -103,7 +103,8 @@ describe("concluirCadastro", () => {
     const [url, opcoes] = fetchFalso.mock.calls[0] ?? [];
     expect(url).toBe("/api/conta/cadastro");
     expect(opcoes?.method).toBe("POST");
-    expect(opcoes?.body).toBe(JSON.stringify(DADOS));
+    // O idioma da página é o do texto que a pessoa leu.
+    expect(opcoes?.body).toBe(JSON.stringify({ ...DADOS, idioma: "pt" }));
     expect(new Headers(opcoes?.headers).get("X-Duora")).toBe("1");
   });
 

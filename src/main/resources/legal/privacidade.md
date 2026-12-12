@@ -1,5 +1,5 @@
 ---
-versao: 2026-12-12
+versao: 2026-12-13
 ---
 
 # Política de privacidade
@@ -14,6 +14,7 @@ O controlador dos dados é o responsável pelo Duora. Para dúvidas e pedidos so
 
 - **E-mail e nascimento:** acesso, avisos e confirmação de idade mínima de 18 anos. Nascimento não é público.
 - **Aceites:** versão e data dos termos, desta política e do consentimento biométrico.
+- **Idioma do site:** guardado na conta, do cadastro em diante, para escrever seus e-mails e avisos.
 - **Apelido, intenção, bio e pronomes opcionais:** apresentação nos encontros.
 - **Busca:** idade e raio escolhidos, para selecionar pessoas compatíveis.
 - **Foto:** reprocessada sem metadados e moderada. A Amazon Web Services, nos Estados Unidos, recebe cópia para análise, sem armazená-la. Sinalização ou falha exige revisão humana. Conexões veem a versão nítida; demais pessoas, borrada.
@@ -58,7 +59,7 @@ O controlador dos dados é o responsável pelo Duora. Para dúvidas e pedidos so
 | Chamada de voz e cotas | chamada encerrada por 10 minutos e cotas de voz por 1 hora |
 | Arquivos temporários de imagem | 1 hora |
 | Arquivo de foto trocada, recusada ou removida | removida na hora; resíduos de falha, em 1 dia |
-| Conta, perfil e foto | até exclusão da conta, incluindo aceites |
+| Conta, idioma do site, perfil e foto | até exclusão da conta, incluindo aceites |
 | Ajustes de busca (idade e distância) | até exclusão da conta |
 | Gênero e quem você quer conhecer | até desligar namoro, revogar consentimento ou excluir conta |
 | Orientação | até apagar ou excluir conta |
@@ -99,7 +100,7 @@ Por obrigação legal (Marco Civil da Internet), IP, porta e horário de login/r
 
 ## Cookies e denúncia sem conta
 
-Usamos dois cookies essenciais (sessão e assento no terraço), sem publicidade ou análise. Qualquer pessoa, mesmo sem conta, pode denunciar em `/denunciar`.
+Usamos três cookies essenciais (sessão, assento no terraço e idioma do site), sem publicidade ou análise. Qualquer pessoa, mesmo sem conta, pode denunciar em `/denunciar`.
 
 ## Incidentes de segurança
 

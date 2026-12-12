@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { obterConta } from "./estadoDaConta";
+import { gravarIdiomaDaConta, obterConta } from "./estadoDaConta";
 import { ErroHttp } from "./http";
 
 function responder(status: number, corpo?: unknown) {
@@ -25,6 +25,17 @@ describe("obterConta", () => {
     expect(conta).toEqual({ estado: "ATIVA", cadastroConcluido: true, verificada: false });
     expect(fetchFalso.mock.calls[0]?.[0]).toBe("/api/conta");
     expect(fetchFalso.mock.calls[0]?.[1]?.method).toBe("GET");
+  });
+
+  it.each([
+    ["en", "en"],
+    ["pt", "pt"],
+    ["fr", undefined],
+    [undefined, undefined],
+  ])("idioma %j da conta vira %j", async (idioma, esperado) => {
+    responder(200, { estado: "ATIVA", cadastroConcluido: true, verificada: false, idioma });
+
+    expect((await obterConta())?.idioma).toBe(esperado);
   });
 
   it("semConteudo204EhAnonimo", async () => {
@@ -67,4 +78,13 @@ describe("obterConta", () => {
 
     await expect(obterConta()).rejects.toMatchObject({ codigo: "RESPOSTA_INVALIDA" });
   });
+});
+
+it("gravarIdiomaDaConta manda o idioma escolhido", async () => {
+  const fetchFalso = responder(204);
+
+  await gravarIdiomaDaConta("en");
+
+  expect(fetchFalso.mock.calls[0]?.[0]).toBe("/api/conta/idioma");
+  expect(fetchFalso.mock.calls[0]?.[1]).toMatchObject({ method: "PUT", body: '{"idioma":"en"}' });
 });

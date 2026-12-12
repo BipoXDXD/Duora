@@ -127,6 +127,38 @@ class VerificacaoApiTest extends BancoDeTeste {
         .isEqualTo(documentos.atual(DocumentoLegal.BIOMETRIA, Idioma.EN).resumoSha256());
   }
 
+  /** Outra aba trocou o cookie para inglês; a pessoa leu o consentimento em português. */
+  @Test
+  void oConsentimentoGuardaOResumoDoIdiomaDaPaginaENaoODoCookie() throws Exception {
+    ContaDeTeste conta = aguardando();
+
+    mvc.perform(
+            post("/api/conta/verificacao/sessao")
+                .header(MesmaOrigem.CABECALHO, "1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(CORPO_SELFIE.replace("}", ",\"idioma\":\"pt\"}"))
+                .cookie(cookieDe(conta), new Cookie("idioma", "en")))
+        .andExpect(status().isCreated());
+
+    assertThat(
+            jdbc.sql(
+                    "select resumo_sha256 from aceite_documento where conta_id = :conta and"
+                        + " documento = 'BIOMETRIA'")
+                .param("conta", conta.id().valor())
+                .query(String.class)
+                .single())
+        .isEqualTo(documentos.atual(DocumentoLegal.BIOMETRIA, Idioma.PT).resumoSha256());
+  }
+
+  @Test
+  void idiomaDesconhecidoNoConsentimentoERecusado() throws Exception {
+    ContaDeTeste conta = aguardando();
+
+    iniciar(conta, CORPO_SELFIE.replace("}", ",\"idioma\":\"fr\"}"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.codigo").value("IDIOMA_INVALIDO"));
+  }
+
   /** A segunda sessão com a mesma versão não duplica o aceite nem falha pelo conflito da PK. */
   @Test
   void segundaSessaoNaoDuplicaOAceite() throws Exception {
