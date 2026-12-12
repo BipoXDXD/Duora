@@ -43,7 +43,7 @@ class ProcessadorDePushTest extends BancoDeTeste {
   void preparar() {
     envio.esquecer();
     lia = contas.criarAtiva().id();
-    inscricoes.inscrever(lia, endpoint("a"), P256DH, AUTH);
+    inscricoes.inscrever(lia, endpoint("a"), P256DH, AUTH, null);
     inscricao = idDaInscricao();
   }
 
@@ -120,6 +120,25 @@ class ProcessadorDePushTest extends BancoDeTeste {
 
     assertThat(envio.enviados()).isEmpty();
     assertThat(pendentes()).isZero();
+  }
+
+  @ParameterizedTest(name = "{0} às {1} → sai: {2}")
+  @CsvSource({
+    "America/New_York, 07:59, false",
+    "America/New_York, 08:00, true",
+    "Europe/Lisbon, 21:59, true",
+    "Europe/Lisbon, 22:00, false",
+    "Pacific/Auckland, 08:00, true",
+    "Pacific/Auckland, 22:00, false"
+  })
+  void avisoSegueOFusoDaPessoa(String fuso, String hora, boolean sai) {
+    jdbc.sql("update push_inscricao set fuso = :fuso").param("fuso", fuso).update();
+    relogio.ajustar(LocalDateTime.parse("2026-12-10T" + hora).atZone(ZoneId.of(fuso)).toInstant());
+    avisar();
+
+    despachante.despacharAgora();
+
+    assertThat(envio.enviados()).hasSize(sai ? 1 : 0);
   }
 
   @ParameterizedTest

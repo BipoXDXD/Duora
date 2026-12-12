@@ -33,9 +33,9 @@ class AvisosDePushTest extends BancoDeTeste {
   void registraUmaLinhaPorInscricao() {
     ContaId lia = contas.criarAtiva().id();
     ContaId rui = contas.criarAtiva().id();
-    inscricoes.inscrever(lia, endpoint("a"), P256DH, AUTH);
-    inscricoes.inscrever(lia, endpoint("b"), P256DH, AUTH);
-    inscricoes.inscrever(rui, endpoint("c"), P256DH, AUTH);
+    inscricoes.inscrever(lia, endpoint("a"), P256DH, AUTH, null);
+    inscricoes.inscrever(lia, endpoint("b"), P256DH, AUTH, null);
+    inscricoes.inscrever(rui, endpoint("c"), P256DH, AUTH, null);
 
     registrar(lia);
 
@@ -45,7 +45,7 @@ class AvisosDePushTest extends BancoDeTeste {
   @Test
   void cargaNaoTemTextoNemEndpoint() {
     ContaId lia = contas.criarAtiva().id();
-    inscricoes.inscrever(lia, endpoint("a"), P256DH, AUTH);
+    inscricoes.inscrever(lia, endpoint("a"), P256DH, AUTH, null);
 
     registrar(lia);
 
@@ -60,7 +60,7 @@ class AvisosDePushTest extends BancoDeTeste {
   @Test
   void rollbackNaoDeixaLinhaNemMarca() {
     ContaId lia = contas.criarAtiva().id();
-    inscricoes.inscrever(lia, endpoint("a"), P256DH, AUTH);
+    inscricoes.inscrever(lia, endpoint("a"), P256DH, AUTH, null);
 
     transacao.executeWithoutResult(status -> {
       avisos.registrar(lia, TipoDePush.COMPATIVEL);
@@ -74,8 +74,8 @@ class AvisosDePushTest extends BancoDeTeste {
   @Test
   void marcaUltimoAvisoEmTodasAsInscricoes() {
     ContaId lia = contas.criarAtiva().id();
-    inscricoes.inscrever(lia, endpoint("a"), P256DH, AUTH);
-    inscricoes.inscrever(lia, endpoint("b"), P256DH, AUTH);
+    inscricoes.inscrever(lia, endpoint("a"), P256DH, AUTH, null);
+    inscricoes.inscrever(lia, endpoint("b"), P256DH, AUTH, null);
     relogio.avancar(Duration.ofMinutes(3));
 
     registrar(lia);
@@ -87,8 +87,8 @@ class AvisosDePushTest extends BancoDeTeste {
   void contasSemAvisoDesdeDeixaDeForaQuemFoiAvisado() {
     ContaId lia = contas.criarAtiva().id();
     ContaId rui = contas.criarAtiva().id();
-    inscricoes.inscrever(lia, endpoint("a"), P256DH, AUTH);
-    inscricoes.inscrever(rui, endpoint("b"), P256DH, AUTH);
+    inscricoes.inscrever(lia, endpoint("a"), P256DH, AUTH, null);
+    inscricoes.inscrever(rui, endpoint("b"), P256DH, AUTH, null);
     registrar(lia);
     relogio.avancar(Duration.ofMinutes(10));
 
@@ -103,9 +103,9 @@ class AvisosDePushTest extends BancoDeTeste {
     ContaId nunca = contas.criarAtiva().id();
     ContaId antiga = contas.criarAtiva().id();
     ContaId recente = contas.criarAtiva().id();
-    inscricoes.inscrever(nunca, endpoint("a"), P256DH, AUTH);
-    inscricoes.inscrever(antiga, endpoint("b"), P256DH, AUTH);
-    inscricoes.inscrever(recente, endpoint("c"), P256DH, AUTH);
+    inscricoes.inscrever(nunca, endpoint("a"), P256DH, AUTH, null);
+    inscricoes.inscrever(antiga, endpoint("b"), P256DH, AUTH, null);
+    inscricoes.inscrever(recente, endpoint("c"), P256DH, AUTH, null);
     registrar(antiga);
     relogio.avancar(Duration.ofMinutes(1));
     registrar(recente);

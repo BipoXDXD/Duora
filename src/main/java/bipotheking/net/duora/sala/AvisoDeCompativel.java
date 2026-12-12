@@ -15,8 +15,6 @@ import bipotheking.net.duora.sala.dominio.TravaDoAviso;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.LocalTime;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -32,20 +30,16 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Avisa pelo push quem está fora da fila que alguém compatível espera por um encontro. Só das 8h às
- * 22h de São Paulo, no máximo um aviso por conta a cada 24 horas e até {@code
- * duora.push.aviso.maximo} avisos por rodada, e uma rodada por vez em qualquer instância (trava
- * consultiva do PostgreSQL). Conta pausada, com o perfil incompleto, na fila ou num encontro não
- * recebe; par vetado não conta como compatível. Os avisos entram na outbox na transação da rodada:
- * um rollback não deixa nenhum.
+ * 22h no fuso de cada pessoa (o filtro é da consulta de inscritas), no máximo um aviso por conta a
+ * cada 24 horas e até {@code duora.push.aviso.maximo} avisos por rodada, e uma rodada por vez em
+ * qualquer instância (trava consultiva do PostgreSQL). Conta pausada, com o perfil incompleto, na
+ * fila ou num encontro não recebe; par vetado não conta como compatível. Os avisos entram na outbox
+ * na transação da rodada: um rollback não deixa nenhum.
  */
 @Service
 public class AvisoDeCompativel {
 
   private static final Logger LOG = LoggerFactory.getLogger(AvisoDeCompativel.class);
-
-  private static final ZoneId FUSO = ZoneId.of("America/Sao_Paulo");
-  private static final LocalTime INICIO_DOS_AVISOS = LocalTime.of(8, 0);
-  private static final LocalTime FIM_DOS_AVISOS = LocalTime.of(22, 0);
 
   /** Intervalo mínimo entre dois avisos para a mesma conta. */
   static final Duration INTERVALO_ENTRE_AVISOS = Duration.ofHours(24);
@@ -108,16 +102,13 @@ public class AvisoDeCompativel {
   }
 
   /**
-   * Uma rodada de avisos, numa transação. Fora do horário, volta sem consultar nada; com outra
-   * rodada em andamento (com a trava), volta sem avisar ninguém.
+   * Uma rodada de avisos, numa transação. Com outra rodada em andamento (com a trava), volta sem
+   * avisar ninguém.
    *
    * @return quantas contas foram avisadas
    */
   public int executar() {
     Instant agora = relogio.instant();
-    if (foraDoHorario(agora)) {
-      return 0;
-    }
     int avisadas = Objects.requireNonNull(transacao.execute(_ -> avisar(agora)));
     if (avisadas > 0) {
       LOG.info("Aviso de compatível para {} contas", avisadas);
@@ -190,10 +181,5 @@ public class AvisoDeCompativel {
         .anyMatch(outro ->
             pareamento.compativeis(candidato, outro)
                 && !vetados.contains(ParDeContas.de(candidato.conta(), outro.conta())));
-  }
-
-  private static boolean foraDoHorario(Instant agora) {
-    LocalTime hora = agora.atZone(FUSO).toLocalTime();
-    return hora.isBefore(INICIO_DOS_AVISOS) || !hora.isBefore(FIM_DOS_AVISOS);
   }
 }

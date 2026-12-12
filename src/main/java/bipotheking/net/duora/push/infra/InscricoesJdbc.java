@@ -1,6 +1,7 @@
 package bipotheking.net.duora.push.infra;
 
 import bipotheking.net.duora.conta.ContaId;
+import bipotheking.net.duora.notificacao.HorarioDosAvisos;
 import bipotheking.net.duora.push.InscricaoDePush;
 import bipotheking.net.duora.push.InscritaSemAviso;
 import bipotheking.net.duora.push.dominio.RepositorioDeInscricoes;
@@ -9,9 +10,11 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Instant;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -29,12 +32,12 @@ class InscricoesJdbc implements RepositorioDeInscricoes {
   }
 
   @Override
-  public void gravar(InscricaoDePush inscricao, Instant agora) {
+  public void gravar(InscricaoDePush inscricao, @Nullable ZoneId fuso, Instant agora) {
     jdbc.sql(
             """
             insert into push_inscricao
-                (id, conta_id, endpoint, p256dh, auth, criada_em, atualizada_em)
-            values (:id, :conta, :endpoint, :p256dh, :auth, :agora, :agora)
+                (id, conta_id, endpoint, p256dh, auth, fuso, criada_em, atualizada_em)
+            values (:id, :conta, :endpoint, :p256dh, :auth, :fuso, :agora, :agora)
             on conflict (endpoint) do update set
                 id = case when push_inscricao.conta_id = excluded.conta_id
                     then push_inscricao.id else excluded.id end,
@@ -45,6 +48,7 @@ class InscricoesJdbc implements RepositorioDeInscricoes {
                 conta_id = excluded.conta_id,
                 p256dh = excluded.p256dh,
                 auth = excluded.auth,
+                fuso = excluded.fuso,
                 atualizada_em = excluded.atualizada_em
             """)
         .param("id", inscricao.id())
@@ -52,6 +56,7 @@ class InscricoesJdbc implements RepositorioDeInscricoes {
         .param("endpoint", inscricao.endpoint().toString())
         .param("p256dh", inscricao.p256dh())
         .param("auth", inscricao.auth())
+        .param("fuso", fuso == null ? null : fuso.getId())
         .param("agora", utc(agora))
         .update();
   }
@@ -96,6 +101,18 @@ class InscricoesJdbc implements RepositorioDeInscricoes {
   }
 
   @Override
+  public Optional<String> fusoDe(ContaId conta) {
+    return jdbc.sql(
+            """
+            select fuso from push_inscricao where conta_id = :conta and fuso is not null
+            order by atualizada_em desc, id desc limit 1
+            """)
+        .param("conta", conta.valor())
+        .query(String.class)
+        .optional();
+  }
+
+  @Override
   public void apagar(UUID id) {
     jdbc.sql("delete from push_inscricao where id = :id").param("id", id).update();
   }
@@ -117,7 +134,7 @@ class InscricoesJdbc implements RepositorioDeInscricoes {
 
   @Override
   public List<InscritaSemAviso> semAvisoDesde(
-      Instant desde, @Nullable InscritaSemAviso depoisDe, int maximo) {
+      Instant desde, Set<String> fusos, @Nullable InscritaSemAviso depoisDe, int maximo) {
     String cursor;
     if (depoisDe == null) {
       cursor = "true";
@@ -130,16 +147,21 @@ class InscricoesJdbc implements RepositorioDeInscricoes {
         jdbc.sql(
                 """
                 with ultimos as (
-                    select conta_id, max(ultimo_aviso_em) as ultimo
+                    select conta_id, max(ultimo_aviso_em) as ultimo,
+                        (array_agg(fuso order by atualizada_em desc, id desc)
+                            filter (where fuso is not null))[1] as fuso
                     from push_inscricao
                     group by conta_id)
                 select conta_id, ultimo from ultimos
-                where (ultimo is null or ultimo < :desde) and (%s)
+                where (ultimo is null or ultimo < :desde)
+                  and coalesce(fuso, :padrao) = any(:fusos) and (%s)
                 order by ultimo nulls first, conta_id
                 limit :maximo
                 """
                     .formatted(cursor))
             .param("desde", utc(desde))
+            .param("padrao", HorarioDosAvisos.FUSO_PADRAO.getId())
+            .param("fusos", fusos.toArray(String[]::new))
             .param("maximo", maximo);
     if (depoisDe != null) {
       consulta = consulta.param("conta", depoisDe.conta().valor());

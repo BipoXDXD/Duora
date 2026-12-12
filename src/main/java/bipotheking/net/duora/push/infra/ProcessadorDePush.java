@@ -1,6 +1,7 @@
 package bipotheking.net.duora.push.infra;
 
 import bipotheking.net.duora.conta.IdiomaDaConta;
+import bipotheking.net.duora.notificacao.HorarioDosAvisos;
 import bipotheking.net.duora.notificacao.ProcessadorDeOutbox;
 import bipotheking.net.duora.push.CargaDePush;
 import bipotheking.net.duora.push.ConteudoDePush;
@@ -12,8 +13,6 @@ import bipotheking.net.duora.push.TipoDePush;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.LocalTime;
-import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.Optional;
 import java.util.UUID;
@@ -22,9 +21,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 /**
- * Entrega os avisos de push da outbox. O aviso com mais de 1 hora, ou que sairia entre 22h e 8h
- * (horário de Brasília), é descartado sem envio: "alguém compatível está esperando" não vale mais.
- * A inscrição que sumiu não recebe nada; a que o serviço diz expirada é apagada; a falha lança, e a
+ * Entrega os avisos de push da outbox. O aviso com mais de 1 hora, ou que sairia entre 22h e 8h no
+ * fuso da pessoa, é descartado sem envio: "alguém compatível está esperando" não vale mais. A
+ * inscrição que sumiu não recebe nada; a que o serviço diz expirada é apagada; a falha lança, e a
  * outbox tenta de novo com backoff (até o aviso passar de 1 hora). Logs citam só ids.
  */
 @Component
@@ -33,9 +32,6 @@ class ProcessadorDePush implements ProcessadorDeOutbox<CargaDePush> {
   private static final Logger LOG = LoggerFactory.getLogger(ProcessadorDePush.class);
 
   static final Duration VALIDADE = Duration.ofHours(1);
-  static final ZoneId FUSO = ZoneId.of("America/Sao_Paulo");
-  static final LocalTime INICIO_DO_SILENCIO = LocalTime.of(22, 0);
-  static final LocalTime FIM_DO_SILENCIO = LocalTime.of(8, 0);
 
   private final InscricoesDePush inscricoes;
   private final EnvioDePush envio;
@@ -63,8 +59,8 @@ class ProcessadorDePush implements ProcessadorDeOutbox<CargaDePush> {
   @Override
   public void processar(CargaDePush carga, UUID idDaMensagem) {
     Instant agora = relogio.instant();
-    if (agora.isAfter(carga.criadoEm().plus(VALIDADE)) || silencio(agora)) {
-      LOG.debug("Aviso de push {} descartado: vencido ou fora de hora", idDaMensagem);
+    if (agora.isAfter(carga.criadoEm().plus(VALIDADE))) {
+      LOG.debug("Aviso de push {} descartado: vencido", idDaMensagem);
       return;
     }
     Optional<TipoDePush> tipo =
@@ -75,6 +71,10 @@ class ProcessadorDePush implements ProcessadorDeOutbox<CargaDePush> {
     }
     Optional<InscricaoDePush> inscricao = inscricoes.porId(carga.inscricaoId());
     if (inscricao.isEmpty()) {
+      return;
+    }
+    if (!HorarioDosAvisos.permitido(agora, inscricoes.fusoDe(inscricao.get().conta()))) {
+      LOG.debug("Aviso de push {} descartado: fora de hora", idDaMensagem);
       return;
     }
     ConteudoDePush conteudo =
@@ -88,11 +88,6 @@ class ProcessadorDePush implements ProcessadorDeOutbox<CargaDePush> {
       }
       case FALHOU -> throw new PushNaoEntregue(carga.inscricaoId());
     }
-  }
-
-  private static boolean silencio(Instant agora) {
-    LocalTime hora = agora.atZone(FUSO).toLocalTime();
-    return !hora.isBefore(INICIO_DO_SILENCIO) || hora.isBefore(FIM_DO_SILENCIO);
   }
 
   /** A mensagem vai para {@code outbox.ultimo_erro}: só o id da inscrição, nunca o endpoint. */

@@ -5,16 +5,17 @@ import bipotheking.net.duora.eventos.PresencaDeEventos;
 import bipotheking.net.duora.notificacao.AutorizacaoDeAvisoDeChamada;
 import bipotheking.net.duora.notificacao.AvisoDeConversa;
 import bipotheking.net.duora.notificacao.CoordenacaoDeAvisos;
+import bipotheking.net.duora.notificacao.HorarioDosAvisos;
 import bipotheking.net.duora.notificacao.Outbox;
 import bipotheking.net.duora.nucleo.GeradorDeIds;
 import bipotheking.net.duora.sala.GuardasDeContas;
 import jakarta.persistence.EntityManager;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,7 +33,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Repository
 @Transactional
 class CoordenacaoDeAvisosJpa implements CoordenacaoDeAvisos {
-  static final ZoneId FUSO = ZoneId.of("America/Sao_Paulo");
   private static final String COLUNAS =
       """
       id,destino,conexao_id,mensagem_id,chamada_id,tipo,estado,claim_token,claim_ate,limite_em,
@@ -525,10 +525,11 @@ class CoordenacaoDeAvisosJpa implements CoordenacaoDeAvisos {
     List<UUID> conexoes = pendencias.stream().map(PendenciaDoAviso::conexaoId).distinct().toList();
     travarConexoesComContas(conexoes, List.of(destino));
     Instant agora = agoraDoBanco();
-    if (!dia.equals(agora.atZone(FUSO).toLocalDate())
-        || silencio(agora)
-        || !presenca.conectadas(List.of(destino)).isEmpty()
-        || !temInscricao(destino)) return false;
+    Optional<ZoneId> fuso = fusoDaInscricao(destino);
+    if (fuso.isEmpty()
+        || !dia.equals(agora.atZone(fuso.get()).toLocalDate())
+        || !HorarioDosAvisos.permitido(agora, fuso.get())
+        || !presenca.conectadas(List.of(destino)).isEmpty()) return false;
     Map<UUID, String> atuais = pendenciasAtuais(destino, conexoes, agora);
     var cobertas =
         consulta(
@@ -544,7 +545,7 @@ class CoordenacaoDeAvisosJpa implements CoordenacaoDeAvisos {
     if (elegiveis.isEmpty()) return false;
     UUID id = ids.novo();
     Instant limite =
-        minimo(agora.plusSeconds(3600), dia.plusDays(1).atStartOfDay(FUSO).toInstant());
+        minimo(agora.plusSeconds(3600), dia.plusDays(1).atStartOfDay(fuso.get()).toInstant());
     exigirUma(
         dml(
             """
@@ -636,9 +637,14 @@ class CoordenacaoDeAvisosJpa implements CoordenacaoDeAvisos {
       agrupadas
           .get(new ContaId((UUID) linha[0]))
           .add(new PendenciaDoAviso((UUID) linha[1], (String) linha[2]));
+    Map<UUID, ZoneId> fusos = fusosDasInscritas(destinos);
     List<CandidatoDeLembrete> resultado =
         agrupadas.entrySet().stream()
-            .map(e -> new CandidatoDeLembrete(e.getKey().valor(), List.copyOf(e.getValue())))
+            .map(e ->
+                new CandidatoDeLembrete(
+                    e.getKey().valor(),
+                    List.copyOf(e.getValue()),
+                    Optional.ofNullable(fusos.get(e.getKey().valor()))))
             .toList();
     return List.copyOf(resultado);
   }
@@ -767,8 +773,9 @@ class CoordenacaoDeAvisosJpa implements CoordenacaoDeAvisos {
 
   private boolean elegivel(Intencao i, Instant agora) {
     if (!agora.isBefore(i.limite())
-        || silencio(agora)
-        || !temInscricao(i.destino())
+        || fusoDaInscricao(i.destino())
+            .filter(fuso -> HorarioDosAvisos.permitido(agora, fuso))
+            .isEmpty()
         || !presenca.conectadas(List.of(i.destino())).isEmpty()) return false;
     if (i.tipo() == TipoDeAviso.CHAMADA) {
       if (i.chamada() == null || i.conexao() == null || autorizacaoChamada == null) {
@@ -836,12 +843,31 @@ class CoordenacaoDeAvisosJpa implements CoordenacaoDeAvisos {
         == 1;
   }
 
-  private boolean temInscricao(ContaId destino) {
-    return consulta(
-            "select exists(select 1 from push_inscricao where conta_id = :destino)",
-            Boolean.class,
-            Map.of("destino", destino.valor()))
-        .getSingleResult();
+  /** O fuso de quem tem inscrição de push; vazio para quem não tem nenhuma. */
+  private Optional<ZoneId> fusoDaInscricao(ContaId destino) {
+    return Optional.ofNullable(fusosDasInscritas(List.of(destino.valor())).get(destino.valor()));
+  }
+
+  /**
+   * O fuso de cada conta inscrita: entre os navegadores que mandaram um, o renovado por último; sem
+   * nenhum, o padrão. Quem não tem inscrição fica de fora.
+   */
+  private Map<UUID, ZoneId> fusosDasInscritas(List<UUID> contas) {
+    Map<UUID, ZoneId> fusos = new HashMap<>();
+    consulta(
+            """
+            select distinct on (conta_id) conta_id, fuso from push_inscricao
+            where conta_id in (:contas)
+            order by conta_id, fuso is null, atualizada_em desc, id desc
+            """,
+            Object[].class,
+            Map.of("contas", contas))
+        .addScalar("conta_id", UUID.class)
+        .addScalar("fuso", String.class)
+        .getResultList()
+        .forEach(
+            linha -> fusos.put((UUID) linha[0], HorarioDosAvisos.fusoOuPadrao((String) linha[1])));
+    return fusos;
   }
 
   private static String sqlDasPendencias() {
@@ -986,11 +1012,6 @@ class CoordenacaoDeAvisosJpa implements CoordenacaoDeAvisos {
 
   private static void exigirAteUma(int linhas) {
     if (linhas < 0 || linhas > 1) throw new IllegalStateException("DML afetou mais de uma linha");
-  }
-
-  static boolean silencio(Instant agora) {
-    LocalTime hora = agora.atZone(FUSO).toLocalTime();
-    return hora.isBefore(LocalTime.of(8, 0)) || !hora.isBefore(LocalTime.of(22, 0));
   }
 
   private static Instant minimo(Instant... instantes) {

@@ -1,12 +1,14 @@
 package bipotheking.net.duora.push;
 
 import bipotheking.net.duora.conta.ContaId;
+import bipotheking.net.duora.notificacao.HorarioDosAvisos;
 import bipotheking.net.duora.nucleo.GeradorDeIds;
 import bipotheking.net.duora.push.dominio.RepositorioDeInscricoes;
 import bipotheking.net.duora.web.LimiteDeTaxa;
 import java.net.URI;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.util.Base64;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -63,13 +65,18 @@ public class InscricoesDePush {
 
   /**
    * Grava ou renova a inscrição do navegador para a conta. O endpoint de outra conta passa para
-   * esta. Passando de {@value #MAXIMO_POR_CONTA}, a renovada há mais tempo sai.
+   * esta. Passando de {@value #MAXIMO_POR_CONTA}, a renovada há mais tempo sai. O fuso ausente ou
+   * desconhecido é ignorado: a pessoa fica no horário de São Paulo.
    *
    * @throws bipotheking.net.duora.nucleo.ErroDeNegocio {@link CodigoPush#INSCRICAO_INVALIDA} se o
    *     endpoint não passar na allowlist ou as chaves não forem base64url do tamanho certo
    */
   public void inscrever(
-      ContaId conta, @Nullable String endpoint, @Nullable String p256dh, @Nullable String auth) {
+      ContaId conta,
+      @Nullable String endpoint,
+      @Nullable String p256dh,
+      @Nullable String auth,
+      @Nullable String fuso) {
     limiteDeTaxa.consumir(LIMITE_POR_CONTA, conta.toString());
     URI uri = EnderecoDePush.validar(endpoint, hostsPermitidos);
     InscricaoDePush inscricao =
@@ -79,9 +86,10 @@ public class InscricoesDePush {
             uri,
             chave(p256dh, BYTES_DO_P256DH),
             chave(auth, BYTES_DO_AUTH));
+    @Nullable ZoneId conhecido = HorarioDosAvisos.fuso(fuso).orElse(null);
     Instant agora = relogio.instant();
     transacao.executeWithoutResult(status -> {
-      repositorio.gravar(inscricao, agora);
+      repositorio.gravar(inscricao, conhecido, agora);
       repositorio.manterAsMaisRecentes(conta, MAXIMO_POR_CONTA);
     });
   }
@@ -105,13 +113,20 @@ public class InscricoesDePush {
   }
 
   /**
-   * Uma página de contas com inscrição e sem aviso desde {@code desde}: as nunca avisadas primeiro,
-   * depois as avisadas há mais tempo, no empate pela conta. A página seguinte começa depois do
-   * último item desta, passado em {@code depoisDe} ({@code null} para a primeira).
+   * Uma página de contas com inscrição, sem aviso desde {@code desde} e que podem ser avisadas
+   * agora (das 8h às 22h no fuso de cada uma): as nunca avisadas primeiro, depois as avisadas há
+   * mais tempo, no empate pela conta. A página seguinte começa depois do último item desta, passado
+   * em {@code depoisDe} ({@code null} para a primeira).
    */
   public List<InscritaSemAviso> inscritasSemAvisoDesde(
       Instant desde, @Nullable InscritaSemAviso depoisDe, int maximo) {
-    return repositorio.semAvisoDesde(desde, depoisDe, maximo);
+    return repositorio.semAvisoDesde(
+        desde, HorarioDosAvisos.fusosPermitidos(relogio.instant()), depoisDe, maximo);
+  }
+
+  /** O fuso da pessoa, pelo navegador renovado por último; sem nenhum, São Paulo. */
+  public ZoneId fusoDe(ContaId conta) {
+    return HorarioDosAvisos.fusoOuPadrao(repositorio.fusoDe(conta).orElse(null));
   }
 
   public List<InscricaoDePush> daConta(ContaId conta) {
