@@ -3,7 +3,7 @@ package bipotheking.net.duora.moderacao;
 import bipotheking.net.duora.chat.ConsultaDeChat;
 import bipotheking.net.duora.chat.ConsultaDeChat.ImagemParaModeracao;
 import bipotheking.net.duora.chat.ConsultaDeChat.MensagemParaModeracao;
-import bipotheking.net.duora.chat.ImagensDoEncontro;
+import bipotheking.net.duora.chat.ExclusaoDeImagemDoEncontro;
 import bipotheking.net.duora.conta.ContaId;
 import bipotheking.net.duora.encontro.ConsultaDeEncontros;
 import bipotheking.net.duora.encontro.ConsultaDeEncontros.EncontroResumo;
@@ -33,13 +33,15 @@ public class ConteudoDenunciadoDoEncontro implements ConteudoDenunciado {
 
   private final ConsultaDeEncontros encontros;
   private final ConsultaDeChat chat;
-  private final ImagensDoEncontro imagensDoEncontro;
+  private final ExclusaoDeImagemDoEncontro exclusaoDeImagem;
 
   ConteudoDenunciadoDoEncontro(
-      ConsultaDeEncontros encontros, ConsultaDeChat chat, ImagensDoEncontro imagensDoEncontro) {
+      ConsultaDeEncontros encontros,
+      ConsultaDeChat chat,
+      ExclusaoDeImagemDoEncontro exclusaoDeImagem) {
     this.encontros = Objects.requireNonNull(encontros, "encontros");
     this.chat = Objects.requireNonNull(chat, "chat");
-    this.imagensDoEncontro = Objects.requireNonNull(imagensDoEncontro, "imagensDoEncontro");
+    this.exclusaoDeImagem = Objects.requireNonNull(exclusaoDeImagem, "exclusaoDeImagem");
   }
 
   @Override
@@ -62,7 +64,7 @@ public class ConteudoDenunciadoDoEncontro implements ConteudoDenunciado {
 
   /** Apaga a imagem no encontro (registro e arquivos após commit da transação). */
   public void apagarImagem(UUID imagemId) {
-    imagensDoEncontro.apagar(Objects.requireNonNull(imagemId, "imagemId"));
+    exclusaoDeImagem.apagar(Objects.requireNonNull(imagemId, "imagemId"));
   }
 
   private ConteudoParaRevisao capturarEncontro(String encontroRef, ContaId denunciado) {

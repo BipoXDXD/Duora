@@ -78,6 +78,7 @@ public class ImagensDoEncontro {
   private final Clock relogio;
   private final TransactionTemplate transacao;
   private final TransactionTemplate transacaoAParte;
+  private final ExclusaoDeImagemDoEncontro exclusao;
 
   ImagensDoEncontro(
       RepositorioDeImagensDoEncontro imagens,
@@ -218,6 +219,7 @@ public class ImagensDoEncontro {
     this.geradorDeIds = geradorDeIds;
     this.relogio = relogio;
     this.transacao = transacao;
+    this.exclusao = new ExclusaoDeImagemDoEncontro(imagens, armazem, transacao);
     this.transacaoAParte =
         new TransactionTemplate(Objects.requireNonNull(transacao.getTransactionManager()));
     this.transacaoAParte.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
@@ -323,22 +325,7 @@ public class ImagensDoEncontro {
 
   /** Apaga o registro da imagem no encontro e remove os arquivos após o commit da transação. */
   public void apagar(UUID imagemId) {
-    Objects.requireNonNull(imagemId);
-    if (TransactionSynchronizationManager.isActualTransactionActive()) {
-      imagens.apagarPorId(imagemId);
-      if (TransactionSynchronizationManager.isSynchronizationActive()) {
-        TransactionSynchronizationManager.registerSynchronization(
-            new TransactionSynchronization() {
-              @Override
-              public void afterCommit() {
-                armazem.apagar(CATEGORIA, imagemId);
-              }
-            });
-      }
-    } else {
-      transacao.executeWithoutResult(_ -> imagens.apagarPorId(imagemId));
-      armazem.apagar(CATEGORIA, imagemId);
-    }
+    exclusao.apagar(imagemId);
   }
 
   private void exigirHabilitadasAntesDoProcessamento(SessaoAtiva sessao) {

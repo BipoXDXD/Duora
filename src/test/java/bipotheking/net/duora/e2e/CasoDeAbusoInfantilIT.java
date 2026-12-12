@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import bipotheking.net.duora.conta.ContaId;
 import bipotheking.net.duora.conta.ContasDeTeste;
 import bipotheking.net.duora.conta.ContasDeTeste.ContaDeTeste;
+import bipotheking.net.duora.csam.RespostaACsam;
 import bipotheking.net.duora.e2e.NavegadorExtension.Participantes;
 import bipotheking.net.duora.perfil.FotosDeTeste;
 import bipotheking.net.duora.web.ArmazemDeImagens;
@@ -43,6 +44,7 @@ class CasoDeAbusoInfantilIT extends ContaE2eBase {
   @Autowired private JdbcClient jdbc;
   @Autowired private ArmazemDeImagens armazem;
   @Autowired private ProcessadorDeImagem processador;
+  @Autowired private RespostaACsam respostaACsam;
 
   private final List<UUID> imagens = new ArrayList<>();
 
@@ -142,6 +144,58 @@ class CasoDeAbusoInfantilIT extends ContaE2eBase {
 
     assertThat(painel.page().getByRole(AriaRole.STATUS))
         .containsText("Material preservado apagado permanentemente.");
+    assertThat(painel.page().locator("body")).containsText("O material preservado já foi apagado.");
+  }
+
+  @Test
+  void casoAutomaticoPorHashCsamApareceNoPainelEOperavel(Participantes participantes)
+      throws Exception {
+    ContaDeTeste admin = contas.criarAdmin("mod@real.example", "Moderador");
+    ContaDeTeste suspeita = contas.criar("SuspeitaHash", NASCIMENTO);
+
+    try (ImagemProcessada proc =
+        processador.processar(
+            new ByteArrayInputStream(FotosDeTeste.fixture(FotosDeTeste.RETRATO)))) {
+      respostaACsam.registrar(suspeita.id().valor(), proc, "csam");
+    }
+
+    UUID imagemId =
+        jdbc.sql("select imagem_id from caso_abuso_infantil where origem = 'HASH_CSAM'")
+            .query(UUID.class)
+            .single();
+    imagens.add(imagemId);
+
+    String estadoSuspeita =
+        jdbc.sql("select estado from conta where id = :id")
+            .param("id", suspeita.id().valor())
+            .query(String.class)
+            .single();
+    assertThat(estadoSuspeita).isEqualTo("SUSPENSA");
+
+    AdminPagina painel =
+        AdminPagina.de(Contas.comConta(participantes.novo(), admin, raiz()))
+            .abrir(raiz() + "admin/casos");
+    assertThat(painel.titulo("Casos de abuso infantil")).isVisible();
+    assertThat(painel.page().locator("body")).containsText("Detecção automática (hash)");
+
+    painel
+        .page()
+        .getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Abrir caso"))
+        .click();
+    assertThat(painel.titulo("Caso de abuso infantil")).isVisible();
+    assertThat(painel.page().locator("body")).containsText("Detecção automática (hash)");
+    assertThat(painel.page().locator("body")).containsText("csam");
+
+    painel
+        .page()
+        .getByLabel("Protocolo da denúncia", new Page.GetByLabelOptions().setExact(true))
+        .fill("NCMEC-2026-000777");
+    painel.botao("Registrar reporte").click();
+    assertThat(painel.page().locator("body")).containsText("NCMEC-2026-000777");
+
+    assertThat(painel.botao("Apagar material")).isEnabled();
+    painel.botao("Apagar material").click();
+    painel.confirmarNoDialogo("Apagar material preservado", "Apagar material", null);
     assertThat(painel.page().locator("body")).containsText("O material preservado já foi apagado.");
   }
 
