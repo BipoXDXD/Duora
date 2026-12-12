@@ -136,7 +136,13 @@ describe("Cadastro", () => {
 
     await waitFor(() => {
       expect(corposDoCadastro).toEqual([
-        { dataDeNascimento: NASCIMENTO, versaoTermos: "2026-11-23", versaoPrivacidade: "2026-11-20", aceito: true },
+        {
+          dataDeNascimento: NASCIMENTO,
+          versaoTermos: "2026-11-23",
+          versaoPrivacidade: "2026-11-20",
+          aceito: true,
+          idioma: "pt",
+        },
       ]);
     });
   });

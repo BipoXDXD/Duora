@@ -85,7 +85,7 @@ describe("obterVerificacao", () => {
 });
 
 describe("iniciarSessao", () => {
-  it("iniciarSessaoMandaConsentimentoVersaoEFinalidade", async () => {
+  it("iniciarSessaoMandaConsentimentoVersaoFinalidadeEIdioma", async () => {
     const fetchFalso = responder(201, SESSAO);
 
     await iniciarSessao("DOCUMENTO", "2026-11-28");
@@ -94,7 +94,7 @@ describe("iniciarSessao", () => {
     expect(url).toBe("/api/conta/verificacao/sessao");
     expect(init?.method).toBe("POST");
     expect(init?.body).toBe(
-      '{"consentimentoBiometrico":true,"versaoConsentimento":"2026-11-28","finalidade":"DOCUMENTO"}',
+      '{"consentimentoBiometrico":true,"versaoConsentimento":"2026-11-28","finalidade":"DOCUMENTO","idioma":"pt"}',
     );
   });
 

@@ -1,6 +1,8 @@
 // Transporte HTTP genérico com a API (mesma origem). Não conhece rotas nem regras: monta a
 // requisição, lê o corpo e traduz erro de rede ou status fora de 2xx/304 em ErroHttp.
 
+import { idiomaDaPagina } from "../idioma/idioma";
+
 interface DadosDoErroHttp {
   status: number;
   codigo: string;
@@ -113,6 +115,8 @@ export async function requisitarHttp(
   }
   const enviados: Record<string, string> = {
     "X-Duora": "1",
+    // Outra aba pode ter trocado o cookie: a resposta vem no idioma desta página.
+    "X-Duora-Idioma": idiomaDaPagina,
     Accept: "application/json, application/problem+json",
   };
   if (corpo !== undefined) {

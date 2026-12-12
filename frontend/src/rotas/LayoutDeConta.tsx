@@ -5,6 +5,7 @@ import { Rodape } from "../componentes/Rodape";
 import { guardarContaIndisponivel, lerDetalhesContaIndisponivel } from "../conta/estadoIndisponivel";
 import { canal, type Canal } from "../eventos/canal";
 import { useEvento } from "../eventos/useEvento";
+import { acompanharConta } from "../idioma/trocar";
 import { CASCA } from "../telas/conta/textos";
 import { renovarAvisos } from "../notificacao/avisos";
 import { ChamadaRecebida } from "../voz/ChamadaRecebida";
@@ -67,6 +68,21 @@ function useRenovacaoDosAvisos() {
   }, [conta]);
 }
 
+/** Nestas telas a recarga perderia o link de entrada já gasto ou o convite já tirado do aparelho. */
+const SEM_RECARGA: ReadonlySet<string> = new Set(["/entrar/confirmar", "/convite"]);
+
+/** O aparelho sem escolha de idioma passa ao da conta, quando ela aparece no cache. */
+function useIdiomaDaConta() {
+  const { data: conta } = useQuery({ ...consultaDaConta, enabled: false });
+  const { pathname } = useLocation();
+  const idioma = conta?.idioma;
+  useEffect(() => {
+    if (idioma !== undefined && !SEM_RECARGA.has(pathname)) {
+      acompanharConta(idioma);
+    }
+  }, [idioma, pathname]);
+}
+
 function ObservadorDeChamadaRecebida({ canalEventos }: { canalEventos: Canal }) {
   const { data: conta } = useQuery({ ...consultaDaConta, enabled: false });
   const localizacao = useLocation();
@@ -117,6 +133,7 @@ function ObservadorDeModeracaoDaConta({ canalEventos }: { canalEventos: Canal })
 /** O layout da rota "/": cada tela da casca entra no main da moldura. */
 export function LayoutDeConta({ canalEventos = canal }: { canalEventos?: Canal } = {}) {
   useRenovacaoDosAvisos();
+  useIdiomaDaConta();
   return (
     <MolduraDeConta>
       <ObservadorDeModeracaoDaConta canalEventos={canalEventos} />

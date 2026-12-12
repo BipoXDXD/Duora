@@ -1,6 +1,7 @@
 import { type ReactElement, useEffect, useState } from "react";
 import { type Conta, obterConta } from "../api/estadoDaConta";
 import { ErroHttp } from "../api/http";
+import { acompanharConta } from "../idioma/trocar";
 import { BOTAO_TEXTO } from "./estilos";
 import { LINK_DA_CONTA } from "./textos";
 
@@ -26,6 +27,9 @@ export function LinkDaConta({ obter = obterConta }: PropsLinkDaConta): ReactElem
       (lida) => {
         if (montado) {
           setConta(lida);
+          if (lida?.idioma !== undefined) {
+            acompanharConta(lida.idioma);
+          }
         }
       },
       (erro: unknown) => {

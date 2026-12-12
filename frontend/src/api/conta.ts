@@ -1,6 +1,7 @@
 // Cliente da API de conta sobre o transporte de http.ts. Só a casca de conta importa este módulo:
 // o terraço não paga esse JS.
 
+import { idiomaDaPagina } from "../idioma/idioma";
 import { ErroHttp, requisitarHttp } from "./http";
 
 export interface ConfiguracaoDaConta {
@@ -100,11 +101,14 @@ function ehRespostaDoCadastro(dados: unknown): dados is RespostaDoCadastro {
 }
 
 /**
- * Conclui o cadastro da conta da sessão (C7) com as versões legais lidas do servidor. A recusa por
- * idade (422 MENOR_DE_IDADE) já chega com a conta excluída e o cookie expirado.
+ * Conclui o cadastro da conta da sessão (C7) com as versões legais lidas do servidor e o idioma desta
+ * página, que é o dos textos que a pessoa leu. A recusa por idade (422 MENOR_DE_IDADE) já chega com a conta
+ * excluída e o cookie expirado.
  */
 export async function concluirCadastro(dados: DadosDoCadastro): Promise<RespostaDoCadastro> {
-  const resposta = await requisitarHttp("POST", "/conta/cadastro", { corpo: dados });
+  const resposta = await requisitarHttp("POST", "/conta/cadastro", {
+    corpo: { ...dados, idioma: idiomaDaPagina },
+  });
   if (!ehRespostaDoCadastro(resposta.dados)) {
     throw new ErroHttp({ status: resposta.status, codigo: "RESPOSTA_INVALIDA" });
   }
