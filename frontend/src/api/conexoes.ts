@@ -2,7 +2,7 @@
 import * as v from "valibot";
 import { requisitarHttp } from "./http";
 import { lerResposta } from "./lerResposta";
-import { INTENCOES } from "./perfil";
+import { EsquemaIdiomas, INTENCOES } from "./perfil";
 import type { EntradaPorConvite } from "./encontros";
 
 const Seq = v.pipe(v.number(), v.integer(), v.minValue(1));
@@ -44,6 +44,8 @@ const Perfil = v.strictObject({
   pronomes: v.nullable(v.string()),
   orientacao: v.nullable(v.string()),
   verificado: v.boolean(),
+  idiomasFalados: EsquemaIdiomas,
+  idiomasEmComum: EsquemaIdiomas,
 });
 const Referencia = v.strictObject({ conexaoId: v.string(), mensagemId: v.string(), seq: Seq });
 const Desfeita = v.strictObject({ conexaoId: v.string() });

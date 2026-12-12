@@ -53,4 +53,16 @@ describe("CartaoDoPerfil", () => {
 
     expect(screen.queryByText("Verificado")).toBeNull();
   });
+
+  it("mostraOIdiomaEmComumDepoisDosPronomes", () => {
+    render(<CartaoDoPerfil perfil={{ ...LUA, idiomasFalados: ["EN", "PT"], idiomasEmComum: ["EN"] }} />);
+
+    expect(screen.getByText("elu/delu").nextElementSibling).toHaveTextContent("Vocês dois falam inglês.");
+  });
+
+  it("semIdiomaEmComumMostraOQueAPessoaFala", () => {
+    render(<CartaoDoPerfil perfil={{ ...LUA, idiomasFalados: ["PT"], idiomasEmComum: [] }} />);
+
+    expect(screen.getByText("Fala português.")).toBeInTheDocument();
+  });
 });

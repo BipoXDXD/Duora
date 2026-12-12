@@ -10,6 +10,12 @@ import type { DadosDoEncontrar } from "../../rotas/rotas";
 import { Encontrar } from "./Encontrar";
 import { canalDaConexao } from "../../teste/conexao";
 
+// As horas saem no fuso da pessoa: aqui, sempre o de São Paulo, qualquer que seja o da máquina.
+vi.mock("../../fuso", async (importarOriginal) => ({
+  ...(await importarOriginal<typeof import("../../fuso")>()),
+  fusoDoNavegador: () => "America/Sao_Paulo",
+}));
+
 const PERFIL: MeuPerfil = {
   versao: 3,
   apelido: "Lua",

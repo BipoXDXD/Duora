@@ -14,6 +14,33 @@ import { consultaDaConta, consultaDasVersoesLegais, esquecerASessao } from "./co
 /** handle da rota de um texto longo (os documentos legais): a coluna abre para a largura de leitura. */
 export const LARGURA_DE_LEITURA = { largura: "leitura" } as const;
 
+/** handle da rota em que trocar de idioma, que recarrega a página, atrapalharia: a fila e a conversa, com a chamada de voz. */
+export const SEM_SELETOR = { semSeletor: true } as const;
+
+function dispensaSeletor(handle: unknown): boolean {
+  return typeof handle === "object" && handle !== null && "semSeletor" in handle && handle.semSeletor === true;
+}
+
+/**
+ * O convite ou o token do e-mail, que a casca tirou do endereço e entregou à rota: volta ao endereço para
+ * não se perder na recarga, que o lê e tira de novo.
+ */
+function devolverAoEndereco(dados: unknown): void {
+  if (typeof dados !== "object" || dados === null) {
+    return;
+  }
+  const { convite, token } = dados as { convite?: unknown; token?: unknown };
+  const fragmento =
+    typeof convite === "string"
+      ? `#convite=${encodeURIComponent(convite)}`
+      : typeof token === "string"
+        ? `#t=${encodeURIComponent(token)}`
+        : null;
+  if (fragmento !== null) {
+    history.replaceState(history.state, "", location.pathname + location.search + fragmento);
+  }
+}
+
 function pedeLeitura(handle: unknown): boolean {
   return typeof handle === "object" && handle !== null && "largura" in handle && handle.largura === "leitura";
 }
@@ -34,7 +61,8 @@ function LinkDaCasca({ href, className, children }: { href: string; className: s
  * Serve ao layout, à espera da primeira carga e à falha de qualquer rota da casca.
  */
 export function MolduraDeConta({ children }: { children: ReactNode }) {
-  const leitura = useMatches().some((rota) => pedeLeitura(rota.handle));
+  const rotas = useMatches();
+  const leitura = rotas.some((rota) => pedeLeitura(rota.handle));
   const clienteDeConsulta = useQueryClient();
   const obterContato = useCallback(
     async () => (await clienteDeConsulta.query(consultaDasVersoesLegais)).contato,
@@ -45,7 +73,14 @@ export function MolduraDeConta({ children }: { children: ReactNode }) {
       <div className={`mx-auto w-full flex-1 flex flex-col ${leitura ? "max-w-[68ch]" : "max-w-[40ch]"}`}>
         <main className="flex-1 pt-(--e-8) pb-(--e-7) celular:pt-(--e-7)">{children}</main>
         <div className="pb-(--e-5)">
-          <Rodape obterContato={obterContato} link={LinkDaCasca} />
+          <Rodape
+            obterContato={obterContato}
+            link={LinkDaCasca}
+            semSeletor={rotas.some((rota) => dispensaSeletor(rota.handle))}
+            antesDeTrocarDeIdioma={() => {
+              devolverAoEndereco(rotas.at(-1)?.loaderData);
+            }}
+          />
         </div>
       </div>
     </div>

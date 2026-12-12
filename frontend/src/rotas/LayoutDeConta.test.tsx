@@ -1,16 +1,20 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Conta } from "../api/estadoDaConta";
 import type { Canal } from "../eventos/canal";
-import { acompanharConta } from "../idioma/trocar";
+import { acompanharConta, trocarIdioma } from "../idioma/trocar";
 import { renovarAvisos } from "../notificacao/avisos";
-import { LayoutDeConta } from "./LayoutDeConta";
+import { LayoutDeConta, SEM_SELETOR } from "./LayoutDeConta";
 import { ContaIndisponivelRota } from "./RotasDeContaIndisponivel";
 
 vi.mock("../notificacao/avisos", () => ({ renovarAvisos: vi.fn() }));
-vi.mock("../idioma/trocar", () => ({ acompanharConta: vi.fn() }));
+vi.mock("../idioma/trocar", () => ({
+  acompanharConta: vi.fn(),
+  trocarIdioma: vi.fn(() => new Promise(() => undefined)),
+}));
 
 const ATIVA: Conta = { estado: "ATIVA", cadastroConcluido: true, verificada: false };
 const AGUARDANDO: Conta = { estado: "AGUARDANDO_VERIFICACAO", cadastroConcluido: false, verificada: false };
@@ -29,6 +33,7 @@ afterEach(() => {
   vi.mocked(acompanharConta).mockReset();
   vi.unstubAllGlobals();
   sessionStorage.clear();
+  history.replaceState(null, "", "/");
 });
 
 function canalFalso() {
@@ -74,7 +79,10 @@ function renderizar(conta: Conta | null, canalEventos?: Canal, endereco = "/cont
           { path: "conta", element: <h1>Minha conta</h1> },
           { path: "perfil", element: <h1>Meu perfil</h1> },
           { path: "entrar/confirmar", element: <h1>Confirmar</h1> },
-          { path: "convite", element: <h1>Convite</h1> },
+          { path: "fila", handle: SEM_SELETOR, element: <h1>Na fila</h1> },
+          { path: "convite", loader: () => ({ conta: null, convite: "tok/1" }), element: <h1>Convite</h1> },
+          { path: "confirmar", loader: () => ({ token: "t1" }), element: <h1>Confirmar</h1> },
+          { path: "sem-token", loader: () => ({ token: null }), element: <h1>Sem token</h1> },
           { path: "conta/indisponivel", Component: ContaIndisponivelRota },
         ],
       },
@@ -162,5 +170,31 @@ describe("LayoutDeConta", () => {
     expect(screen.getByText("Motivo: Spam ou tentativa de golpe.")).toBeInTheDocument();
     expect(roteador.state.location.pathname).toBe("/conta/indisponivel");
     expect(cliente.getQueryData(["conta"])).toBeUndefined();
+  });
+
+  it("oSeletorDeIdiomaSomeNaFila", async () => {
+    const { roteador } = renderizar(ATIVA);
+    expect(await screen.findByRole("navigation", { name: "Idioma" })).toBeInTheDocument();
+
+    await act(() => roteador.navigate("/fila"));
+
+    expect(await screen.findByRole("heading", { name: "Na fila" })).toBeInTheDocument();
+    expect(screen.queryByRole("navigation", { name: "Idioma" })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["/convite", "Convite", "#convite=tok%2F1"],
+    ["/confirmar", "Confirmar", "#t=t1"],
+    ["/sem-token", "Sem token", ""],
+    ["/conta", "Minha conta", ""],
+  ])("trocarDeIdiomaEm %s devolve ao endereço o que o link trouxe", async (caminho, titulo, hash) => {
+    const { roteador } = renderizar(null);
+    await act(() => roteador.navigate(caminho));
+    await screen.findByRole("heading", { name: titulo });
+
+    await userEvent.click(screen.getByRole("button", { name: "English" }));
+
+    expect(trocarIdioma).toHaveBeenCalledWith("en");
+    expect(location.hash).toBe(hash);
   });
 });

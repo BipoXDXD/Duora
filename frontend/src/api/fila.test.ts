@@ -79,6 +79,12 @@ describe("obterFila", () => {
     expect(erro.codigo).toBe("RESPOSTA_INVALIDA");
   });
 
+  it.each([true, false])("semGenteDoIdioma %s", async (semGenteDoIdioma) => {
+    responder(200, { ...AGUARDANDO_VAGA, semGenteDoIdioma });
+
+    expect(await obterFila()).toEqual({ ...AGUARDANDO_VAGA, semGenteDoIdioma });
+  });
+
   it("situacaoForaDaListaViraRespostaInvalida", async () => {
     responder(200, { ...AGUARDANDO_VAGA, situacao: "ESPERANDO" });
 

@@ -11,6 +11,8 @@ const EsquemaChavePublica = v.strictObject({ chave: v.pipe(v.string(), v.nonEmpt
 export interface InscricaoDoNavegador {
   endpoint: string;
   chaves: { p256dh: string; auth: string };
+  /** O fuso IANA da pessoa: o servidor não avisa na madrugada dela. */
+  fuso?: string;
 }
 
 /** A chave VAPID pública em base64url; null quando o push está indisponível (404). */
@@ -27,9 +29,9 @@ export async function obterChavePublica(): Promise<string | null> {
 }
 
 /** Manda só os campos do contrato; um endpoint de outra conta passa para esta. */
-export async function inscrever({ endpoint, chaves }: InscricaoDoNavegador): Promise<void> {
+export async function inscrever({ endpoint, chaves, fuso }: InscricaoDoNavegador): Promise<void> {
   await requisitarHttp("PUT", "/push/inscricao", {
-    corpo: { endpoint, chaves: { p256dh: chaves.p256dh, auth: chaves.auth } },
+    corpo: { endpoint, chaves: { p256dh: chaves.p256dh, auth: chaves.auth }, fuso },
   });
 }
 

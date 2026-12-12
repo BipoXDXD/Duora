@@ -1,12 +1,12 @@
 import type { ReactElement } from "react";
 import type { PerfilPublico } from "../api/perfil";
 import { FotoOuSilhueta } from "./FotoOuSilhueta";
+import { textoDosIdiomas } from "./idiomasDaPessoa";
 import { SeloVerificado } from "./SeloVerificado";
 import { CARTAO_DO_PERFIL } from "./textosDaCasca";
 
 /**
- * O que se vê de alguém: foto (ou silhueta), apelido, pronomes e o selo. Sem pronomes ou sem selo, a
- * linha some, sem deixar espaço vazio. O título da tela fica com quem usa o cartão; se ele já é o
+ * O que se vê de alguém: foto (ou silhueta), apelido, pronomes, idiomas e o selo. O que falta some, sem deixar espaço vazio. O título da tela fica com quem usa o cartão; se ele já é o
  * apelido, `semApelido` evita repeti-lo para o leitor de tela.
  */
 export function CartaoDoPerfil({
@@ -20,6 +20,7 @@ export function CartaoDoPerfil({
   /** A tela já mostra o apelido no título (h1): o cartão não o repete. */
   semApelido?: boolean;
 }): ReactElement {
+  const idiomas = textoDosIdiomas(perfil.idiomasFalados, perfil.idiomasEmComum);
   return (
     <div className="grid justify-items-start gap-(--e-3)">
       <FotoOuSilhueta
@@ -37,6 +38,7 @@ export function CartaoDoPerfil({
         {perfil.pronomes !== null && (
           <p className="m-0 text-texto-2 leading-[1.5] [overflow-wrap:anywhere]">{perfil.pronomes}</p>
         )}
+        {idiomas !== null && <p className="m-0 text-texto-2 leading-[1.5]">{idiomas}</p>}
         {perfil.verificado && <SeloVerificado />}
       </div>
     </div>

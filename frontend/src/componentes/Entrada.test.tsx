@@ -1,8 +1,12 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { lerConvite } from "../convite";
+import { trocarIdioma } from "../idioma/trocar";
 import { Entrada } from "./Entrada";
 import { stubarFetch } from "../teste/fetchFalso";
+
+vi.mock("../idioma/trocar", () => ({ trocarIdioma: vi.fn(() => new Promise(() => undefined)) }));
 
 // O rodapé da entrada pede o contato ao servidor: o fetch falso responde.
 beforeEach(() => {
@@ -11,6 +15,8 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  sessionStorage.clear();
+  history.replaceState(null, "", "/");
 });
 
 describe("Entrada", () => {
@@ -136,5 +142,56 @@ describe("Entrada", () => {
     await userEvent.type(screen.getByLabelText("Seu apelido"), "Bia");
 
     expect(aoCorrigir).toHaveBeenCalled();
+  });
+
+  it("o seletor de idioma fica no topo, antes do campo, e no rodapé", () => {
+    render(<Entrada comConvite={false} enviando={false} erro="" aoEnviar={vi.fn()} aoCorrigir={vi.fn()} />);
+
+    const [doTopo, doRodape] = screen.getAllByRole("navigation", { name: "Idioma" });
+    const campo = screen.getByLabelText("Seu apelido");
+    expect(doTopo?.compareDocumentPosition(campo)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(doRodape?.compareDocumentPosition(campo)).toBe(Node.DOCUMENT_POSITION_PRECEDING);
+  });
+
+  it.each([0, 1])("trocar de idioma mantém o apelido digitado (seletor %i)", async (qual) => {
+    const entrada = <Entrada comConvite={false} enviando={false} erro="" aoEnviar={vi.fn()} aoCorrigir={vi.fn()} />;
+    const { unmount } = render(entrada);
+    await userEvent.type(screen.getByLabelText("Seu apelido"), "Lua");
+
+    await userEvent.click(screen.getAllByRole("button", { name: "English" })[qual] ?? document.body);
+    expect(trocarIdioma).toHaveBeenCalledWith("en");
+    unmount();
+    render(entrada);
+
+    expect(screen.getByLabelText("Seu apelido")).toHaveValue("Lua");
+  });
+
+  it("o apelido já usado na sessão vale mais que o guardado na troca de idioma", async () => {
+    const { unmount } = render(
+      <Entrada comConvite={false} enviando={false} erro="" aoEnviar={vi.fn()} aoCorrigir={vi.fn()} />,
+    );
+    await userEvent.type(screen.getByLabelText("Seu apelido"), "Lua");
+    await userEvent.click(screen.getAllByRole("button", { name: "English" })[0] ?? document.body);
+    unmount();
+
+    render(
+      <Entrada comConvite={false} apelido="Ana" enviando={false} erro="" aoEnviar={vi.fn()} aoCorrigir={vi.fn()} />,
+    );
+
+    expect(screen.getByLabelText("Seu apelido")).toHaveValue("Ana");
+  });
+
+  it.each([
+    [true, "#convite=tok%2F1"],
+    [false, ""],
+  ])("trocar de idioma devolve ao endereço o convite ainda não usado (com convite: %s)", async (comConvite, hash) => {
+    history.replaceState(null, "", "/?cenario=praia#convite=tok%2F1");
+    lerConvite(location, history);
+    expect(location.hash).toBe("");
+    render(<Entrada comConvite={comConvite} enviando={false} erro="" aoEnviar={vi.fn()} aoCorrigir={vi.fn()} />);
+
+    await userEvent.click(screen.getAllByRole("button", { name: "English" })[0] ?? document.body);
+
+    expect(location.search + location.hash).toBe(`?cenario=praia${hash}`);
   });
 });

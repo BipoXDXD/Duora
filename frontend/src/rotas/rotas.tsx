@@ -15,7 +15,7 @@ import {
 import type { CenarioDoConvite } from "../api/encontros";
 import type { Conta } from "../api/estadoDaConta";
 import type { EstadoNaFila, Movimento } from "../api/fila";
-import type { MeuPerfil, SituacaoDaLocalizacao } from "../api/perfil";
+import type { IdiomaFalado, MeuPerfil, SituacaoDaLocalizacao } from "../api/perfil";
 import type { DadosDoRecurso } from "./RotasDeContaIndisponivel";
 import type { DadosDaConfirmacao } from "../telas/conta/ConfirmarEntrada";
 import type { DadosDaVerificacao } from "../telas/verificacao/VerificacaoPagina";
@@ -38,7 +38,7 @@ import {
 import { guardarConvitePendente, lerConvitePendente, tomarConvitePendente } from "./convitePendente";
 import { ErroDaConta } from "./ErroDaConta";
 import { comContaAtiva, exigirConta } from "./guardas";
-import { CarregandoDaCasca, LARGURA_DE_LEITURA, LayoutDeConta } from "./LayoutDeConta";
+import { CarregandoDaCasca, LARGURA_DE_LEITURA, LayoutDeConta, SEM_SELETOR } from "./LayoutDeConta";
 import { NaoEncontrada } from "./NaoEncontrada";
 import { marcarNavegacaoEntreDocumentos } from "./navegacaoNoDocumento";
 
@@ -73,6 +73,8 @@ export interface DadosDaFila {
   fila: EstadoNaFila | null;
   movimento: Movimento | null;
   localizacao: SituacaoDaLocalizacao;
+  /** Vazio quando a leitura do perfil falha: a espera segue sem dizer que falta gente do idioma. */
+  idiomasFalados: IdiomaFalado[];
 }
 
 /** O que o loader de /convite entrega: sem redirecionar, a tela decide pelo estado da conta. */
@@ -326,14 +328,16 @@ export function criarRotas({
           },
           {
             path: "encontrar/fila",
+            handle: SEM_SELETOR,
             loader: () =>
               comContaAtiva(clienteDeConsulta, async (): Promise<DadosDaFila> => {
-                const [fila, movimento, localizacao] = await Promise.all([
+                const [fila, movimento, localizacao, perfil] = await Promise.all([
                   clienteDeConsulta.query(consultaDaFila),
                   clienteDeConsulta.query({ ...consultaDoMovimento, retry: false }).catch(() => null),
                   clienteDeConsulta.query(consultaDaLocalizacao),
+                  clienteDeConsulta.query({ ...consultaDoMeuPerfil, retry: false }).catch(() => null),
                 ]);
-                return { fila, movimento, localizacao };
+                return { fila, movimento, localizacao, idiomasFalados: perfil?.idiomasFalados ?? [] };
               }),
             lazy: async () => ({ Component: (await import("../telas/encontrar/Fila")).Fila }),
           },
@@ -358,6 +362,7 @@ export function criarRotas({
           },
           {
             path: "conexoes/:id",
+            handle: SEM_SELETOR,
             loader: () => comContaAtiva(clienteDeConsulta, () => Promise.resolve(null)),
             lazy: async () => ({ Component: (await import("../conexao/ConversaTela")).ConversaTela }),
           },

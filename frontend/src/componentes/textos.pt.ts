@@ -84,6 +84,7 @@ export const componentes = {
     denunciar: "Denunciar",
     encarregado: "Encarregado de dados",
     contato: "Contato",
+    idioma: "Idioma",
   },
 
   TOPO: { titulo: "Antes da primeira estrela", sair: "Sair", continuar: "Continuar no terraço" },

@@ -592,3 +592,10 @@ it("pushDesligadoContinuaOcultoSeLogoutFalhar", async () => {
   expect(screen.queryByRole("region", { name: "Avisos" })).not.toBeInTheDocument();
   expect(screen.queryByRole("button", { name: "Ativar avisos" })).not.toBeInTheDocument();
 });
+
+it.each<EstadoDaConta>(["ATIVA", "AGUARDANDO_VERIFICACAO"])("temOIdiomaDoSite (%s)", async (estado) => {
+  renderizar(estado);
+
+  const secao = await screen.findByRole("region", { name: "Idioma do site" });
+  expect(within(secao).getByRole("button", { name: "English" })).toBeInTheDocument();
+});

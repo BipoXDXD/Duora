@@ -5,6 +5,7 @@ import { excluirConta, sairDaConta } from "../../api/conta";
 import type { Conta } from "../../api/estadoDaConta";
 import { ErroHttp } from "../../api/http";
 import { DialogoDeConfirmacao } from "../../componentes/DialogoDeConfirmacao";
+import { SeletorDeIdioma } from "../../componentes/SeletorDeIdioma";
 import { MarcaDoSelo } from "../../componentes/SeloVerificado";
 import { BOTAO_PERIGO, BOTAO_SECUNDARIO_SEM_MARGEM, LINK_DE_ACAO, TITULO_DA_CASCA } from "../../componentes/estilos";
 import { CAMINHO_DA_VERIFICACAO } from "../../rotas/caminhosDaCasca";
@@ -17,6 +18,7 @@ import { CONFIRMAR, MINHA_CONTA } from "./textos";
 const ID_DA_FALHA_AO_SAIR = "minha-conta-falha-ao-sair";
 const ID_DA_EXCLUSAO = "minha-conta-exclusao";
 const ID_DO_PERFIL = "minha-conta-perfil";
+const ID_DO_IDIOMA = "minha-conta-idioma";
 const ID_DOS_AVISOS = "minha-conta-avisos";
 const ID_DA_FALHA_AO_EXCLUIR = "minha-conta-falha-ao-excluir";
 
@@ -302,6 +304,12 @@ export function MinhaConta(): ReactElement {
           )}
         </section>
       )}
+      <section aria-labelledby={ID_DO_IDIOMA} className="mt-(--e-6) grid gap-(--e-1) justify-items-start">
+        <h2 id={ID_DO_IDIOMA} className="m-0 font-titulo font-semibold text-[1.375rem] leading-[1.2]">
+          {MINHA_CONTA.tituloDoIdioma}
+        </h2>
+        <SeletorDeIdioma />
+      </section>
       <div className="mt-(--e-6) grid gap-(--e-2)">
         <button
           type="button"

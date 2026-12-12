@@ -40,9 +40,13 @@ describe("obterChavePublica", () => {
 });
 
 describe("inscrever", () => {
-  it("inscreverMandaEndpointEChaves", async () => {
+  it("inscreverMandaEndpointChavesEFuso", async () => {
     const fetchFalso = responder(204);
-    const inscricao = { endpoint: "https://fcm.googleapis.com/fcm/send/x", chaves: { p256dh: "p", auth: "a" } };
+    const inscricao = {
+      endpoint: "https://fcm.googleapis.com/fcm/send/x",
+      chaves: { p256dh: "p", auth: "a" },
+      fuso: "Asia/Kolkata",
+    };
 
     await inscrever(inscricao);
 

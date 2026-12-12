@@ -1,4 +1,5 @@
 import { useRef, useState, type SubmitEvent } from "react";
+import { devolverConvite } from "../convite";
 import { validarApelido } from "../dominio/apelido";
 import {
   BOTAO_PRIMARIO,
@@ -11,6 +12,7 @@ import {
   TELA,
 } from "./estilos";
 import { Rodape } from "./Rodape";
+import { SeletorDeIdioma } from "./SeletorDeIdioma";
 import { ENTRADA, COMUNS } from "./textos";
 
 interface PropsEntrada {
@@ -35,6 +37,17 @@ export interface TrocaDeSala {
   aoContinuar: () => void;
 }
 
+const CHAVE_DO_APELIDO = "duora.apelidoDigitado";
+
+/** O apelido digitado antes de trocar de idioma, que recarrega a página. Sem armazenamento, vazio. */
+function lerApelidoDigitado(): string {
+  try {
+    return sessionStorage.getItem(CHAVE_DO_APELIDO) ?? "";
+  } catch {
+    return "";
+  }
+}
+
 /**
  * O erro mostrado é o do servidor até o campo decidir outro: a validação local o troca, e digitar
  * um apelido válido o apaga. Uma resposta nova do servidor (erro diferente ou fim de um envio)
@@ -55,6 +68,7 @@ function useErroDoApelido(erro: string, enviando: boolean) {
 export function Entrada({ comConvite, apelido = "", troca, enviando, erro, aoEnviar, aoCorrigir }: PropsEntrada) {
   const refApelido = useRef<HTMLInputElement>(null);
   const [erroMostrado, mostrarErro] = useErroDoApelido(erro, enviando);
+  const [apelidoInicial] = useState(() => apelido || lerApelidoDigitado());
   const acao = comConvite ? ENTRADA.entrar : ENTRADA.criar;
 
   function enviar(evento: SubmitEvent<HTMLFormElement>) {
@@ -73,6 +87,17 @@ export function Entrada({ comConvite, apelido = "", troca, enviando, erro, aoEnv
     aoEnviar(apelido);
   }
 
+  function antesDeTrocarDeIdioma() {
+    if (comConvite) {
+      devolverConvite(location, history);
+    }
+    try {
+      sessionStorage.setItem(CHAVE_DO_APELIDO, refApelido.current?.value ?? "");
+    } catch {
+      // Sem armazenamento, a pessoa digita o apelido de novo.
+    }
+  }
+
   function aoDigitar() {
     const campo = refApelido.current;
     if (erroMostrado && campo !== null && !validarApelido(campo.value.trim())) {
@@ -83,6 +108,10 @@ export function Entrada({ comConvite, apelido = "", troca, enviando, erro, aoEnv
 
   return (
     <>
+      <SeletorDeIdioma
+        antesDeTrocar={antesDeTrocarDeIdioma}
+        className="self-end -mb-(--e-4) celular:order-2 celular-deitado:order-2"
+      />
       <form className={`entrada ${TELA}`} id="entrada" noValidate onSubmit={enviar}>
         <div className={CAMPO}>
           <label className={ROTULO} htmlFor="apelido">
@@ -97,7 +126,7 @@ export function Entrada({ comConvite, apelido = "", troca, enviando, erro, aoEnv
             // maxLength conta unidades UTF-16: 20 caracteres (pontos de código, como validarApelido e o
             // servidor contam) cabem em até 40. O limite de verdade fica na validação.
             maxLength={40}
-            defaultValue={apelido}
+            defaultValue={apelidoInicial}
             autoComplete="nickname"
             spellCheck={false}
             required
@@ -138,7 +167,7 @@ export function Entrada({ comConvite, apelido = "", troca, enviando, erro, aoEnv
       </form>
       {/* Só na entrada: na montagem o painel é da cena e das peças. No fim do painel, também no celular. */}
       <div className="rodape mt-auto celular:order-last celular-deitado:order-last">
-        <Rodape />
+        <Rodape antesDeTrocarDeIdioma={antesDeTrocarDeIdioma} />
       </div>
     </>
   );
