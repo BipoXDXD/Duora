@@ -18,6 +18,7 @@ import bipotheking.net.duora.conta.ContasDeTeste.ContaDeTeste;
 import bipotheking.net.duora.eventos.CanalDeEventos;
 import bipotheking.net.duora.eventos.EntregaEspia;
 import bipotheking.net.duora.eventos.Evento;
+import bipotheking.net.duora.nucleo.Idioma;
 import bipotheking.net.duora.pareamento.MotivoVeto;
 import bipotheking.net.duora.pareamento.ParDeContas;
 import bipotheking.net.duora.pareamento.ParPareado;
@@ -161,6 +162,49 @@ class CicloDePareamentoTest extends BancoDeTeste {
 
     assertThat(esperando(ana)).isTrue();
     assertThat(esperando(bia)).isTrue();
+  }
+
+  @Test
+  void semIdiomaEmComumNaoPareiaEAvisaQueNaoHaGente() {
+    ContaDeTeste ana = contas.criar("Ana", NASCIMENTO);
+    ContaDeTeste bia = contas.criar("Bia", NASCIMENTO);
+    contas.falar(bia.id(), Idioma.EN);
+    naFila(ana);
+    naFila(bia);
+
+    ciclo.executar();
+
+    assertThat(esperando(ana)).isTrue();
+    assertThat(esperando(bia)).isTrue();
+    assertThat(ultimo(ana, "fila.estado").get("semGenteDoIdioma").asBoolean()).isTrue();
+  }
+
+  @Test
+  void semGenteDoIdiomaMudaQuandoAlguemDoIdiomaEntraESai() {
+    ContaDeTeste ana = naFila(contas.criar("Ana", NASCIMENTO));
+    ContaDeTeste bia = contas.criar("Bia", NASCIMENTO);
+    vetos.vetar(ParDeContas.de(ana.id(), bia.id()), MotivoVeto.NAO);
+    ciclo.executar();
+    boolean sozinha = ultimo(ana, "fila.estado").get("semGenteDoIdioma").asBoolean();
+    naFila(bia);
+    ciclo.executar();
+    boolean comBia = ultimo(ana, "fila.estado").get("semGenteDoIdioma").asBoolean();
+    fila.desistir(bia.id());
+    ciclo.executar();
+    boolean depois = ultimo(ana, "fila.estado").get("semGenteDoIdioma").asBoolean();
+
+    assertThat(List.of(sozinha, comBia, depois)).containsExactly(true, false, true);
+  }
+
+  /** O último estado gravado pela versão anterior não tem a chave nova: vale publicar de novo. */
+  @Test
+  void estadoGravadoSemAChaveNovaEPublicadoDeNovo() {
+    ContaDeTeste ana = naFila(contas.criar("Ana", NASCIMENTO));
+    jdbc.sql("update evento_conta set dados = dados - 'semGenteDoIdioma'").update();
+
+    ciclo.executar();
+
+    assertThat(ultimo(ana, "fila.estado").get("semGenteDoIdioma").asBoolean()).isTrue();
   }
 
   @Test
@@ -390,7 +434,8 @@ class CicloDePareamentoTest extends BancoDeTeste {
                 .single())
         .isEqualTo("CANCELADA");
     mvc.perform(get("/api/encontro").cookie(cookie(ana))).andExpect(status().isNoContent());
-    assertThat(fila.estado(ana.id())).contains(EstadoNaFila.aguardandoCompativel(entrouEm(ana)));
+    assertThat(fila.estado(ana.id()))
+        .contains(EstadoNaFila.aguardandoCompativel(entrouEm(ana), true));
     assertThat(ultimo(ana, "fila.estado").get("situacao").asString())
         .isEqualTo("AGUARDANDO_COMPATIVEL");
     assertThat(linha(bia)).isEmpty();
@@ -511,7 +556,8 @@ class CicloDePareamentoTest extends BancoDeTeste {
 
     ciclo.executar();
 
-    assertThat(fila.estado(ana.id())).contains(EstadoNaFila.aguardandoCompativel(entrouEm(ana)));
+    assertThat(fila.estado(ana.id()))
+        .contains(EstadoNaFila.aguardandoCompativel(entrouEm(ana), true));
     assertThat(linha(ana)).isPresent();
     assertThat(linha(bia)).isEmpty();
     assertThat(esperas.desde(INICIO))
@@ -568,10 +614,10 @@ class CicloDePareamentoTest extends BancoDeTeste {
     Instant volta = relogio.instant();
 
     assertThat(fila.entrar(bia.id(), Optional.empty()))
-        .isEqualTo(EstadoNaFila.aguardandoCompativel(volta));
+        .isEqualTo(EstadoNaFila.aguardandoCompativel(volta, true));
     ciclo.executar();
 
-    assertThat(fila.estado(bia.id())).contains(EstadoNaFila.aguardandoCompativel(volta));
+    assertThat(fila.estado(bia.id())).contains(EstadoNaFila.aguardandoCompativel(volta, true));
     assertThat(linha(ana)).isEmpty();
     assertThat(esperas.desde(INICIO))
         .containsExactly(new Espera(INICIO, INICIO, true), new Espera(INICIO, INICIO, true));
@@ -614,7 +660,7 @@ class CicloDePareamentoTest extends BancoDeTeste {
     relogio.avancar(Duration.ofSeconds(61));
 
     assertThat(fila.entrar(ana.id(), Optional.empty()))
-        .isEqualTo(EstadoNaFila.aguardandoCompativel(INICIO));
+        .isEqualTo(EstadoNaFila.aguardandoCompativel(INICIO, true));
     assertThat(linha(bia)).isEmpty();
   }
 
@@ -658,8 +704,10 @@ class CicloDePareamentoTest extends BancoDeTeste {
 
     ciclo.executar();
 
-    assertThat(fila.estado(ana.id())).contains(EstadoNaFila.aguardandoCompativel(entrouEm(ana)));
-    assertThat(fila.estado(bia.id())).contains(EstadoNaFila.aguardandoCompativel(entrouEm(bia)));
+    assertThat(fila.estado(ana.id()))
+        .contains(EstadoNaFila.aguardandoCompativel(entrouEm(ana), false));
+    assertThat(fila.estado(bia.id()))
+        .contains(EstadoNaFila.aguardandoCompativel(entrouEm(bia), false));
     assertThat(ultimo(bia, "fila.estado").get("situacao").asString())
         .isEqualTo("AGUARDANDO_COMPATIVEL");
   }
@@ -765,7 +813,7 @@ class CicloDePareamentoTest extends BancoDeTeste {
   void estadoPublicadoPorOutraInstanciaEPublicadoDeNovo() {
     ContaDeTeste ana = naFila(contas.criar("Ana", NASCIMENTO));
     ciclo.executar();
-    EstadoNaFila outro = EstadoNaFila.aguardandoVaga(INICIO, 3, null);
+    EstadoNaFila outro = EstadoNaFila.aguardandoVaga(INICIO, 3, null, true);
     transacao.executeWithoutResult(
         _ -> canal.publicar(ana.id(), new Evento(Fila.EVENTO_ESTADO, outro)));
 

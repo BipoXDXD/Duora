@@ -13,6 +13,7 @@ import bipotheking.net.duora.conta.ContasDeTeste;
 import bipotheking.net.duora.conta.ContasDeTeste.ContaDeTeste;
 import bipotheking.net.duora.eventos.EntregaEspia;
 import bipotheking.net.duora.eventos.Evento;
+import bipotheking.net.duora.nucleo.Idioma;
 import bipotheking.net.duora.perfil.CelulaGeohash;
 import bipotheking.net.duora.perfil.Localizacoes;
 import bipotheking.net.duora.web.BancoDeTeste;
@@ -28,6 +29,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
@@ -37,6 +39,8 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -102,13 +106,58 @@ class FilaApiTest extends BancoDeTeste {
     JsonNode estado = json.readTree(corpo);
     assertThat(estado.propertyNames())
         .containsExactlyInAnyOrder(
-            "situacao", "desde", "posicao", "estimativaMinutos", "encontroId", "cenario");
+            "situacao",
+            "desde",
+            "posicao",
+            "estimativaMinutos",
+            "encontroId",
+            "cenario",
+            "semGenteDoIdioma");
     assertThat(estado.get("situacao").asString()).isEqualTo("AGUARDANDO_COMPATIVEL");
     assertThat(Instant.parse(estado.get("desde").asString())).isEqualTo(INICIO);
     assertThat(estado.get("posicao").isNull()).isTrue();
     assertThat(estado.get("estimativaMinutos").isNull()).isTrue();
     assertThat(estado.get("encontroId").isNull()).isTrue();
     assertThat(estado.get("cenario").isNull()).isTrue();
+  }
+
+  @Test
+  void sozinhaNaFilaNaoHaGenteDoIdioma() throws Exception {
+    entrar(pronta("Lia"), "{}").andExpect(jsonPath("$.semGenteDoIdioma").value(true));
+  }
+
+  @ParameterizedTest(name = "{0} e {1} → sem gente: {2}")
+  @CsvSource({"EN, PT, true", "EN, EN PT, false", "PT, EN PT, false", "EN PT, EN, false"})
+  void semGenteDoIdiomaOlhaOIdiomaEmComum(String meus, String dela, boolean semGente)
+      throws Exception {
+    ContaDeTeste rui = pronta("Rui");
+    ContaDeTeste lia = pronta("Lia");
+    falar(rui, dela);
+    falar(lia, meus);
+    entrar(rui, "{}").andExpect(status().isOk());
+
+    entrar(lia, "{}").andExpect(jsonPath("$.semGenteDoIdioma").value(semGente));
+  }
+
+  @Test
+  void contaRealNaoContaComoGenteDoIdiomaParaADeTeste() throws Exception {
+    entrar(contas.criarReal("Rui", NASCIMENTO), "{}").andExpect(status().isOk());
+
+    entrar(pronta("Lia"), "{}").andExpect(jsonPath("$.semGenteDoIdioma").value(true));
+  }
+
+  @Test
+  void pareadaNaoContaComoGenteDoIdioma() throws Exception {
+    ContaDeTeste rui = pronta("Rui");
+    entrar(rui, "{}").andExpect(status().isOk());
+    jdbc.sql(
+            """
+            update fila_espera set encontro_id = 'outro', cenario_id = 'terraco',
+                pareado_em = entrou_em
+            """)
+        .update();
+
+    entrar(pronta("Lia"), "{}").andExpect(jsonPath("$.semGenteDoIdioma").value(true));
   }
 
   @Test
@@ -308,7 +357,8 @@ class FilaApiTest extends BancoDeTeste {
     List<Evento> foraDaFila = estadoInicial.para(rui.id());
 
     assertThat(naFila).extracting(Evento::nome).containsExactly("fila.estado");
-    assertThat(naFila.getFirst().dados()).isEqualTo(EstadoNaFila.aguardandoCompativel(INICIO));
+    assertThat(naFila.getFirst().dados())
+        .isEqualTo(EstadoNaFila.aguardandoCompativel(INICIO, true));
     assertThat(foraDaFila).isEmpty();
   }
 
@@ -343,6 +393,12 @@ class FilaApiTest extends BancoDeTeste {
                 throw new AssertionError("a ponte da aplicação não devia ser chamada");
               });
     }
+  }
+
+  private void falar(ContaDeTeste conta, String idiomas) {
+    Idioma[] falados =
+        Arrays.stream(idiomas.split(" ")).map(Idioma::valueOf).toArray(Idioma[]::new);
+    contas.falar(conta.id(), falados[0], falados);
   }
 
   private ContaDeTeste pronta(String apelido) {

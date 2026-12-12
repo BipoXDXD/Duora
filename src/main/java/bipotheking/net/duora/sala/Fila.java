@@ -238,13 +238,17 @@ public class Fila {
           Objects.requireNonNull(entrada.encontroId()),
           Objects.requireNonNull(entrada.cenarioId()));
     }
+    boolean semGenteDoIdioma = !repositorio.semGenteDoIdioma(List.of(entrada.conta())).isEmpty();
     if (ocupacao.ativos() < limiteDeSimultaneidade.maximo()) {
-      return EstadoNaFila.aguardandoCompativel(entrada.entrouEm());
+      return EstadoNaFila.aguardandoCompativel(entrada.entrouEm(), semGenteDoIdioma);
     }
     int posicao = repositorio.posicaoDe(entrada.conta());
     OptionalInt estimativa =
         EstimativaDeVaga.minutos(posicao, ocupacao.terminosPrevistos(), relogio.instant());
     return EstadoNaFila.aguardandoVaga(
-        entrada.entrouEm(), posicao, estimativa.isPresent() ? estimativa.getAsInt() : null);
+        entrada.entrouEm(),
+        posicao,
+        estimativa.isPresent() ? estimativa.getAsInt() : null,
+        semGenteDoIdioma);
   }
 }
