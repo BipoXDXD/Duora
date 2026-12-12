@@ -6,6 +6,7 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { acompanharNavegacao } from "../../rotas/navegacaoNoDocumento";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { EstadoNaFila, Movimento } from "../../api/fila";
+import type { IdiomaFalado } from "../../api/perfil";
 import type { Canal, EstadoDaConexao } from "../../eventos/canal";
 import { ativarAvisos } from "../../notificacao/avisos";
 import type { DadosDaFila } from "../../rotas/rotas";
@@ -115,6 +116,7 @@ function espiarLocation() {
 
 interface Cenario {
   fila?: EstadoNaFila | null;
+  idiomasFalados?: IdiomaFalado[];
   movimento?: Movimento | null;
   avisosAtivos?: boolean;
   pushDesligado?: boolean;
@@ -126,6 +128,7 @@ interface Cenario {
 
 function renderizar({
   fila = ESPERANDO,
+  idiomasFalados = ["PT"],
   movimento = SEM_MOVIMENTO,
   avisosAtivos = false,
   pushDesligado = false,
@@ -134,7 +137,12 @@ function renderizar({
   chegouNavegando = false,
 }: Cenario = {}) {
   const falso = canalFalso();
-  const dados: DadosDaFila = { fila, movimento, localizacao: { consentida: false, atualizadaEm: null } };
+  const dados: DadosDaFila = {
+    fila,
+    movimento,
+    localizacao: { consentida: false, atualizadaEm: null },
+    idiomasFalados,
+  };
   const cliente = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const roteador = createMemoryRouter(
     [
@@ -152,6 +160,7 @@ function renderizar({
           />
         ),
       },
+      { path: "/encontrar/convite", element: <h1>Tela do convite</h1> },
       { path: "/encontrar", element: <h1>Tela de encontrar</h1> },
       { path: "/entrar", loader: () => loginPendente ?? null, element: <h1>Tela de entrar</h1> },
     ],
@@ -668,5 +677,113 @@ describe("sessão expirada invalida os efeitos da fila", () => {
     login.resolver(undefined);
     await act(() => vi.advanceTimersByTimeAsync(0));
     expect(screen.getByRole("heading", { name: "Tela de entrar" })).toBeVisible();
+  });
+});
+
+describe("sem ninguém do idioma", () => {
+  const SOZINHA: EstadoNaFila = { ...ESPERANDO, semGenteDoIdioma: true };
+  const MENSAGEM = "Ninguém que fala português está na fila agora. Você pode esperar ou convidar alguém.";
+  const NORMAL = "Ninguém compatível agora. Fique nesta tela ou ative os avisos.";
+
+  async function passar(ms: number) {
+    await act(() => vi.advanceTimersByTimeAsync(ms));
+  }
+
+  it("soDepoisDe60SegundosSeguidos", async () => {
+    vi.useFakeTimers();
+    prepararFetch();
+    const falso = renderizar({ fila: SOZINHA });
+
+    await passar(59_000);
+    expect(status()).toHaveTextContent(NORMAL);
+    // Outro estado igual no meio não recomeça a conta.
+    falso.emitir("fila.estado", SOZINHA);
+    await passar(1_000);
+
+    expect(status()).toHaveTextContent(MENSAGEM);
+    expect(status().querySelectorAll("p")).toHaveLength(1);
+    expect(screen.getByRole("link", { name: "Criar convite" })).toHaveAttribute("href", "/encontrar/convite");
+    expect(screen.getByRole("button", { name: "Ativar avisos" })).toBeInTheDocument();
+  });
+
+  it("alguemNoMeioRecomecaAConta", async () => {
+    vi.useFakeTimers();
+    prepararFetch();
+    const falso = renderizar({ fila: SOZINHA });
+
+    await passar(40_000);
+    falso.emitir("fila.estado", { ...ESPERANDO, semGenteDoIdioma: false });
+    falso.emitir("fila.estado", SOZINHA);
+    await passar(40_000);
+    expect(status()).toHaveTextContent(NORMAL);
+    await passar(20_000);
+
+    expect(status()).toHaveTextContent(MENSAGEM);
+  });
+
+  it("someQuandoAlguemApareceSemMexerNoFoco", async () => {
+    vi.useFakeTimers();
+    prepararFetch();
+    const falso = renderizar({ fila: SOZINHA });
+    await passar(60_000);
+    expect(status()).toHaveTextContent(MENSAGEM);
+    screen.getByRole("button", { name: "Sair da fila" }).focus();
+
+    falso.emitir("fila.estado", { ...ESPERANDO, semGenteDoIdioma: false });
+
+    expect(status()).toHaveTextContent(NORMAL);
+    expect(screen.queryByRole("link", { name: "Criar convite" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sair da fila" })).toHaveFocus();
+  });
+
+  it("oLinkQueSomeComOFocoODevolveAoTitulo", async () => {
+    vi.useFakeTimers();
+    prepararFetch();
+    const falso = renderizar({ fila: SOZINHA });
+    await passar(60_000);
+    screen.getByRole("link", { name: "Criar convite" }).focus();
+
+    falso.emitir("fila.estado", { ...ESPERANDO, semGenteDoIdioma: false });
+
+    expect(screen.getByRole("heading", { level: 1, name: "Na fila" })).toHaveFocus();
+  });
+
+  it("naoRepeteOAnuncio", async () => {
+    vi.useFakeTimers();
+    prepararFetch();
+    const falso = renderizar({ fila: SOZINHA });
+    await passar(60_000);
+    expect(status()).toHaveTextContent(MENSAGEM);
+    const mudancas = vi.fn();
+    const observador = new MutationObserver(mudancas);
+    observador.observe(status(), { childList: true, characterData: true, subtree: true });
+
+    falso.emitir("fila.estado", SOZINHA);
+    await passar(120_000);
+
+    expect(mudancas).not.toHaveBeenCalled();
+    observador.disconnect();
+  });
+
+  it("comOsDoisIdiomas", async () => {
+    vi.useFakeTimers();
+    prepararFetch();
+    renderizar({ fila: SOZINHA, idiomasFalados: ["EN", "PT"] });
+    await passar(60_000);
+
+    expect(status()).toHaveTextContent("Ninguém que fala inglês ou português está na fila agora.");
+  });
+
+  it.each<[string, Cenario]>([
+    ["o servidor anterior não manda o campo", { fila: ESPERANDO }],
+    ["os idiomas do perfil não vieram", { fila: SOZINHA, idiomasFalados: [] }],
+  ])("ficaNoTextoNormalQuando %s", async (_caso, cenario) => {
+    vi.useFakeTimers();
+    prepararFetch();
+    renderizar(cenario);
+    await passar(120_000);
+
+    expect(status()).toHaveTextContent(NORMAL);
+    expect(screen.queryByRole("link", { name: "Criar convite" })).not.toBeInTheDocument();
   });
 });

@@ -315,6 +315,7 @@ describe("criarRotas", () => {
     const clienteDeConsulta = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
     const localizacao = { consentida: false, atualizadaEm: null };
     clienteDeConsulta.setQueryData(["conta"], contaNoEstado("ATIVA"));
+    clienteDeConsulta.setQueryData(["perfil"], { apelido: "Lua", idiomasFalados: ["EN"] });
     clienteDeConsulta.setQueryData(["fila"], null);
     clienteDeConsulta.setQueryData(["perfil", "localizacao"], localizacao);
     stubarFetch(() => Promise.resolve(new Response(null, { status: 500 })));
@@ -324,7 +325,23 @@ describe("criarRotas", () => {
       "/encontrar/fila",
     );
 
-    expect(dados).toEqual({ fila: null, movimento: null, localizacao });
+    expect(dados).toEqual({ fila: null, movimento: null, localizacao, idiomasFalados: ["EN"] });
+  });
+
+  it("perfilQueFalhaNaoDerrubaAFila", async () => {
+    const clienteDeConsulta = new QueryClient({ defaultOptions: { queries: { staleTime: Infinity } } });
+    const localizacao = { consentida: false, atualizadaEm: null };
+    clienteDeConsulta.setQueryData(["conta"], contaNoEstado("ATIVA"));
+    clienteDeConsulta.setQueryData(["fila"], null);
+    clienteDeConsulta.setQueryData(["perfil", "localizacao"], localizacao);
+    stubarFetch(() => Promise.resolve(new Response(null, { status: 500 })));
+
+    const dados = await carregar(
+      filha(rotasDaCasca("/encontrar/fila", { clienteDeConsulta }), "encontrar/fila"),
+      "/encontrar/fila",
+    );
+
+    expect(dados).toEqual({ fila: null, movimento: null, localizacao, idiomasFalados: [] });
   });
 
   it("perfilComContaAguardandoVaiParaVerificacao", async () => {
