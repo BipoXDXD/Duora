@@ -93,8 +93,7 @@ class ContaController {
   @PutMapping("/idioma")
   ResponseEntity<Void> trocarIdioma(
       @ContaAtual(cadastroConcluido = false) ContaId conta, @RequestBody PedidoDeIdiomaJson corpo) {
-    Idioma idioma =
-        Idioma.deCodigo(corpo.idioma()).orElseThrow(CodigoIdioma.IDIOMA_INVALIDO::erro);
+    Idioma idioma = Idioma.deCodigo(corpo.idioma()).orElseThrow(CodigoIdioma.IDIOMA_INVALIDO::erro);
     limiteDeTaxa.consumir(LIMITE_DO_IDIOMA, conta.toString());
     repositorio.trocarIdioma(conta, idioma);
     return ResponseEntity.noContent().build();

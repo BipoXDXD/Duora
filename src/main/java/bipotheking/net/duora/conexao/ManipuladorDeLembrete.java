@@ -6,7 +6,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * Roda de hora em hora, porque as 19h chegam em horas diferentes para cada fuso, e aos 5 minutos,
- * porque um disparo adiantado leria 18h59 e pularia o dia. Um registro por pessoa/dia no PostgreSQL arbitra todas as JVMs do agendamento.
+ * porque um disparo adiantado leria 18h59 e pularia o dia. Um registro por pessoa/dia no PostgreSQL
+ * arbitra todas as JVMs do agendamento.
  */
 @Component
 @ConditionalOnProperty(name = "duora.agendamentos.habilitados", havingValue = "true")
