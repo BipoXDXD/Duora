@@ -4,5 +4,6 @@ package bipotheking.net.duora.moderacao.dominio;
 public enum OrigemCasoAbuso {
   CLOUDFLARE,
   ADMIN,
-  DENUNCIA
+  DENUNCIA,
+  HASH_CSAM
 }
