@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { fusoDoNavegador } from "../fuso";
 import type { InscricaoDoNavegador } from "../api/push";
 import { MENSAGEM_DE_CAPACIDADES } from "../sw/notificacao";
 import {
@@ -161,6 +162,7 @@ describe("ativarAvisos", () => {
     expect(falso.api.inscrever).toHaveBeenCalledWith({
       endpoint: falso.nova.endpoint,
       chaves: { p256dh: "chave-p256dh", auth: "chave-auth" },
+      fuso: fusoDoNavegador(),
     });
   });
 
@@ -203,6 +205,7 @@ describe("ativarAvisos", () => {
     expect(api.inscrever).toHaveBeenCalledWith({
       endpoint: ENDPOINT,
       chaves: { p256dh: "chave-p256dh", auth: "chave-auth" },
+      fuso: fusoDoNavegador(),
     });
   });
 
@@ -277,6 +280,7 @@ describe("renovarAvisos", () => {
     expect(api.inscrever).toHaveBeenCalledWith({
       endpoint: ENDPOINT,
       chaves: { p256dh: "chave-p256dh", auth: "chave-auth" },
+      fuso: fusoDoNavegador(),
     });
   });
 

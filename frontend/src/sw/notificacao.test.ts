@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { fusoDoNavegador } from "../fuso";
 import { corpoDaInscricao, janelaParaFocar, notificacaoDoPush, urlSegura } from "./notificacao";
 
 const ORIGEM = "https://duora.app";
@@ -167,7 +168,7 @@ describe("corpoDaInscricao", () => {
         keys: { p256dh: "p", auth: "a" },
         expirationTime: null,
       }),
-    ).toEqual({ endpoint: "https://push.exemplo/abc", chaves: { p256dh: "p", auth: "a" } });
+    ).toEqual({ endpoint: "https://push.exemplo/abc", chaves: { p256dh: "p", auth: "a" }, fuso: fusoDoNavegador() });
   });
 
   it.each<PushSubscriptionJSON>([
