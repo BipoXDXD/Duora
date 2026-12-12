@@ -2,22 +2,27 @@ package bipotheking.net.duora.e2e;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
 
-import bipotheking.net.duora.conta.ContaId;
 import bipotheking.net.duora.conta.ContasDeTeste;
 import bipotheking.net.duora.conta.ContasDeTeste.ContaDeTeste;
+import bipotheking.net.duora.e2e.NavegadorExtension.ComAudioSimulado;
 import bipotheking.net.duora.e2e.NavegadorExtension.Participantes;
+import bipotheking.net.duora.e2e.VozPagina.EstatisticasDeVoz;
+import bipotheking.net.duora.notificacao.MensagemDeEmail;
 import bipotheking.net.duora.perfil.PerfisDeTeste;
-import bipotheking.net.duora.sala.Fila;
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
 import com.microsoft.playwright.options.Cookie;
+import com.microsoft.playwright.options.RequestOptions;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -30,8 +35,10 @@ import org.springframework.test.context.DynamicPropertySource;
 
 /**
  * O site com o cookie {@code idioma=en}: cada tela abre pelo título em inglês e não mostra nem lê
- * em voz alta nada em português, e duas pessoas vão da fila à conexão sem sair do inglês.
+ * em voz alta nada em português, e duas pessoas vão do cadastro à conexão, com voz no encontro, sem
+ * sair do inglês.
  */
+@ComAudioSimulado
 class JornadaEmInglesIT extends ContaE2eBase {
 
   /** Palavras sem acento que só existem em português e são comuns nas telas. */
@@ -81,7 +88,7 @@ class JornadaEmInglesIT extends ContaE2eBase {
   /** O órgão brasileiro, as cidades e os endereços ficam como são nos dois idiomas. */
   private static final Pattern NAO_SE_TRADUZ =
       Pattern.compile(
-          "\\S+@\\S+|/denunciar|Brasília|São Paulo|Autoridade Nacional de Proteção de Dados");
+          "https?://\\S+|\\S+@\\S+|/denunciar|Brasília|São Paulo|Autoridade Nacional de Proteção de Dados");
 
   /** O que a pessoa vê, mais o título da aba e os nomes que o leitor de tela anuncia. */
   private static final String TEXTOS_DA_TELA =
@@ -97,9 +104,10 @@ class JornadaEmInglesIT extends ContaE2eBase {
 
   @Autowired private ContasDeTeste contas;
   @Autowired private PerfisDeTeste perfis;
-  @Autowired private Fila fila;
 
-  private final List<ContaId> criadas = new ArrayList<>();
+  /** Quem pode estar na fila no fim do teste: sai, para não ser par de alguém do teste seguinte. */
+  private final List<TerracoPagina> naFila = new ArrayList<>();
+
   private final List<EncontroDaContaPagina> paginas = new ArrayList<>();
 
   @DynamicPropertySource
@@ -110,7 +118,9 @@ class JornadaEmInglesIT extends ContaE2eBase {
   @AfterEach
   void limpar() throws Throwable {
     List<Executable> etapas = new ArrayList<>();
-    criadas.forEach(id -> etapas.add(() -> fila.desistir(id)));
+    for (TerracoPagina pessoa : naFila) {
+      etapas.add(() -> sairDaFila(pessoa));
+    }
     etapas.addAll(EncontroDaContaPagina.limpezas(paginas, raiz()));
     LimpezaDeJornada.executar(etapas);
   }
@@ -167,28 +177,34 @@ class JornadaEmInglesIT extends ContaE2eBase {
   }
 
   @Test
-  void daFilaAConexao(Participantes participantes) {
-    TerracoPagina ana = comConta(participantes, "Ana");
-    TerracoPagina bruno = comConta(participantes, "Bruno");
+  void doCadastroAConexaoPassandoPelaVoz(Participantes participantes) {
+    TerracoPagina ana = cadastrar(participantes, "Ana");
+    TerracoPagina bruno = cadastrar(participantes, "Bruno");
 
-    ana.abrir(raiz() + "encontrar").botao("Join the queue").click();
-    assertThat(tituloDe(ana.page())).hasText("In the queue");
-    assertSoIngles(ana.page());
-    bruno.abrir(raiz() + "encontrar").botao("Join the queue").click();
-
+    tocar(ana.abrir(raiz() + "encontrar"), "Join the queue");
+    assertTitulo(ana, "In the queue");
+    tocar(bruno.abrir(raiz() + "encontrar"), "Join the queue");
     for (TerracoPagina pessoa : List.of(ana, bruno)) {
       assertThat(pessoa.botao("Ask to end")).isVisible();
       assertThat(pessoa.botao("Report")).isVisible();
       assertSoIngles(pessoa.page());
     }
 
+    conversarPorVoz(ana, bruno);
+
     ana.page().getByLabel("Message", new Page.GetByLabelOptions().setExact(true)).fill("Hi!");
-    ana.botao("Send").click();
+    tocar(ana, "Send");
     assertThat(bruno.page().getByText("Hi!", new Page.GetByTextOptions().setExact(true)))
         .isVisible();
 
-    ana.botao("Ask to end").click();
-    bruno.botao("End").click();
+    tocar(ana, "Ask to end");
+    // O painel de voz também tem um "End".
+    tocar(
+        bruno
+            .page()
+            .getByRole(AriaRole.GROUP, new Page.GetByRoleOptions().setName("Ana"))
+            .getByRole(
+                AriaRole.BUTTON, new Locator.GetByRoleOptions().setName("End").setExact(true)));
     for (TerracoPagina pessoa : List.of(ana, bruno)) {
       assertThat(tituloDe(pessoa.page())).containsText("Want to keep talking with");
       assertSoIngles(pessoa.page());
@@ -203,19 +219,122 @@ class JornadaEmInglesIT extends ContaE2eBase {
     }
   }
 
+  /** Uma conta nova, do pedido do link ao perfil salvo, só pela tela e pelo e-mail. */
+  private TerracoPagina cadastrar(Participantes participantes, String apelido) {
+    TerracoPagina pessoa = emIngles(participantes, VozPagina.sondas(false, false));
+    participantes.permitirMicrofone(pessoa);
+    naFila.add(pessoa);
+    Page page = pessoa.page();
+    TurnstileFalso.instalar(page);
+    String email = emailNovo();
+
+    pessoa.abrir(raiz() + "entrar");
+    page.getByLabel("Your email").fill(email);
+    page.waitForResponse("**/api/conta/entrar", () -> tocar(pessoa, "Send link"));
+    assertSoIngles(page);
+    String link = linkRecebido(email);
+    MensagemDeEmail mensagem = emailRecebido(email);
+    assertThat(portuguesEm(mensagem.assunto() + "\n" + mensagem.texto())).isEmpty();
+
+    pessoa.abrir(link);
+    assertTitulo(pessoa, "Confirm sign-in");
+    tocar(pessoa, "Sign in");
+
+    assertTitulo(pessoa, "Almost there");
+    paginas.add(new EncontroDaContaPagina(pessoa));
+    page.getByLabel("Date of birth").fill("1990-05-10");
+    marcar(page, "I've read and accept the Terms of Use and Privacy Policy");
+    tocar(pessoa, "Finish signing up");
+
+    assertTitulo(pessoa, "Confirm your age");
+    marcar(page, "I agree to the use of my image to confirm my age");
+    tocar(pessoa, "Start selfie");
+    tocar(pessoa, "Simulate capture");
+    assertThat(page.getByText("Age confirmed")).isVisible();
+    assertSoIngles(page);
+    page.getByRole(AriaRole.LINK, new Page.GetByRoleOptions().setName("Set up my profile")).click();
+
+    assertTitulo(pessoa, "My profile");
+    page.getByLabel("Nickname").fill(apelido);
+    marcar(page, "Friendship");
+    tocar(pessoa, "Save profile");
+    assertThat(page.getByText("Profile saved.")).isVisible();
+    assertSoIngles(page);
+    return pessoa;
+  }
+
+  /** Os dois entram na voz e Bruno ouve Ana. O WebKit do Playwright não tem captura simulada. */
+  private static void conversarPorVoz(TerracoPagina ana, TerracoPagina bruno) {
+    tocar(ana, "Join voice");
+    assertSoIngles(ana.page());
+    tocar(bruno, "Join voice");
+    for (TerracoPagina pessoa : List.of(ana, bruno)) {
+      assertThat(pessoa.botao("Turn on microphone")).isVisible();
+      assertSoIngles(pessoa.page());
+    }
+    if ("webkit".equals(Navegador.NOME)) {
+      return;
+    }
+    VozPagina vozDeBruno = new VozPagina(bruno);
+    new VozPagina(ana).aguardarTransporte();
+    vozDeBruno.aguardarTransporte();
+
+    tocar(ana, "Turn on microphone");
+
+    assertThat(ana.botao("Turn off microphone")).isVisible();
+    assertSoIngles(ana.page());
+    await()
+        .atMost(Duration.ofSeconds(20))
+        .pollInterval(Duration.ofMillis(400))
+        .untilAsserted(() -> {
+          EstatisticasDeVoz ouvido = vozDeBruno.estatisticas(Duration.ofMillis(900));
+          assertThat(ouvido.segunda().totalAudioEnergy())
+              .isGreaterThan(ouvido.primeira().totalAudioEnergy());
+        });
+  }
+
   private TerracoPagina comConta(Participantes participantes, String apelido) {
     ContaDeTeste conta = contas.criarAtiva();
+    contas.usarIngles(conta.id());
     perfis.definir(conta.id(), apelido, FilaPublicaIT.SO_AMIZADE, Optional.empty());
-    criadas.add(conta.id());
-    TerracoPagina pagina = Contas.comConta(emIngles(participantes), conta, raiz());
-    paginas.add(new EncontroDaContaPagina(pagina));
-    return pagina;
+    return Contas.comConta(emIngles(participantes), conta, raiz());
   }
 
   private TerracoPagina emIngles(Participantes participantes) {
-    TerracoPagina pagina = participantes.novo();
+    return emIngles(participantes, page -> {});
+  }
+
+  private TerracoPagina emIngles(Participantes participantes, Consumer<Page> preparar) {
+    TerracoPagina pagina = participantes.novoEmIngles(preparar);
     pagina.page().context().addCookies(List.of(new Cookie("idioma", "en").setUrl(raiz())));
     return pagina;
+  }
+
+  private void sairDaFila(TerracoPagina pessoa) {
+    pessoa
+        .page()
+        .request()
+        .delete(raiz() + "api/fila", RequestOptions.create().setHeader("X-Duora", "1"))
+        .dispose();
+  }
+
+  /** Toca no botão quando ele fica disponível: o Playwright não espera o aria-disabled. */
+  private static void tocar(TerracoPagina pessoa, String nome) {
+    tocar(pessoa.botao(nome));
+  }
+
+  private static void tocar(Locator botao) {
+    assertThat(botao).not().hasAttribute("aria-disabled", "true");
+    botao.click();
+  }
+
+  private static void marcar(Page page, String nome) {
+    page.getByRole(AriaRole.CHECKBOX, new Page.GetByRoleOptions().setName(nome)).check();
+  }
+
+  private static void assertTitulo(TerracoPagina pessoa, String titulo) {
+    assertThat(tituloDe(pessoa.page())).hasText(titulo);
+    assertSoIngles(pessoa.page());
   }
 
   private static Locator tituloDe(Page page) {
@@ -223,16 +342,18 @@ class JornadaEmInglesIT extends ContaE2eBase {
   }
 
   private static void assertSoIngles(Page page) {
-    String textos = NAO_SE_TRADUZ.matcher((String) page.evaluate(TEXTOS_DA_TELA)).replaceAll(" ");
-    List<String> emPortugues =
-        PALAVRA
-            .matcher(textos)
-            .results()
-            .map(achado -> achado.group().toLowerCase(Locale.ROOT))
-            .filter(palavra -> ACENTO.matcher(palavra).find() || COMUNS.contains(palavra))
-            .distinct()
-            .toList();
+    assertThat(portuguesEm((String) page.evaluate(TEXTOS_DA_TELA)))
+        .as("Português em " + page.url())
+        .isEmpty();
+  }
 
-    assertThat(emPortugues).as("Português em " + page.url()).isEmpty();
+  private static List<String> portuguesEm(String texto) {
+    return PALAVRA
+        .matcher(NAO_SE_TRADUZ.matcher(texto).replaceAll(" "))
+        .results()
+        .map(achado -> achado.group().toLowerCase(Locale.ROOT))
+        .filter(palavra -> ACENTO.matcher(palavra).find() || COMUNS.contains(palavra))
+        .distinct()
+        .toList();
   }
 }
