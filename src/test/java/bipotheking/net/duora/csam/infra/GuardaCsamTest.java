@@ -46,6 +46,35 @@ class GuardaCsamTest {
   }
 
   @Test
+  void producaoComCadastroAbertoRecusaSemVerificacaoDeCsam() {
+    contexto
+        .withPropertyValues(
+            "spring.profiles.active=prod",
+            "duora.cadastro.aberto=true",
+            "duora.imagens.csam.provedor=nenhum")
+        .run(c ->
+            assertThat(c)
+                .hasFailed()
+                .getFailure()
+                .rootCause()
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("duora.imagens.csam.provedor"));
+  }
+
+  @Test
+  void producaoComCadastroFechadoAceitaSemVerificacaoDeCsam() {
+    contexto
+        .withPropertyValues(
+            "spring.profiles.active=prod",
+            "duora.cadastro.aberto=false",
+            "duora.imagens.csam.provedor=nenhum")
+        .run(c -> {
+          assertThat(c).hasNotFailed();
+          assertThat(c).getBean(VerificacaoDeCsam.class).isInstanceOf(SemVerificacaoDeCsam.class);
+        });
+  }
+
+  @Test
   void provedorAusenteRegistraSemVerificacao() {
     contexto.run(c -> {
       assertThat(c).hasNotFailed();

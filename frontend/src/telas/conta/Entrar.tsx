@@ -90,6 +90,7 @@ export function Entrar({ carregarTurnstile: carregar }: PropsDeEntrar): ReactEle
     <>
       <title>{ENTRAR.tituloDaAba}</title>
       <h1 className={TITULO_DA_CASCA}>{ENTRAR.titulo}</h1>
+      <p className="mt-(--e-2) mb-0 text-[0.9375rem] leading-[1.5] text-texto-2">{ENTRAR.descricao}</p>
       <form className="mt-(--e-6) grid gap-(--e-4)" onSubmit={enviar}>
         <div className={CAMPO}>
           <label className={ROTULO} htmlFor="entrar-email">
@@ -106,6 +107,11 @@ export function Entrar({ carregarTurnstile: carregar }: PropsDeEntrar): ReactEle
             required
             aria-describedby={emailRecusado ? "entrar-erro" : undefined}
             aria-invalid={emailRecusado ? true : undefined}
+            onChange={() => {
+              if (emailRecusado) {
+                pedido.reset();
+              }
+            }}
           />
         </div>
         <CaixaDaVerificacao verificacao={verificacao} idDaFalha="entrar-falha-verificacao" carregar={carregar} />

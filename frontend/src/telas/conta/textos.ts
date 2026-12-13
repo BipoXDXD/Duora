@@ -23,6 +23,8 @@ export const ENTRAR = emIdioma({
   pt: {
     titulo: "Entrar no Duora",
     tituloDaAba: "Entrar · Duora",
+    descricao:
+      "Informe seu e-mail para entrar ou criar sua conta. O Duora é para maiores de 18 anos e pede verificação de idade.",
     rotuloDoEmail: "Seu e-mail",
     enviar: "Enviar link",
     enviando: "Enviando…",
@@ -32,6 +34,8 @@ export const ENTRAR = emIdioma({
   en: {
     titulo: "Sign in to Duora",
     tituloDaAba: "Sign in · Duora",
+    descricao:
+      "Enter your email to sign in or create your account. Duora is for people 18+ and requires age verification.",
     rotuloDoEmail: "Your email",
     enviar: "Send link",
     enviando: "Sending…",
