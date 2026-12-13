@@ -4,19 +4,19 @@ import bipotheking.net.duora.conta.dominio.ConferenciaDeDocumento;
 import bipotheking.net.duora.conta.dominio.FornecedorIndisponivel;
 import bipotheking.net.duora.conta.dominio.Imagem;
 import bipotheking.net.duora.conta.dominio.ResultadoDoDocumento;
+import bipotheking.net.duora.conta.dominio.TipoDeDocumento;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.time.format.DateTimeFormatter;
-import java.time.format.DateTimeParseException;
-import java.time.format.ResolverStyle;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -30,24 +30,36 @@ import software.amazon.awssdk.services.rekognition.model.ImageTooLargeException;
 import software.amazon.awssdk.services.rekognition.model.InvalidImageFormatException;
 import software.amazon.awssdk.services.rekognition.model.InvalidParameterException;
 import software.amazon.awssdk.services.textract.TextractClient;
+import software.amazon.awssdk.services.textract.model.AnalyzeIDDetections;
+import software.amazon.awssdk.services.textract.model.AnalyzeIdResponse;
 import software.amazon.awssdk.services.textract.model.BadDocumentException;
 import software.amazon.awssdk.services.textract.model.Block;
 import software.amazon.awssdk.services.textract.model.BlockType;
+import software.amazon.awssdk.services.textract.model.Document;
 import software.amazon.awssdk.services.textract.model.DocumentTooLargeException;
 import software.amazon.awssdk.services.textract.model.FeatureType;
+import software.amazon.awssdk.services.textract.model.IdentityDocument;
+import software.amazon.awssdk.services.textract.model.IdentityDocumentField;
+import software.amazon.awssdk.services.textract.model.NormalizedValue;
 import software.amazon.awssdk.services.textract.model.Query;
 import software.amazon.awssdk.services.textract.model.UnsupportedDocumentException;
 
 /**
  * Conferência do documento na AWS ({@code us-east-1}), sem guardar nada: as imagens vão inline
- * ({@code Bytes}), nunca pelo S3. O Textract {@code AnalyzeDocument} com {@code QUERIES} pergunta a
- * data de nascimento na frente e, se ela não trouxer, no verso (o RG antigo a traz atrás). Vale a
- * resposta de maior confiança que tenha pelo menos {@link #CONFIANCA_MINIMA} e esteja em {@code
- * dd/MM/aaaa} (aceita {@code .} ou {@code -} no lugar da barra), com data que existe. Sem ela, o
- * documento fica não reconhecido, como uma foto ruim. Com ela, o Rekognition {@code CompareFaces}
- * compara a frente com a selfie pelo {@link #LIMIAR_DE_SEMELHANCA}; sem rosto na frente, ou imagem
- * que ele recusa, o rosto não confere. Data de menor não pula o rosto: a decisão olha o rosto antes
- * da idade.
+ * ({@code Bytes}), nunca pelo S3. O Textract {@code AnalyzeID} lê a frente (e o verso, quando
+ * presente) em um único pedido; se devolver zona MRZ válida ({@code MRZ_CODE} ou linhas {@code
+ * BlockType.LINE} pelo padrão ICAO 9303), usa essa data única. Senão, interpreta o campo {@code
+ * DATE_OF_BIRTH} de maior confiança (&ge; {@link #CONFIANCA_MINIMA}) primeiro pelo texto bruto
+ * (para preservar ambiguidades {@code dd/MM} vs {@code MM/dd}) e só recorre a {@code
+ * normalizedValue} se o texto não produzir data válida.
+ *
+ * <p>Se o {@code AnalyzeID} concluir sem nenhuma data válida, cai para o Textract {@code
+ * AnalyzeDocument} com {@code QUERIES} na frente e, se preciso, no verso (checando primeiro {@code
+ * BlockType.LINE} como MRZ e depois {@code QUERY_RESULT} por maior confiança). Com ao menos uma
+ * data, o Rekognition {@code CompareFaces} compara a frente com a selfie pelo {@link
+ * #LIMIAR_DE_SEMELHANCA}; se a frente não tiver rosto detectável ({@code
+ * InvalidParameterException}) e houver verso, tenta o verso. Data de menor não pula o rosto: a
+ * decisão olha o rosto antes da idade.
  *
  * <p>A AWS não avalia a autenticidade do documento: {@code documentoAceito} quer dizer só que a
  * data foi lida (ADR 0007).
@@ -70,7 +82,6 @@ final class ConferenciaDeDocumentoAws implements ConferenciaDeDocumento, AutoClo
   static final float LIMIAR_DE_SEMELHANCA = 90f;
 
   private static final ZoneId FUSO = ZoneId.of("America/Sao_Paulo");
-  private static final LocalDate PRIMEIRO_NASCIMENTO = LocalDate.of(1900, 1, 1);
 
   /**
    * Confiança mínima (0 a 100) da resposta do Textract. Uma data mal lida que passe daqui ainda vai
@@ -86,19 +97,15 @@ final class ConferenciaDeDocumentoAws implements ConferenciaDeDocumento, AutoClo
   private static final Logger LOG = LoggerFactory.getLogger(ConferenciaDeDocumentoAws.class);
 
   private static final String FORNECEDOR = "aws";
+  private static final String ANALYZE_ID = "analyze_id";
   private static final String FRENTE = "documento-frente";
   private static final String VERSO = "documento-verso";
   private static final String ROSTO = "rosto";
-
-  /** Dia e mês com dois dígitos, ano com quatro, barra, ponto ou hífen, espaços em volta. */
-  private static final Pattern DATA =
-      Pattern.compile("^\\s*(\\d{2})\\s*[/.-]\\s*(\\d{2})\\s*[/.-]\\s*(\\d{4})\\s*$");
-
-  private static final DateTimeFormatter DIA_MES_ANO =
-      DateTimeFormatter.ofPattern("dd/MM/uuuu").withResolverStyle(ResolverStyle.STRICT);
+  private static final String CAMPO_MRZ = "MRZ_CODE";
+  private static final String CAMPO_NASCIMENTO = "DATE_OF_BIRTH";
 
   private static final ResultadoDoDocumento NAO_RECONHECIDO =
-      new ResultadoDoDocumento(false, Optional.empty(), false);
+      new ResultadoDoDocumento(false, List.of(), false);
 
   /** Credencial, assinatura ou permissão recusada; {@code ExpiredToken*} entra pelo prefixo. */
   private static final Set<String> CODIGOS_DE_ACESSO_NEGADO =
@@ -113,22 +120,41 @@ final class ConferenciaDeDocumentoAws implements ConferenciaDeDocumento, AutoClo
   private final TextractClient textract;
   private final RekognitionClient rekognition;
   private final MedicaoDeFornecedor medicao;
+  private final Clock relogio;
 
   ConferenciaDeDocumentoAws(
       TextractClient textract, RekognitionClient rekognition, MedicaoDeFornecedor medicao) {
+    this(textract, rekognition, medicao, Clock.system(FUSO));
+  }
+
+  ConferenciaDeDocumentoAws(
+      TextractClient textract,
+      RekognitionClient rekognition,
+      MedicaoDeFornecedor medicao,
+      Clock relogio) {
     this.textract = Objects.requireNonNull(textract, "textract");
     this.rekognition = Objects.requireNonNull(rekognition, "rekognition");
     this.medicao = Objects.requireNonNull(medicao, "medicao");
+    this.relogio = Objects.requireNonNull(relogio, "relogio");
   }
 
   @Override
-  public ResultadoDoDocumento conferir(Imagem frente, Imagem verso, Imagem selfie) {
-    Optional<LocalDate> data = lerData(frente, FRENTE).or(() -> lerData(verso, VERSO));
-    if (data.isEmpty()) {
+  public ResultadoDoDocumento conferir(
+      TipoDeDocumento tipo, Imagem frente, Optional<Imagem> verso, Imagem selfie) {
+    Objects.requireNonNull(tipo, "tipo");
+    Objects.requireNonNull(frente, "frente");
+    Objects.requireNonNull(verso, "verso");
+    Objects.requireNonNull(selfie, "selfie");
+    if (tipo.exigeVerso() != verso.isPresent()) {
+      throw new IllegalArgumentException("Documento " + tipo + " exige verso=" + tipo.exigeVerso());
+    }
+    LocalDate hoje = LocalDate.now(relogio.withZone(FUSO));
+    List<LocalDate> datas = lerDatas(frente, verso, hoje);
+    if (datas.isEmpty()) {
       LOG.info("AWS não leu a data de nascimento no documento: não reconhecido");
       return NAO_RECONHECIDO;
     }
-    return new ResultadoDoDocumento(true, data, rostoConfere(frente, selfie));
+    return new ResultadoDoDocumento(true, datas, rostoConfere(frente, verso, selfie));
   }
 
   @Override
@@ -140,7 +166,87 @@ final class ConferenciaDeDocumentoAws implements ConferenciaDeDocumento, AutoClo
     }
   }
 
-  private Optional<LocalDate> lerData(Imagem documento, String passo) {
+  private List<LocalDate> lerDatas(Imagem frente, Optional<Imagem> verso, LocalDate hoje) {
+    List<Document> paginas = new ArrayList<>(2);
+    paginas.add(Document.builder().bytes(bytes(frente)).build());
+    verso.ifPresent(v -> paginas.add(Document.builder().bytes(bytes(v)).build()));
+    AnalyzeIdResponse respostaId;
+    try {
+      respostaId =
+          chamar(
+              ANALYZE_ID,
+              () -> textract.analyzeID(r -> r.documentPages(paginas)),
+              ConferenciaDeDocumentoAws::documentoRecusado);
+    } catch (BadDocumentException | UnsupportedDocumentException | DocumentTooLargeException e) {
+      LOG.info("AWS recusou o documento em {} ({})", ANALYZE_ID, codigo(e.awsErrorDetails()));
+      return List.of();
+    }
+    List<LocalDate> datasId = extrairDatasDeAnalyzeId(respostaId, hoje);
+    if (!datasId.isEmpty()) {
+      return datasId;
+    }
+    List<LocalDate> datasFrente = lerDataPorQueries(frente, FRENTE, hoje);
+    if (!datasFrente.isEmpty() || verso.isEmpty()) {
+      return datasFrente;
+    }
+    return lerDataPorQueries(verso.get(), VERSO, hoje);
+  }
+
+  private static List<LocalDate> extrairDatasDeAnalyzeId(
+      AnalyzeIdResponse resposta, LocalDate hoje) {
+    List<IdentityDocument> documentos = resposta.identityDocuments();
+    Set<LocalDate> datasMrz = new LinkedHashSet<>();
+    for (IdentityDocument documento : documentos) {
+      coletarMrzDoDocumento(documento, hoje, datasMrz);
+    }
+    if (datasMrz.size() == 1) {
+      return List.of(datasMrz.iterator().next());
+    }
+    List<AnalyzeIDDetections> candidatos =
+        documentos.stream()
+            .flatMap(doc -> doc.identityDocumentFields().stream())
+            .filter(f -> f.type() != null && CAMPO_NASCIMENTO.equals(f.type().text()))
+            .map(IdentityDocumentField::valueDetection)
+            .filter(d -> d != null && d.confidence() != null && d.confidence() >= CONFIANCA_MINIMA)
+            .sorted(
+                Comparator.comparing((AnalyzeIDDetections d) -> confianca(d.confidence()))
+                    .reversed())
+            .toList();
+    for (AnalyzeIDDetections candidato : candidatos) {
+      String texto = candidato.text();
+      if (texto != null) {
+        List<LocalDate> doTexto = LeitorDeDataInternacional.interpretar(texto, hoje);
+        if (!doTexto.isEmpty()) {
+          return doTexto;
+        }
+      }
+      NormalizedValue normalizado = candidato.normalizedValue();
+      if (normalizado != null && normalizado.value() != null) {
+        List<LocalDate> doNormalizado =
+            LeitorDeDataInternacional.interpretar(normalizado.value(), hoje);
+        if (!doNormalizado.isEmpty()) {
+          return doNormalizado;
+        }
+      }
+    }
+    return List.of();
+  }
+
+  private static void coletarMrzDoDocumento(
+      IdentityDocument documento, LocalDate hoje, Set<LocalDate> datas) {
+    documento.identityDocumentFields().stream()
+        .filter(f -> f.type() != null && CAMPO_MRZ.equals(f.type().text()))
+        .map(IdentityDocumentField::valueDetection)
+        .filter(Objects::nonNull)
+        .map(AnalyzeIDDetections::text)
+        .filter(Objects::nonNull)
+        .map(texto -> LeitorDeMrz.lerDataDeNascimento(texto, hoje))
+        .flatMap(Optional::stream)
+        .forEach(datas::add);
+    LeitorDeMrz.lerDataDeNascimento(linhasDe(documento.blocks()), hoje).ifPresent(datas::add);
+  }
+
+  private List<LocalDate> lerDataPorQueries(Imagem documento, String passo, LocalDate hoje) {
     List<Block> blocos;
     try {
       blocos =
@@ -153,88 +259,100 @@ final class ConferenciaDeDocumentoAws implements ConferenciaDeDocumento, AutoClo
                               .featureTypes(FeatureType.QUERIES)
                               .queriesConfig(q -> q.queries(PERGUNTAS)))
                       .blocks(),
-              e ->
-                  e instanceof BadDocumentException
-                      || e instanceof UnsupportedDocumentException
-                      || e instanceof DocumentTooLargeException);
+              ConferenciaDeDocumentoAws::documentoRecusado);
     } catch (BadDocumentException | UnsupportedDocumentException | DocumentTooLargeException e) {
       LOG.info("AWS recusou o documento em {} ({})", passo, codigo(e.awsErrorDetails()));
-      return Optional.empty();
+      return List.of();
     }
-    List<LocalDate> lidas =
+    Optional<LocalDate> mrz = LeitorDeMrz.lerDataDeNascimento(linhasDe(blocos), hoje);
+    if (mrz.isPresent()) {
+      return List.of(mrz.get());
+    }
+    List<Block> respostas =
         blocos.stream()
             .filter(b -> b.blockType() == BlockType.QUERY_RESULT)
             .filter(b -> b.confidence() != null && b.confidence() >= CONFIANCA_MINIMA)
-            .map(b -> data(b.text()))
-            .flatMap(Optional::stream)
-            .distinct()
+            .filter(b -> b.text() != null)
+            .sorted(Comparator.comparing((Block b) -> confianca(b.confidence())).reversed())
             .toList();
-    if (lidas.size() > 1) {
-      LOG.info("AWS leu datas diferentes em {}: não reconhecido", passo);
-      return Optional.empty();
+    for (Block resposta : respostas) {
+      List<LocalDate> datas = LeitorDeDataInternacional.interpretar(resposta.text(), hoje);
+      if (!datas.isEmpty()) {
+        return datas;
+      }
     }
-    if (lidas.size() == 1 && !plausivel(lidas.getFirst())) {
-      LOG.info("AWS leu data implausível em {}: não reconhecido", passo);
-      return Optional.empty();
-    }
-    return lidas.stream().findFirst();
+    return List.of();
   }
 
-  /**
-   * Nascimento possível: de 1900 até hoje. Data futura é validade; o resto é erro de leitura que,
-   * aceito, poderia dar menor de idade a um adulto e recusá-lo para sempre.
-   */
-  private static boolean plausivel(LocalDate data) {
-    return !data.isBefore(PRIMEIRO_NASCIMENTO) && !data.isAfter(LocalDate.now(FUSO));
+  private static List<String> linhasDe(List<Block> blocos) {
+    return blocos.stream()
+        .filter(b -> b.blockType() == BlockType.LINE && b.text() != null)
+        .map(Block::text)
+        .toList();
   }
 
-  /** {@code dd/MM/aaaa} com data que existe; qualquer outra coisa fica vazia. */
-  static Optional<LocalDate> data(@Nullable String texto) {
-    if (texto == null) {
-      return Optional.empty();
+  private static boolean documentoRecusado(AwsServiceException e) {
+    return e instanceof BadDocumentException
+        || e instanceof UnsupportedDocumentException
+        || e instanceof DocumentTooLargeException;
+  }
+
+  private static float confianca(@Nullable Float valor) {
+    return valor == null ? 0f : valor;
+  }
+
+  private enum DesfechoRosto {
+    CONFERE,
+    NAO_CONFERE,
+    SEM_ROSTO
+  }
+
+  private boolean rostoConfere(Imagem frente, Optional<Imagem> verso, Imagem selfie) {
+    DesfechoRosto daFrente = compararLado(frente, selfie, verso.isPresent());
+    if (daFrente == DesfechoRosto.SEM_ROSTO && verso.isPresent()) {
+      return compararLado(verso.get(), selfie, false) == DesfechoRosto.CONFERE;
     }
-    Matcher partes = DATA.matcher(texto);
-    if (!partes.matches()) {
-      return Optional.empty();
-    }
+    return daFrente == DesfechoRosto.CONFERE;
+  }
+
+  private DesfechoRosto compararLado(Imagem origem, Imagem selfie, boolean versoEmSeguida) {
     try {
-      return Optional.of(
-          LocalDate.parse(
-              partes.group(1) + "/" + partes.group(2) + "/" + partes.group(3), DIA_MES_ANO));
-    } catch (DateTimeParseException e) {
-      return Optional.empty();
-    }
-  }
-
-  private boolean rostoConfere(Imagem frente, Imagem selfie) {
-    List<CompareFacesMatch> semelhantes;
-    try {
-      semelhantes =
-          chamar(
-              ROSTO,
-              () ->
-                  rekognition
-                      .compareFaces(r ->
-                          r.sourceImage(i -> i.bytes(bytes(frente)))
-                              .targetImage(i -> i.bytes(bytes(selfie)))
-                              .similarityThreshold(LIMIAR_DE_SEMELHANCA))
-                      .faceMatches(),
-              e ->
-                  e instanceof InvalidParameterException
-                      || e instanceof InvalidImageFormatException
-                      || e instanceof ImageTooLargeException);
+      return compararRosto(origem, selfie) ? DesfechoRosto.CONFERE : DesfechoRosto.NAO_CONFERE;
     } catch (InvalidParameterException e) {
-      // Sem rosto na frente, mas também pedido nosso malformado: warn para não sumir como DUVIDA.
-      LOG.warn(
-          "AWS não achou rosto ou recusou o pedido em {} ({}): rosto não confere",
-          ROSTO,
-          codigo(e.awsErrorDetails()));
-      return false;
+      if (versoEmSeguida) {
+        LOG.warn(
+            "AWS não achou rosto na frente em {} ({}): tentando verso",
+            ROSTO,
+            codigo(e.awsErrorDetails()));
+      } else {
+        LOG.warn(
+            "AWS não achou rosto ou recusou o pedido em {} ({}): rosto não confere",
+            ROSTO,
+            codigo(e.awsErrorDetails()));
+      }
+      return DesfechoRosto.SEM_ROSTO;
     } catch (InvalidImageFormatException | ImageTooLargeException e) {
       LOG.info(
           "AWS recusou a imagem em {} ({}): rosto não confere", ROSTO, codigo(e.awsErrorDetails()));
-      return false;
+      return DesfechoRosto.NAO_CONFERE;
     }
+  }
+
+  private boolean compararRosto(Imagem documento, Imagem selfie) {
+    List<CompareFacesMatch> semelhantes =
+        chamar(
+            ROSTO,
+            () ->
+                rekognition
+                    .compareFaces(r ->
+                        r.sourceImage(i -> i.bytes(bytes(documento)))
+                            .targetImage(i -> i.bytes(bytes(selfie)))
+                            .similarityThreshold(LIMIAR_DE_SEMELHANCA))
+                    .faceMatches(),
+            e ->
+                e instanceof InvalidParameterException
+                    || e instanceof InvalidImageFormatException
+                    || e instanceof ImageTooLargeException);
     return semelhantes.stream()
         .anyMatch(m -> m.similarity() != null && m.similarity() >= LIMIAR_DE_SEMELHANCA);
   }

@@ -260,11 +260,7 @@ function Etapas({
       if (pedido === null) {
         return;
       }
-      const desfecho = await enviarDocumento({
-        sessaoId: pedido.sessaoId,
-        frente: pedido.fotos.frente,
-        verso: pedido.fotos.verso,
-      });
+      const desfecho = await enviarDocumento({ sessaoId: pedido.sessaoId, ...pedido.fotos });
       definirEnvios(desfecho.enviosDeDocumentoRestantesHoje);
       despachar({ tipo: "enviado", desfecho });
       void clienteDeConsulta.invalidateQueries({ queryKey: consultaDaVerificacao.queryKey });
@@ -531,12 +527,16 @@ function ConteudoDaEtapa({
     case "documento":
       return (
         <EnvioDeDocumento
+          tipo={etapa.tipo}
           frente={etapa.frente}
           verso={etapa.verso}
           aviso={etapa.aviso}
           envios={envios}
           emailDoEncarregado={emailDoEncarregado}
           focar={!abertura}
+          aoTrocarTipo={(documento) => {
+            despachar({ tipo: "trocarTipo", documento });
+          }}
           aoEscolher={(lado, foto) => {
             despachar({ tipo: "foto", lado, foto });
           }}

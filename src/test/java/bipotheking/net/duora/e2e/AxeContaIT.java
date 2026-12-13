@@ -396,7 +396,8 @@ class AxeContaIT extends ContaE2eBase {
         verificacaoSimulada(participantes, api -> api.comSituacao(SITUACAO_DO_DOCUMENTO));
 
     assertThat(verificacao.heading("Falta pouco")).isVisible();
-    verificacao.textoVisivel("Escolha as fotos da frente e do verso.");
+    verificacao.textoVisivel("Escolha a foto do passaporte.");
+    assertSemViolacoes(verificacao.page(), "verificação: documento (passaporte)");
     verificacao.escolherDocumento(
         DocumentoSintetico.jpeg("frente"), DocumentoSintetico.jpeg("verso"));
     verificacao.textoVisivel("Logo depois da selfie, enviamos tudo de uma vez.");
@@ -411,9 +412,10 @@ class AxeContaIT extends ContaE2eBase {
 
     // Bytes que nenhum navegador decodifica, com o tipo de um JPEG: a redução recusa a foto.
     verificacao
-        .escolherFoto("Frente do documento", "isto não é uma imagem".getBytes(UTF_8))
+        .escolherFoto("Página da foto do passaporte", "isto não é uma imagem".getBytes(UTF_8))
         .textoVisivel("Não conseguimos abrir esta foto. Tire outra.");
-    assertThat(verificacao.campoDaFoto("Frente do documento")).hasAttribute("aria-invalid", "true");
+    assertThat(verificacao.campoDaFoto("Página da foto do passaporte"))
+        .hasAttribute("aria-invalid", "true");
 
     assertSemViolacoes(verificacao.page(), "verificação: foto ilegível");
   }

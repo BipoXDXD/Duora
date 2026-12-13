@@ -58,11 +58,36 @@ final class VerificacaoPagina {
     return this;
   }
 
+  /** Escolhe o tipo RG, CNH ou identidade (frente e verso). */
+  VerificacaoPagina escolherTipoIdentidade() {
+    page.getByRole(
+            AriaRole.RADIO,
+            new Page.GetByRoleOptions()
+                .setName("RG, CNH ou identidade (frente e verso)")
+                .setExact(true))
+        .check();
+    return this;
+  }
+
+  /** Escolhe a foto única do passaporte e espera a redução terminar ("Trocar foto"). */
+  VerificacaoPagina escolherPassaporte(byte[] foto) {
+    page.getByRole(
+            AriaRole.RADIO,
+            new Page.GetByRoleOptions().setName("Passaporte (1 foto)").setExact(true))
+        .check();
+    page.getByLabel("Página da foto do passaporte")
+        .setInputFiles(new FilePayload("passaporte.jpg", "image/jpeg", foto));
+    assertThat(page.getByText("Trocar foto", new Page.GetByTextOptions().setExact(true)))
+        .hasCount(1);
+    return this;
+  }
+
   /**
-   * Escolhe as fotos da frente e do verso pelas entradas de arquivo e espera as duas reduzidas (o
-   * botão do campo vira "Trocar foto").
+   * Seleciona identidade (frente e verso), escolhe as duas fotos pelas entradas de arquivo e espera
+   * as duas reduzidas (o botão do campo vira "Trocar foto").
    */
   VerificacaoPagina escolherDocumento(byte[] frente, byte[] verso) {
+    escolherTipoIdentidade();
     // O Playwright casa cada elemento do aria-labelledby à parte: o lado acha a entrada certa.
     page.getByLabel("Frente do documento")
         .setInputFiles(new FilePayload("frente.jpg", "image/jpeg", frente));

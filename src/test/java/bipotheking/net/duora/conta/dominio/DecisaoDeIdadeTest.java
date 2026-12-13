@@ -3,6 +3,7 @@ package bipotheking.net.duora.conta.dominio;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
@@ -103,9 +104,80 @@ class DecisaoDeIdadeTest {
 
   @Test
   void toStringEscondeAData() {
-    ResultadoDoDocumento documento = new ResultadoDoDocumento(true, Optional.of(DECLARADA), true);
+    ResultadoDoDocumento documento =
+        new ResultadoDoDocumento(true, List.of(DECLARADA, LocalDate.of(1990, 10, 5)), true);
 
-    assertThat(documento.toString()).doesNotContain("1990").contains("dataDeNascimento=***");
+    assertThat(documento.toString()).doesNotContain("1990").contains("datasDeNascimento=***");
+  }
+
+  @Test
+  void documentoNaoAceitoComDatasPedeRepetir() {
+    ResultadoDoDocumento documento = new ResultadoDoDocumento(false, List.of(DECLARADA), true);
+
+    assertThat(DecisaoDeIdade.peloDocumento(DECLARADA, documento, HOJE))
+        .isEqualTo(ResultadoDaVerificacao.REPETIR);
+  }
+
+  @Test
+  void documentoSemDatasPedeRepetir() {
+    ResultadoDoDocumento documento = new ResultadoDoDocumento(true, List.of(), true);
+
+    assertThat(DecisaoDeIdade.peloDocumento(DECLARADA, documento, HOJE))
+        .isEqualTo(ResultadoDaVerificacao.REPETIR);
+  }
+
+  @Test
+  void rostoNaoConfereComDatasDeMenorFicaEmDuvida() {
+    ResultadoDoDocumento documento =
+        new ResultadoDoDocumento(
+            true, List.of(LocalDate.of(2009, 4, 5), LocalDate.of(2009, 5, 4)), false);
+
+    assertThat(DecisaoDeIdade.peloDocumento(DECLARADA, documento, HOJE))
+        .isEqualTo(ResultadoDaVerificacao.DUVIDA);
+  }
+
+  @Test
+  void todasAsDatasMenoresDeDezoitoRecusam() {
+    ResultadoDoDocumento documento =
+        new ResultadoDoDocumento(
+            true, List.of(LocalDate.of(2009, 4, 5), LocalDate.of(2009, 5, 4)), true);
+
+    assertThat(DecisaoDeIdade.peloDocumento(DECLARADA, documento, HOJE))
+        .isEqualTo(ResultadoDaVerificacao.RECUSADA);
+  }
+
+  @Test
+  void datasAmbiguasComUmaMenorDeDezoitoFicamEmDuvidaMesmoSeOutraBaterComDeclarada() {
+    LocalDate maior = LocalDate.of(2008, 11, 12);
+    LocalDate menor = LocalDate.of(2008, 12, 11);
+    ResultadoDoDocumento primeiroMaior =
+        new ResultadoDoDocumento(true, List.of(maior, menor), true);
+    ResultadoDoDocumento primeiroMenor =
+        new ResultadoDoDocumento(true, List.of(menor, maior), true);
+
+    assertThat(DecisaoDeIdade.peloDocumento(maior, primeiroMaior, HOJE))
+        .isEqualTo(ResultadoDaVerificacao.DUVIDA);
+    assertThat(DecisaoDeIdade.peloDocumento(maior, primeiroMenor, HOJE))
+        .isEqualTo(ResultadoDaVerificacao.DUVIDA);
+  }
+
+  @Test
+  void datasAmbiguasTodasMaioresComUmaBatendoAprova() {
+    ResultadoDoDocumento documento =
+        new ResultadoDoDocumento(true, List.of(LocalDate.of(1990, 10, 5), DECLARADA), true);
+
+    assertThat(DecisaoDeIdade.peloDocumento(DECLARADA, documento, HOJE))
+        .isEqualTo(ResultadoDaVerificacao.APROVADA);
+  }
+
+  @Test
+  void datasAmbiguasTodasMaioresSemNenhumaBaterFicaEmDuvida() {
+    ResultadoDoDocumento documento =
+        new ResultadoDoDocumento(
+            true, List.of(LocalDate.of(1990, 4, 6), LocalDate.of(1990, 6, 4)), true);
+
+    assertThat(DecisaoDeIdade.peloDocumento(DECLARADA, documento, HOJE))
+        .isEqualTo(ResultadoDaVerificacao.DUVIDA);
   }
 
   private static ResultadoDaProva prova(

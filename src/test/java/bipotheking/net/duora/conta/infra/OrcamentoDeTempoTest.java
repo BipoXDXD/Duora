@@ -14,8 +14,9 @@ import org.springframework.core.io.support.PropertiesLoaderUtils;
 
 /**
  * Os timeouts padrão da AWS cabem na reserva de idempotência: duas chamadas no {@code resultado} da
- * prova de vida e, no {@code conferir} do documento, até três (frente, verso e rosto), cada uma com
- * as tentativas dentro do teto da chamada.
+ * prova de vida (8 s) e, no {@code conferir} do documento, até cinco chamadas (AnalyzeID, fallback
+ * AnalyzeDocument frente/verso e CompareFaces frente/verso = 20 s), cada uma com as tentativas
+ * dentro do teto da chamada.
  */
 class OrcamentoDeTempoTest {
 
@@ -30,10 +31,10 @@ class OrcamentoDeTempoTest {
                 .getProperty("duora.idempotencia.reserva-maxima"));
 
     Duration resultado = aws.chamada().multipliedBy(2);
-    Duration conferir = aws.chamada().multipliedBy(3);
+    Duration conferir = aws.chamada().multipliedBy(5);
 
     assertThat(resultado).isLessThanOrEqualTo(Duration.ofSeconds(10));
-    assertThat(conferir).isLessThanOrEqualTo(Duration.ofSeconds(15));
+    assertThat(conferir).isLessThanOrEqualTo(Duration.ofSeconds(20));
     assertThat(resultado.plus(conferir)).isLessThan(reservaMaxima);
   }
 }

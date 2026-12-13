@@ -1,15 +1,22 @@
 package bipotheking.net.duora.conta.infra;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 import bipotheking.net.duora.conta.dominio.FornecedorIndisponivel;
 import bipotheking.net.duora.conta.dominio.Imagem;
 import bipotheking.net.duora.conta.dominio.ResultadoDoDocumento;
+import bipotheking.net.duora.conta.dominio.TipoDeDocumento;
 import io.micrometer.core.instrument.Timer;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
@@ -25,13 +32,16 @@ import software.amazon.awssdk.awscore.exception.AwsErrorDetails;
 import software.amazon.awssdk.awscore.exception.AwsServiceException;
 import software.amazon.awssdk.core.exception.ApiCallTimeoutException;
 import software.amazon.awssdk.core.exception.SdkClientException;
+import software.amazon.awssdk.services.rekognition.RekognitionClient;
 import software.amazon.awssdk.services.rekognition.model.CompareFacesRequest;
+import software.amazon.awssdk.services.rekognition.model.CompareFacesResponse;
 import software.amazon.awssdk.services.rekognition.model.ImageTooLargeException;
 import software.amazon.awssdk.services.rekognition.model.InvalidImageFormatException;
 import software.amazon.awssdk.services.rekognition.model.InvalidParameterException;
 import software.amazon.awssdk.services.rekognition.model.RekognitionException;
 import software.amazon.awssdk.services.textract.model.AccessDeniedException;
 import software.amazon.awssdk.services.textract.model.AnalyzeDocumentRequest;
+import software.amazon.awssdk.services.textract.model.AnalyzeIdRequest;
 import software.amazon.awssdk.services.textract.model.BadDocumentException;
 import software.amazon.awssdk.services.textract.model.DocumentTooLargeException;
 import software.amazon.awssdk.services.textract.model.FeatureType;
@@ -42,9 +52,12 @@ import software.amazon.awssdk.services.textract.model.ThrottlingException;
 import software.amazon.awssdk.services.textract.model.UnsupportedDocumentException;
 
 /**
- * A conferência na AWS contra o {@link TextractFalso} e o {@link RekognitionFalso}: a data lida
- * pelas queries do Textract, o rosto pelo {@code CompareFaces}, o que vira não reconhecido, o que
- * vira {@link FornecedorIndisponivel}, as métricas e o que nunca vai para o log. Nada vai à AWS.
+ * A conferência na AWS contra o {@link TextractFalso} e o {@link RekognitionFalso}: o caminho
+ * principal via {@code AnalyzeID} (MRZ com precedência, {@code DATE_OF_BIRTH} preservando
+ * ambiguidade antes do {@code normalizedValue}), o fallback para {@code AnalyzeDocument} ({@code
+ * QUERIES} e MRZ), o {@code CompareFaces} com fallback no verso apenas quando a frente não traz
+ * rosto, o que vira não reconhecido, o que vira {@link FornecedorIndisponivel}, as métricas e o que
+ * nunca vai para o log. Nada vai à AWS.
  */
 @ExtendWith(OutputCaptureExtension.class)
 class ConferenciaDeDocumentoAwsTest {
@@ -52,13 +65,145 @@ class ConferenciaDeDocumentoAwsTest {
   private static final String FRENTE = "frente-de-teste";
   private static final String VERSO = "verso-de-teste";
   private static final String SELFIE = "selfie-de-teste";
-  private static final String NASCIMENTO = "10/05/1990";
+  private static final String NASCIMENTO = "25/05/1990";
   private static final ZoneId FUSO = ZoneId.of("America/Sao_Paulo");
-  private static final LocalDate DATA = LocalDate.of(1990, 5, 10);
+  private static final LocalDate DATA = LocalDate.of(1990, 5, 25);
+
+  private static final String MRZ_TD3 =
+      "P<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<\n"
+          + "L898902C36UTO9005042F3012316<<<<<<<<<<<<<<<2";
+  private static final String MRZ_TD1_LINHA_1 = "IDUTO1234567897<<<<<<<<<<<<<<<";
+  private static final String MRZ_TD1_LINHA_2 = "9005042M3012316UTO<<<<<<<<<<<0";
+  private static final String MRZ_TD1_LINHA_3 = "ERIKSSON<<ANNA<<<<<<<<<<<<<<<<";
 
   private final TextractFalso textract = new TextractFalso();
   private final RekognitionFalso rekognition = RekognitionFalso.paraComparar();
   private final SimpleMeterRegistry metricas = new SimpleMeterRegistry();
+
+  @Test
+  void passaporteEnviaApenasAFrenteNoAnalyzeIdSemChamarAnalyzeDocument() {
+    textract.respondendoMrzId(FRENTE, MRZ_TD3, 99f);
+    rekognition.comparando(96f);
+
+    ResultadoDoDocumento resultado = conferirPassaporte();
+
+    assertThat(resultado.documentoAceito()).isTrue();
+    assertThat(resultado.datasDeNascimento()).containsExactly(LocalDate.of(1990, 5, 4));
+    assertThat(resultado.rostoConfere()).isTrue();
+    assertThat(textract.pedidosId()).hasSize(1);
+    AnalyzeIdRequest pedidoId = textract.pedidosId().getFirst();
+    assertThat(pedidoId.documentPages())
+        .hasSize(1)
+        .allSatisfy(p -> assertThat(p.s3Object()).isNull());
+    assertThat(TextractFalso.conteudo(pedidoId.documentPages().getFirst().bytes()))
+        .isEqualTo(FRENTE);
+    assertThat(textract.pedidos()).isEmpty();
+  }
+
+  @Test
+  void identidadeEnviaFrenteEVersoNoAnalyzeId() {
+    textract.respondendoNascimentoId(FRENTE, NASCIMENTO, 98f);
+    rekognition.comparando(95f);
+
+    ResultadoDoDocumento resultado = conferir();
+
+    assertThat(resultado.documentoAceito()).isTrue();
+    assertThat(resultado.datasDeNascimento()).containsExactly(DATA);
+    assertThat(resultado.rostoConfere()).isTrue();
+    assertThat(textract.pedidosId()).hasSize(1);
+    AnalyzeIdRequest pedidoId = textract.pedidosId().getFirst();
+    assertThat(pedidoId.documentPages())
+        .extracting(p -> TextractFalso.conteudo(p.bytes()))
+        .containsExactly(FRENTE, VERSO);
+    assertThat(pedidoId.documentPages()).allSatisfy(p -> assertThat(p.s3Object()).isNull());
+    assertThat(textract.pedidos()).isEmpty();
+  }
+
+  @Test
+  void mrzTemPrecedenciaSobreDateOfBirthNoAnalyzeId() {
+    textract
+        .respondendoNascimentoId(FRENTE, "04/05/1990", "1990-04-05T00:00:00", 99f)
+        .respondendoMrzId(FRENTE, MRZ_TD3, 95f);
+    rekognition.comparando(95f);
+
+    ResultadoDoDocumento resultado = conferirPassaporte();
+
+    assertThat(resultado.documentoAceito()).isTrue();
+    assertThat(resultado.datasDeNascimento()).containsExactly(LocalDate.of(1990, 5, 4));
+    assertThat(resultado.dataDeNascimento()).contains(LocalDate.of(1990, 5, 4));
+  }
+
+  @Test
+  void mrzEmLinhasDoVersoTemPrecedenciaSobreDateOfBirthDaFrente() {
+    textract
+        .respondendoNascimentoId(FRENTE, "04/05/1990", "1990-04-05T00:00:00", 99f)
+        .respondendoLinhaId(VERSO, MRZ_TD1_LINHA_1)
+        .respondendoLinhaId(VERSO, MRZ_TD1_LINHA_2)
+        .respondendoLinhaId(VERSO, MRZ_TD1_LINHA_3);
+    rekognition.comparando(95f);
+
+    ResultadoDoDocumento resultado = conferir();
+
+    assertThat(resultado.datasDeNascimento()).containsExactly(LocalDate.of(1990, 5, 4));
+  }
+
+  @Test
+  void dateOfBirthAmbiguaPreservaDuasDatasMesmoComNormalizedValue() {
+    textract.respondendoNascimentoId(FRENTE, "04/05/1990", "1990-04-05T00:00:00", 98f);
+    rekognition.comparando(95f);
+
+    ResultadoDoDocumento resultado = conferir();
+
+    assertThat(resultado.documentoAceito()).isTrue();
+    assertThat(resultado.datasDeNascimento())
+        .containsExactly(LocalDate.of(1990, 5, 4), LocalDate.of(1990, 4, 5));
+    assertThat(resultado.dataDeNascimento()).isEmpty();
+    assertThat(resultado.rostoConfere()).isTrue();
+  }
+
+  @Test
+  void dateOfBirthRecorreAoNormalizedValueQuandoTextoEstaIlegivelOuVazio() {
+    textract
+        .respondendoNascimentoId(FRENTE, "ilegível", "1990-04-05T00:00:00", 92f)
+        .respondendoNascimentoId(VERSO, "", "1991-06-11T00:00:00", 85f);
+    rekognition.comparando(95f);
+
+    ResultadoDoDocumento resultado = conferir();
+
+    assertThat(resultado.documentoAceito()).isTrue();
+    assertThat(resultado.datasDeNascimento()).containsExactly(LocalDate.of(1990, 4, 5));
+  }
+
+  @Test
+  void dateOfBirthAbaixoDaConfiancaMinimaNaoValeECaiParaFallback() {
+    textract
+        .respondendoNascimentoId(
+            FRENTE,
+            NASCIMENTO,
+            "1990-05-25T00:00:00",
+            ConferenciaDeDocumentoAws.CONFIANCA_MINIMA - 0.1f)
+        .respondendo(FRENTE, "21/06/1991", 95f);
+    rekognition.comparando(95f);
+
+    ResultadoDoDocumento resultado = conferir();
+
+    assertThat(resultado.datasDeNascimento()).containsExactly(LocalDate.of(1991, 6, 21));
+    assertThat(textract.pedidos()).hasSize(1);
+  }
+
+  @Test
+  void fallbackAnalyzeDocumentUsaLinhasMrzAntesDeQueries() {
+    textract
+        .respondendoLinha(FRENTE, MRZ_TD1_LINHA_1)
+        .respondendoLinha(FRENTE, MRZ_TD1_LINHA_2)
+        .respondendoLinha(FRENTE, MRZ_TD1_LINHA_3)
+        .respondendo(FRENTE, "04/05/1990", 99f);
+    rekognition.comparando(95f);
+
+    ResultadoDoDocumento resultado = conferir();
+
+    assertThat(resultado.datasDeNascimento()).containsExactly(LocalDate.of(1990, 5, 4));
+  }
 
   @Test
   void aprovaComDataLegivelERostoQueConfere() {
@@ -73,11 +218,12 @@ class ConferenciaDeDocumentoAwsTest {
   }
 
   @Test
-  void perguntaANascimentoComQueriesEBytesInline() {
+  void perguntaANascimentoComQueriesEBytesInlineNoFallback() {
     textract.respondendo(FRENTE, NASCIMENTO, 99f);
 
     conferir();
 
+    assertThat(textract.pedidosId()).hasSize(1);
     AnalyzeDocumentRequest pedido = textract.pedidos().getFirst();
     assertThat(pedido.featureTypes()).containsExactly(FeatureType.QUERIES);
     assertThat(pedido.queriesConfig().queries())
@@ -89,7 +235,7 @@ class ConferenciaDeDocumentoAwsTest {
 
   @Test
   void comparaAFrenteComASelfiePeloLimiar() {
-    textract.respondendo(FRENTE, NASCIMENTO, 99f);
+    textract.respondendoNascimentoId(FRENTE, NASCIMENTO, 99f);
 
     conferir();
 
@@ -104,25 +250,99 @@ class ConferenciaDeDocumentoAwsTest {
   }
 
   @Test
-  void recusaORostoQuandoNaoConfere() {
-    textract.respondendo(FRENTE, NASCIMENTO, 99f);
+  void recusaORostoQuandoNaoConfereENaoTentaVerso() {
+    textract.respondendoNascimentoId(FRENTE, NASCIMENTO, 99f);
 
     ResultadoDoDocumento resultado = conferir();
 
     assertThat(resultado.documentoAceito()).isTrue();
     assertThat(resultado.dataDeNascimento()).contains(DATA);
     assertThat(resultado.rostoConfere()).isFalse();
+    assertThat(rekognition.pedidosDeCompareFaces()).hasSize(1);
+    assertThat(
+            TextractFalso.conteudo(
+                rekognition.pedidosDeCompareFaces().getFirst().sourceImage().bytes()))
+        .isEqualTo(FRENTE);
   }
 
   @Test
-  void semelhancaAbaixoDoLimiarNaoConfere() {
-    textract.respondendo(FRENTE, NASCIMENTO, 99f);
+  void semelhancaAbaixoDoLimiarNaoConfereENaoTentaVerso() {
+    textract.respondendoNascimentoId(FRENTE, NASCIMENTO, 99f);
     rekognition.comparando(89.9f);
 
     assertThat(conferir().rostoConfere()).isFalse();
+    assertThat(rekognition.pedidosDeCompareFaces()).hasSize(1);
   }
 
-  /** Sem rosto na frente, o {@code CompareFaces} responde {@code InvalidParameterException}. */
+  @Test
+  void comparaOVersoComASelfieQuandoFrenteNaoTemRosto() {
+    textract.respondendoNascimentoId(FRENTE, NASCIMENTO, 99f);
+    rekognition.comparando(95f);
+    RekognitionPorOrigem rekognitionComFallback =
+        new RekognitionPorOrigem(rekognition)
+            .falhandoNaOrigem(
+                FRENTE,
+                erro(InvalidParameterException.builder(), 400, "InvalidParameterException"));
+
+    ResultadoDoDocumento resultado =
+        new ConferenciaDeDocumentoAws(
+                textract, rekognitionComFallback, new MedicaoDeFornecedor(metricas))
+            .conferir(
+                TipoDeDocumento.IDENTIDADE,
+                imagem(FRENTE),
+                Optional.of(imagem(VERSO)),
+                imagem(SELFIE));
+
+    assertThat(resultado.documentoAceito()).isTrue();
+    assertThat(resultado.rostoConfere()).isTrue();
+    assertThat(rekognition.pedidosDeCompareFaces())
+        .extracting(p -> TextractFalso.conteudo(p.sourceImage().bytes()))
+        .containsExactly(FRENTE, VERSO);
+  }
+
+  @Test
+  void passaporteSemRostoNaFrenteFazApenasUmaChamadaNoRekognition() {
+    textract.respondendoMrzId(FRENTE, MRZ_TD3, 99f);
+    rekognition.falhandoNoCompareFaces(
+        erro(InvalidParameterException.builder(), 400, "InvalidParameterException"));
+
+    ResultadoDoDocumento resultado = conferirPassaporte();
+
+    assertThat(resultado.documentoAceito()).isTrue();
+    assertThat(resultado.rostoConfere()).isFalse();
+    assertThat(rekognition.pedidosDeCompareFaces()).hasSize(1);
+  }
+
+  @Test
+  void erroDeServicoNoVersoDoCompareFacesViraIndisponivel() {
+    textract.respondendoNascimentoId(FRENTE, NASCIMENTO, 99f);
+    RekognitionPorOrigem rekognitionComFalhaNoVerso =
+        new RekognitionPorOrigem(rekognition)
+            .falhandoNaOrigem(
+                FRENTE, erro(InvalidParameterException.builder(), 400, "InvalidParameterException"))
+            .falhandoNaOrigem(
+                VERSO,
+                erro(
+                    software.amazon.awssdk.services.rekognition.model.ThrottlingException.builder(),
+                    400,
+                    "ThrottlingException"));
+
+    FornecedorIndisponivel lancada =
+        catchThrowableOfType(
+            FornecedorIndisponivel.class,
+            () ->
+                new ConferenciaDeDocumentoAws(
+                        textract, rekognitionComFalhaNoVerso, new MedicaoDeFornecedor(metricas))
+                    .conferir(
+                        TipoDeDocumento.IDENTIDADE,
+                        imagem(FRENTE),
+                        Optional.of(imagem(VERSO)),
+                        imagem(SELFIE)));
+
+    assertThat(lancada).hasMessage("AWS indisponível em rosto").hasNoCause();
+  }
+
+  /** Sem rosto no documento, o {@code CompareFaces} responde {@code InvalidParameterException}. */
   @ParameterizedTest
   @MethodSource("imagensQueORekognitionRecusa")
   void semRostoNoDocumentoNaoConfere(RekognitionException recusa, CapturedOutput saida) {
@@ -150,7 +370,7 @@ class ConferenciaDeDocumentoAwsTest {
         .asString()
         .contains("WARN")
         .contains("InvalidParameterException")
-        .doesNotContain(NASCIMENTO, SELFIE, FRENTE);
+        .doesNotContain(NASCIMENTO, SELFIE, FRENTE, VERSO);
   }
 
   static Stream<RekognitionException> imagensQueORekognitionRecusa() {
@@ -165,21 +385,25 @@ class ConferenciaDeDocumentoAwsTest {
 
   @ParameterizedTest
   @MethodSource("datasLegiveis")
-  void leADataNoFormatoBrasileiro(String texto, LocalDate esperada) {
+  void leADataInternacionalNoFallbackQueries(String texto, List<LocalDate> esperadas) {
     textract.respondendo(FRENTE, texto, 99f);
 
-    assertThat(conferir().dataDeNascimento()).contains(esperada);
+    assertThat(conferir().datasDeNascimento()).isEqualTo(esperadas);
   }
 
   static Stream<Arguments> datasLegiveis() {
     return Stream.of(
-        Arguments.of("10/05/1990", DATA),
-        Arguments.of(" 10/05/1990 ", DATA),
-        Arguments.of("10.05.1990", DATA),
-        Arguments.of("10-05-1990", DATA),
-        Arguments.of("10 / 05 / 1990", DATA),
-        Arguments.of("29/02/2000", LocalDate.of(2000, 2, 29)),
-        Arguments.of("01/12/1975", LocalDate.of(1975, 12, 1)));
+        Arguments.of("25/05/1990", List.of(DATA)),
+        Arguments.of(" 25/05/1990 ", List.of(DATA)),
+        Arguments.of("25.05.1990", List.of(DATA)),
+        Arguments.of("25-05-1990", List.of(DATA)),
+        Arguments.of("1990-05-25", List.of(DATA)),
+        Arguments.of("25 MAI 1990", List.of(DATA)),
+        Arguments.of("10/05/1990", List.of(LocalDate.of(1990, 5, 10), LocalDate.of(1990, 10, 5))),
+        Arguments.of("04/05/1990", List.of(LocalDate.of(1990, 5, 4), LocalDate.of(1990, 4, 5))),
+        Arguments.of("29/02/2000", List.of(LocalDate.of(2000, 2, 29))),
+        Arguments.of("10/13/1990", List.of(LocalDate.of(1990, 10, 13))),
+        Arguments.of("25/12/1975", List.of(LocalDate.of(1975, 12, 25))));
   }
 
   @ParameterizedTest
@@ -187,12 +411,10 @@ class ConferenciaDeDocumentoAwsTest {
       strings = {
         "",
         "ilegível",
-        "1990-05-10",
         "10/05/90",
         "31/02/1990",
         "29/02/1999",
-        "10/13/1990",
-        "1/5/1990",
+        "13/13/1990",
         "10/05/1990 SP"
       })
   void dataForaDoFormatoNaoReconhece(String texto) {
@@ -225,20 +447,11 @@ class ConferenciaDeDocumentoAwsTest {
     assertThat(conferir().dataDeNascimento()).contains(DATA);
   }
 
-  /** PT e EN concordando, a data vale. */
   @Test
-  void respostasQueConcordamReconhecem() {
-    textract.respondendo(FRENTE, NASCIMENTO, 85f).respondendo(FRENTE, "10.05.1990", 98f);
+  void usaARespostaDeMaiorConfiancaNoFallbackQueries() {
+    textract.respondendo(FRENTE, "21/06/1991", 85f).respondendo(FRENTE, NASCIMENTO, 98f);
 
     assertThat(conferir().dataDeNascimento()).contains(DATA);
-  }
-
-  /** PT e EN com datas diferentes: uma delas é outro campo (validade, emissão). */
-  @Test
-  void respostasQueDiscordamNaoReconhecem() {
-    textract.respondendo(FRENTE, "11/06/1991", 85f).respondendo(FRENTE, NASCIMENTO, 98f);
-
-    assertThat(conferir()).isEqualTo(naoReconhecido());
   }
 
   /** Data futura é a validade, não o nascimento. */
@@ -261,16 +474,6 @@ class ConferenciaDeDocumentoAwsTest {
     textract.respondendo(FRENTE, "01/01/1900", 99f);
 
     assertThat(conferir().dataDeNascimento()).contains(LocalDate.of(1900, 1, 1));
-  }
-
-  /** Uma das respostas implausível já tira a confiança da outra. */
-  @Test
-  void respostaImplausivelAoLadoDeUmaPlausivelNaoReconhece() {
-    textract
-        .respondendo(FRENTE, NASCIMENTO, 99f)
-        .respondendo(FRENTE, texto(LocalDate.now(FUSO).plusYears(5)), 90f);
-
-    assertThat(conferir()).isEqualTo(naoReconhecido());
   }
 
   @Test
@@ -318,13 +521,16 @@ class ConferenciaDeDocumentoAwsTest {
     assertThat(resultado.rostoConfere()).isTrue();
   }
 
-  /** Foto ruim não é falha do fornecedor: o documento fica não reconhecido. */
+  /** Foto ruim no AnalyzeID não chama fallback nem compara rosto: fica não reconhecido. */
   @ParameterizedTest
   @MethodSource("documentosQueOTextractRecusa")
-  void documentoQueOTextractRecusaNaoReconhece(AwsServiceException recusa, CapturedOutput saida) {
-    textract.falhando(FRENTE, recusa).falhando(VERSO, recusa);
+  void documentoQueOAnalyzeIdRecusaNaoReconheceSemFallback(
+      AwsServiceException recusa, CapturedOutput saida) {
+    textract.falhando(FRENTE, recusa);
 
     assertThat(conferir()).isEqualTo(naoReconhecido());
+    assertThat(textract.pedidos()).isEmpty();
+    assertThat(rekognition.pedidosDeCompareFaces()).isEmpty();
     assertThat(saida).contains("não reconhecido");
   }
 
@@ -337,8 +543,20 @@ class ConferenciaDeDocumentoAwsTest {
 
   @ParameterizedTest
   @MethodSource("falhasDaAws")
-  void falhaNoTextractViraIndisponivel(RuntimeException falha) {
+  void falhaNoAnalyzeIdViraIndisponivel(RuntimeException falha) {
     textract.falhando(FRENTE, falha);
+
+    FornecedorIndisponivel lancada =
+        catchThrowableOfType(FornecedorIndisponivel.class, this::conferir);
+
+    assertThat(lancada).hasMessage("AWS indisponível em analyze_id").hasNoCause();
+    assertThat(rekognition.pedidosDeCompareFaces()).isEmpty();
+  }
+
+  @ParameterizedTest
+  @MethodSource("falhasDaAws")
+  void falhaNoAnalyzeDocumentFrenteViraIndisponivel(RuntimeException falha) {
+    textract.falhandoNoAnalyzeDocument(FRENTE, falha);
 
     FornecedorIndisponivel lancada =
         catchThrowableOfType(FornecedorIndisponivel.class, this::conferir);
@@ -350,7 +568,7 @@ class ConferenciaDeDocumentoAwsTest {
   @ParameterizedTest
   @MethodSource("falhasDaAws")
   void falhaNoVersoViraIndisponivel(RuntimeException falha) {
-    textract.falhando(VERSO, falha);
+    textract.falhandoNoAnalyzeDocument(VERSO, falha);
 
     FornecedorIndisponivel lancada =
         catchThrowableOfType(FornecedorIndisponivel.class, this::conferir);
@@ -407,17 +625,17 @@ class ConferenciaDeDocumentoAwsTest {
 
     catchThrowableOfType(FornecedorIndisponivel.class, this::conferir);
 
-    assertThat(saida).contains("documento-frente").contains("AccessDeniedException");
+    assertThat(saida).contains("analyze_id").contains("AccessDeniedException");
   }
 
   @Test
-  void logNaoTrazTextoLidoDataNemImagem(CapturedOutput saida) {
+  void logNaoTrazTextoLidoDataMrzNemImagem(CapturedOutput saida) {
     textract
+        .respondendoNascimentoId(FRENTE, "04/05/1990", "1990-04-05T00:00:00", 40f)
+        .respondendoMrzId(FRENTE, MRZ_TD3, 99f)
         .respondendo(FRENTE, "Fulana de Tal", 40f)
-        .respondendo(VERSO, NASCIMENTO, 10f)
-        .falhando("outro", SdkClientException.create("nada"));
+        .respondendo(VERSO, NASCIMENTO, 10f);
     conferir();
-    textract.respondendo(FRENTE, NASCIMENTO, 99f);
     rekognition.falhandoNoCompareFaces(
         erro(InvalidParameterException.builder(), 400, "InvalidParameterException"));
     conferir();
@@ -425,6 +643,10 @@ class ConferenciaDeDocumentoAwsTest {
     assertThat(saida.getAll())
         .doesNotContain("Fulana")
         .doesNotContain(NASCIMENTO)
+        .doesNotContain("04/05/1990")
+        .doesNotContain("1990-04-05")
+        .doesNotContain("ERIKSSON")
+        .doesNotContain("900504")
         .doesNotContain("1990")
         .doesNotContain(FRENTE)
         .doesNotContain(VERSO)
@@ -444,12 +666,26 @@ class ConferenciaDeDocumentoAwsTest {
   }
 
   @Test
-  void medeCadaChamada() {
+  void medeAnalyzeIdNoCaminhoPrincipal() {
+    textract.respondendoMrzId(FRENTE, MRZ_TD3, 99f);
+    rekognition.comparando(99f);
+
+    conferirPassaporte();
+
+    assertThat(contagem("analyze_id", "sucesso")).isEqualTo(1);
+    assertThat(contagem("documento-frente", "sucesso")).isZero();
+    assertThat(contagem("documento-verso", "sucesso")).isZero();
+    assertThat(contagem("rosto", "sucesso")).isEqualTo(1);
+  }
+
+  @Test
+  void medeCadaChamadaNoFallback() {
     textract.respondendo(VERSO, NASCIMENTO, 99f);
     rekognition.comparando(99f);
 
     conferir();
 
+    assertThat(contagem("analyze_id", "sucesso")).isEqualTo(1);
     assertThat(contagem("documento-frente", "sucesso")).isEqualTo(1);
     assertThat(contagem("documento-verso", "sucesso")).isEqualTo(1);
     assertThat(contagem("rosto", "sucesso")).isEqualTo(1);
@@ -461,7 +697,7 @@ class ConferenciaDeDocumentoAwsTest {
 
     catchThrowableOfType(FornecedorIndisponivel.class, this::conferir);
 
-    assertThat(contagem("documento-frente", "falha")).isEqualTo(1);
+    assertThat(contagem("analyze_id", "falha")).isEqualTo(1);
   }
 
   @Test
@@ -472,8 +708,59 @@ class ConferenciaDeDocumentoAwsTest {
     assertThat(rekognition.fechado()).isTrue();
   }
 
+  @Test
+  void usaRelogioInjetadoParaRejeitarDataFutura() {
+    textract.respondendoNascimentoId(FRENTE, "15/12/2026", 99f);
+    Clock antes = Clock.fixed(Instant.parse("2026-12-14T12:00:00Z"), FUSO);
+    ConferenciaDeDocumentoAws conferidor =
+        new ConferenciaDeDocumentoAws(
+            textract, rekognition, new MedicaoDeFornecedor(metricas), antes);
+
+    assertThat(
+            conferidor.conferir(
+                TipoDeDocumento.PASSAPORTE, imagem(FRENTE), Optional.empty(), imagem(SELFIE)))
+        .isEqualTo(naoReconhecido());
+  }
+
+  @Test
+  void exigeInvarianteEntreTipoDeDocumentoEVerso() {
+    assertThatThrownBy(() ->
+            conferencia()
+                .conferir(
+                    TipoDeDocumento.PASSAPORTE,
+                    imagem(FRENTE),
+                    Optional.of(imagem(VERSO)),
+                    imagem(SELFIE)))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() ->
+            conferencia()
+                .conferir(
+                    TipoDeDocumento.IDENTIDADE, imagem(FRENTE), Optional.empty(), imagem(SELFIE)))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void rejeitaMrzConflitanteEntrePaginasERecusaSufixoMalformadoNoNormalizado() {
+    String outroMrz =
+        "P<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<\n"
+            + "L898902C36UTO9106215F3012316<<<<<<<<<<<<<<<4";
+    textract
+        .respondendoMrzId(FRENTE, MRZ_TD3, 95f)
+        .respondendoMrzId(VERSO, outroMrz, 95f)
+        .respondendoNascimentoId(VERSO, "ilegivel", "1990-05-25Tnao-data", 95f);
+
+    assertThat(conferir()).isEqualTo(naoReconhecido());
+  }
+
   private ResultadoDoDocumento conferir() {
-    return conferencia().conferir(imagem(FRENTE), imagem(VERSO), imagem(SELFIE));
+    return conferencia()
+        .conferir(
+            TipoDeDocumento.IDENTIDADE, imagem(FRENTE), Optional.of(imagem(VERSO)), imagem(SELFIE));
+  }
+
+  private ResultadoDoDocumento conferirPassaporte() {
+    return conferencia()
+        .conferir(TipoDeDocumento.PASSAPORTE, imagem(FRENTE), Optional.empty(), imagem(SELFIE));
   }
 
   private ConferenciaDeDocumentoAws conferencia() {
@@ -494,7 +781,7 @@ class ConferenciaDeDocumentoAwsTest {
   }
 
   private static ResultadoDoDocumento naoReconhecido() {
-    return new ResultadoDoDocumento(false, Optional.empty(), false);
+    return new ResultadoDoDocumento(false, List.of(), false);
   }
 
   /** Os falsos respondem pelo texto que vem depois do mágico JPEG. */
@@ -514,5 +801,38 @@ class ConferenciaDeDocumentoAwsTest {
         .message(mensagem)
         .awsErrorDetails(AwsErrorDetails.builder().errorCode(codigo).errorMessage(mensagem).build())
         .build();
+  }
+
+  /** Permite simular falha por imagem de origem (ex.: frente sem rosto e verso com rosto). */
+  private static final class RekognitionPorOrigem implements RekognitionClient {
+
+    private final RekognitionFalso delegado;
+    private final Map<String, RuntimeException> falhasPorOrigem = new HashMap<>();
+
+    private RekognitionPorOrigem(RekognitionFalso delegado) {
+      this.delegado = delegado;
+    }
+
+    RekognitionPorOrigem falhandoNaOrigem(String origem, RuntimeException falha) {
+      falhasPorOrigem.put(origem, falha);
+      return this;
+    }
+
+    @Override
+    public CompareFacesResponse compareFaces(CompareFacesRequest pedido) {
+      String origem = TextractFalso.conteudo(pedido.sourceImage().bytes());
+      delegado.falhandoNoCompareFaces(falhasPorOrigem.get(origem));
+      return delegado.compareFaces(pedido);
+    }
+
+    @Override
+    public String serviceName() {
+      return delegado.serviceName();
+    }
+
+    @Override
+    public void close() {
+      delegado.close();
+    }
   }
 }

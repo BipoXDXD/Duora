@@ -30,7 +30,7 @@ class IdempotenciaTest extends BancoDeTeste {
   private static final String IMPRESSAO = Resumos.sha256Hex("ana@exemplo.invalid");
   private static final String OUTRA_IMPRESSAO = Resumos.sha256Hex("bia@exemplo.invalid");
   private static final Resposta RESPOSTA = new Resposta("Confira seu e-mail", 1);
-  private static final Duration DEPOIS_DA_RESERVA_MAXIMA = Duration.ofSeconds(31);
+  private static final Duration DEPOIS_DA_RESERVA_MAXIMA = Duration.ofSeconds(46);
 
   @Autowired private Idempotencia idempotencia;
   @Autowired private TransactionTemplate transacao;

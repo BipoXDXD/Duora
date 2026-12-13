@@ -67,6 +67,22 @@ class VerificacaoIT extends ContaE2eBase {
   }
 
   @Test
+  void duvidaComPassaporteAprova(Participantes participantes) {
+    ContaPagina conta = novaConta(participantes);
+    VerificacaoPagina verificacao = verificacaoDeContaNova(conta, emailCom("idade19"));
+
+    verificacao.consentirEComecar().simularCaptura();
+    assertThat(verificacao.heading("Falta pouco")).isVisible();
+    assertThat(verificacao.campoDaFoto("Verso do documento")).hasCount(0);
+    verificacao.escolherPassaporte(DocumentoSintetico.jpeg("passaporte")).fazerSelfieDoDocumento();
+    Response envio = envioDoDocumento(verificacao);
+
+    assertThat(envio.status()).isEqualTo(200);
+    assertThat(envio.request().headerValue("content-type")).startsWith("multipart/form-data");
+    assertThat(verificacao.heading("Idade confirmada")).isVisible();
+  }
+
+  @Test
   void duvidaComDocumentoAprova(Participantes participantes) {
     ContaPagina conta = novaConta(participantes);
     VerificacaoPagina verificacao = verificacaoDeContaNova(conta, emailCom("idade19"));

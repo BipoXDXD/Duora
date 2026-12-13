@@ -1,7 +1,9 @@
 package bipotheking.net.duora.conta.infra;
 
 import io.micrometer.core.instrument.MeterRegistry;
+import java.time.Clock;
 import java.util.Optional;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -48,10 +50,11 @@ class FornecedoresDeVerificacaoConfig {
   @Bean
   @ConditionalOnProperty(name = "duora.verificacao.documento.provedor", havingValue = "aws")
   ConferenciaDeDocumentoAws conferenciaDeDocumentoAws(
-      ConfiguracaoAws config, MedicaoDeFornecedor medicao) {
+      ConfiguracaoAws config, MedicaoDeFornecedor medicao, ObjectProvider<Clock> relogio) {
     return new ConferenciaDeDocumentoAws(
         ClientesAws.textract(config, Optional.empty()),
         ClientesAws.rekognition(config, Optional.empty()),
-        medicao);
+        medicao,
+        relogio.getIfAvailable(Clock::systemUTC));
   }
 }

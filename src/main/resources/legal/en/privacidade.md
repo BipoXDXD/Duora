@@ -30,7 +30,7 @@ The data controller is the person responsible for Duora. For questions and reque
 ## Age verification
 
 - Video selfie: face check and age estimate by Amazon Web Services, in the United States.
-- If there's doubt, we ask for photos of the front and back of your Brazilian ID card or driver's license (RG or CNH) and a new selfie, which go together to Amazon Web Services, in the United States, without the images being stored.
+- If there's doubt, we ask for the photo page of your passport or the front and back of an official photo ID or driver's license, together with a new selfie, processed only in memory by Amazon Web Services, in the United States, without storing the images.
 - Sensitive biometric data: specific consent, only to verify your age, without storing or reusing images. We record which version of the consent you accepted and when.
 - The result, date, and method are kept. People under 18 are blocked. To dispute a result: <{{encarregado}}>.
 
@@ -70,7 +70,7 @@ The data controller is the person responsible for Duora. For questions and reque
 | Waiting time in the queue, without identifying the account | 15 days |
 | Location (area about 5 km, or 3 mi, wide) | until turned off/deleted; removed after 90 days without an update |
 | Browser notification subscription | until turned off/deleted; removed after 180 days without renewal |
-| Selfie and ID | removed after the check; the result, date, and method are kept |
+| Selfie and document | removed after the check; the result, date, and method are kept |
 | Age verification attempts | 1 day |
 | Access records (IP, port, and time) | 6 months |
 | Reports made without an account | 6 months after they're resolved |

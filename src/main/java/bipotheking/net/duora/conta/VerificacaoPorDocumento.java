@@ -15,6 +15,7 @@ import bipotheking.net.duora.conta.dominio.ResultadoDaVerificacao;
 import bipotheking.net.duora.conta.dominio.ResultadoDoDocumento;
 import bipotheking.net.duora.conta.dominio.SituacaoDaProva;
 import bipotheking.net.duora.conta.dominio.Tentativa;
+import bipotheking.net.duora.conta.dominio.TipoDeDocumento;
 import bipotheking.net.duora.nucleo.ErroDeNegocio;
 import bipotheking.net.duora.web.Idempotencia;
 import bipotheking.net.duora.web.LimiteDeTaxa;
@@ -23,18 +24,21 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Verificação de idade pelo documento na faixa de dúvida (D-B): frente, verso e a selfie nova da
- * sessão {@code DOCUMENTO} chegam num envio só. As imagens só circulam em memória durante a
- * requisição: nada as grava nem as registra no log. Nenhuma chamada a fornecedor acontece dentro de
- * transação: a prova de vida e a conferência rodam antes; a conclusão da tentativa, os efeitos na
- * conta e a resposta guardada vão juntos numa transação.
+ * Verificação de idade pelo documento na faixa de dúvida (D-B): página da foto do passaporte ou
+ * frente e verso da identidade e a selfie nova da sessão {@code DOCUMENTO} chegam num envio só. As
+ * imagens só circulam em memória durante a requisição: nada as grava nem as registra no log.
+ * Nenhuma chamada a fornecedor acontece dentro de transação: a prova de vida e a conferência rodam
+ * antes; a conclusão da tentativa, os efeitos na conta e a resposta guardada vão juntos numa
+ * transação.
  */
 @Service
 public class VerificacaoPorDocumento {
@@ -79,8 +83,8 @@ public class VerificacaoPorDocumento {
     this.relogio = relogio;
   }
 
-  /** Frente e verso já lidos como imagem, para não circularem como bytes soltos. */
-  private record Documento(Imagem frente, Imagem verso) {}
+  /** Tipo e imagens já lidas como {@link Imagem}, para não circularem como bytes soltos. */
+  private record Documento(TipoDeDocumento tipo, Imagem frente, Optional<Imagem> verso) {}
 
   /**
    * Decide a tentativa {@code DOCUMENTO} da sessão e aplica a decisão. As imagens são conferidas
@@ -99,9 +103,13 @@ public class VerificacaoPorDocumento {
    *     {@code CONFERENCIA_DE_DOCUMENTO_INDISPONIVEL}
    */
   public DesfechoDaVerificacao concluir(
-      ContaId conta, String sessaoId, byte[] frente, byte[] verso) {
+      ContaId conta,
+      String sessaoId,
+      TipoDeDocumento tipo,
+      byte[] frente,
+      byte @Nullable [] verso) {
     limiteDeTaxa.consumir(LIMITE_POR_CONTA, conta.toString());
-    Documento documento = new Documento(ler(frente), ler(verso));
+    Documento documento = lerDocumento(tipo, frente, verso);
     Tentativa tentativa =
         verificacoes
             .porSessao(sessaoId)
@@ -117,6 +125,21 @@ public class VerificacaoPorDocumento {
       case Idempotencia.Reserva.Tua<DesfechoDaVerificacao> tua ->
           decidir(tentativa, sessaoId, documento, tua.dono());
     };
+  }
+
+  private static Documento lerDocumento(
+      TipoDeDocumento tipo, byte[] frente, byte @Nullable [] verso) {
+    Objects.requireNonNull(tipo, "tipo");
+    if (tipo.exigeVerso()) {
+      if (verso == null || verso.length == 0) {
+        throw CodigoVerificacao.DOCUMENTO_INVALIDO.erro();
+      }
+      return new Documento(tipo, ler(frente), Optional.of(ler(verso)));
+    }
+    if (verso != null && verso.length > 0) {
+      throw CodigoVerificacao.DOCUMENTO_INVALIDO.erro();
+    }
+    return new Documento(tipo, ler(frente), Optional.empty());
   }
 
   private static Imagem ler(byte[] bytes) {
@@ -215,7 +238,8 @@ public class VerificacaoPorDocumento {
 
   private ResultadoDoDocumento conferir(Documento documento, Imagem referencia, Conta conta) {
     try {
-      return conferencia.conferir(documento.frente(), documento.verso(), referencia);
+      return conferencia.conferir(
+          documento.tipo(), documento.frente(), documento.verso(), referencia);
     } catch (FornecedorIndisponivel e) {
       LOG.warn(
           "Conferência de documento indisponível para a conta {}: {}", conta.id(), e.getMessage());
