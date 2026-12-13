@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.catchThrowableOfType;
 import bipotheking.net.duora.conta.dominio.FornecedorIndisponivel;
 import bipotheking.net.duora.conta.dominio.Imagem;
 import bipotheking.net.duora.conta.dominio.ResultadoDoDocumento;
+import bipotheking.net.duora.conta.dominio.TipoDeDocumento;
 import io.micrometer.core.instrument.Timer;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.LocalDate;
@@ -473,7 +474,9 @@ class ConferenciaDeDocumentoAwsTest {
   }
 
   private ResultadoDoDocumento conferir() {
-    return conferencia().conferir(imagem(FRENTE), imagem(VERSO), imagem(SELFIE));
+    return conferencia()
+        .conferir(
+            TipoDeDocumento.IDENTIDADE, imagem(FRENTE), Optional.of(imagem(VERSO)), imagem(SELFIE));
   }
 
   private ConferenciaDeDocumentoAws conferencia() {

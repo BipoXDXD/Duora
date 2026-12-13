@@ -104,7 +104,7 @@ class VerificacaoPorDocumentoApiTest extends BancoDeTeste {
         .containsExactly("DOCUMENTO");
     Chamada chamada = conferencia.ultimaChamada().orElseThrow();
     assertThat(chamada.frente().bytes()).isEqualTo(FRENTE);
-    assertThat(chamada.verso().bytes()).isEqualTo(VERSO);
+    assertThat(chamada.verso().orElseThrow().bytes()).isEqualTo(VERSO);
     assertThat(chamada.selfie().bytes()).isEqualTo(referencia.bytes());
   }
 

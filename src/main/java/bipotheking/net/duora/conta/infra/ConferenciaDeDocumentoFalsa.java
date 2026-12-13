@@ -5,6 +5,7 @@ import bipotheking.net.duora.conta.dominio.Imagem;
 import bipotheking.net.duora.conta.dominio.RepositorioDeContas;
 import bipotheking.net.duora.conta.dominio.RepositorioDeVerificacoes;
 import bipotheking.net.duora.conta.dominio.ResultadoDoDocumento;
+import bipotheking.net.duora.conta.dominio.TipoDeDocumento;
 import bipotheking.net.duora.conta.infra.ProvaDeVidaFalsa.ContaMarcada;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -42,7 +43,8 @@ class ConferenciaDeDocumentoFalsa implements ConferenciaDeDocumento {
   }
 
   @Override
-  public ResultadoDoDocumento conferir(Imagem frente, Imagem verso, Imagem selfie) {
+  public ResultadoDoDocumento conferir(
+      TipoDeDocumento tipo, Imagem frente, Optional<Imagem> verso, Imagem selfie) {
     Optional<ContaMarcada> conta =
         ProvaDeVidaFalsa.sessaoDaReferencia(selfie)
             .flatMap(sessao -> ProvaDeVidaFalsa.contaDaSessao(verificacoes, contas, sessao));

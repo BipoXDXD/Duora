@@ -4,6 +4,7 @@ import bipotheking.net.duora.conta.dominio.ConferenciaDeDocumento;
 import bipotheking.net.duora.conta.dominio.FornecedorIndisponivel;
 import bipotheking.net.duora.conta.dominio.Imagem;
 import bipotheking.net.duora.conta.dominio.ResultadoDoDocumento;
+import bipotheking.net.duora.conta.dominio.TipoDeDocumento;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -122,8 +123,10 @@ final class ConferenciaDeDocumentoAws implements ConferenciaDeDocumento, AutoClo
   }
 
   @Override
-  public ResultadoDoDocumento conferir(Imagem frente, Imagem verso, Imagem selfie) {
-    Optional<LocalDate> data = lerData(frente, FRENTE).or(() -> lerData(verso, VERSO));
+  public ResultadoDoDocumento conferir(
+      TipoDeDocumento tipo, Imagem frente, Optional<Imagem> verso, Imagem selfie) {
+    Optional<LocalDate> data =
+        lerData(frente, FRENTE).or(() -> verso.flatMap(v -> lerData(v, VERSO)));
     if (data.isEmpty()) {
       LOG.info("AWS não leu a data de nascimento no documento: não reconhecido");
       return NAO_RECONHECIDO;

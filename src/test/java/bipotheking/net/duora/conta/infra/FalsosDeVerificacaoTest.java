@@ -16,6 +16,7 @@ import bipotheking.net.duora.conta.dominio.ResultadoDaProva;
 import bipotheking.net.duora.conta.dominio.ResultadoDaVerificacao;
 import bipotheking.net.duora.conta.dominio.ResultadoDoDocumento;
 import bipotheking.net.duora.conta.dominio.SituacaoDaProva;
+import bipotheking.net.duora.conta.dominio.TipoDeDocumento;
 import bipotheking.net.duora.web.BancoDeTeste;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -117,7 +118,9 @@ class FalsosDeVerificacaoTest extends BancoDeTeste {
 
   @Test
   void selfieDeVerdadeNaoAceita() {
-    assertThat(conferencia.conferir(FRENTE, VERSO, jpeg(0xE1)))
+    assertThat(
+            conferencia.conferir(
+                TipoDeDocumento.IDENTIDADE, FRENTE, Optional.of(VERSO), jpeg(0xE1)))
         .isEqualTo(new ResultadoDoDocumento(false, Optional.empty(), false));
   }
 
@@ -131,7 +134,7 @@ class FalsosDeVerificacaoTest extends BancoDeTeste {
 
   private ResultadoDoDocumento conferir(String sessao) {
     Imagem referencia = prova.resultado(sessao).referencia().orElseThrow();
-    return conferencia.conferir(FRENTE, VERSO, referencia);
+    return conferencia.conferir(TipoDeDocumento.IDENTIDADE, FRENTE, Optional.of(VERSO), referencia);
   }
 
   private String sessaoSemMarcador() {

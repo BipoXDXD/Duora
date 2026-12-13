@@ -15,6 +15,7 @@ import bipotheking.net.duora.conta.dominio.ResultadoDaVerificacao;
 import bipotheking.net.duora.conta.dominio.ResultadoDoDocumento;
 import bipotheking.net.duora.conta.dominio.SituacaoDaProva;
 import bipotheking.net.duora.conta.dominio.Tentativa;
+import bipotheking.net.duora.conta.dominio.TipoDeDocumento;
 import bipotheking.net.duora.nucleo.ErroDeNegocio;
 import bipotheking.net.duora.web.Idempotencia;
 import bipotheking.net.duora.web.LimiteDeTaxa;
@@ -23,6 +24,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -215,7 +217,11 @@ public class VerificacaoPorDocumento {
 
   private ResultadoDoDocumento conferir(Documento documento, Imagem referencia, Conta conta) {
     try {
-      return conferencia.conferir(documento.frente(), documento.verso(), referencia);
+      return conferencia.conferir(
+          TipoDeDocumento.IDENTIDADE,
+          documento.frente(),
+          Optional.of(documento.verso()),
+          referencia);
     } catch (FornecedorIndisponivel e) {
       LOG.warn(
           "Conferência de documento indisponível para a conta {}: {}", conta.id(), e.getMessage());

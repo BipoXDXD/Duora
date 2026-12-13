@@ -4,6 +4,7 @@ import bipotheking.net.duora.conta.dominio.ConferenciaDeDocumento;
 import bipotheking.net.duora.conta.dominio.FornecedorIndisponivel;
 import bipotheking.net.duora.conta.dominio.Imagem;
 import bipotheking.net.duora.conta.dominio.ResultadoDoDocumento;
+import bipotheking.net.duora.conta.dominio.TipoDeDocumento;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
@@ -32,18 +33,20 @@ public class ConferenciaDeDocumentoDeTeste implements ConferenciaDeDocumento {
   private final List<Boolean> transacaoAtiva = new CopyOnWriteArrayList<>();
   private final RetencaoDeTeste retencao = new RetencaoDeTeste();
 
-  /** As três imagens que uma conferência recebeu. */
-  public record Chamada(Imagem frente, Imagem verso, Imagem selfie) {}
+  /** As imagens que uma conferência recebeu. */
+  public record Chamada(
+      TipoDeDocumento tipo, Imagem frente, Optional<Imagem> verso, Imagem selfie) {}
 
   private static ResultadoDoDocumento aceito() {
     return new ResultadoDoDocumento(true, Optional.of(NASCIMENTO_PADRAO), true);
   }
 
   @Override
-  public ResultadoDoDocumento conferir(Imagem frente, Imagem verso, Imagem selfie) {
+  public ResultadoDoDocumento conferir(
+      TipoDeDocumento tipo, Imagem frente, Optional<Imagem> verso, Imagem selfie) {
     transacaoAtiva.add(TransactionSynchronizationManager.isActualTransactionActive());
     chamadas.incrementAndGet();
-    ultimaChamada.set(new Chamada(frente, verso, selfie));
+    ultimaChamada.set(new Chamada(tipo, frente, verso, selfie));
     retencao.reter();
     if (falha.get()) {
       throw new FornecedorIndisponivel("conferência de documento fora do ar (dublê)", null);
