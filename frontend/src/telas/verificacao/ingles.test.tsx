@@ -187,11 +187,13 @@ describe("verificação de idade em inglês", () => {
     await act(async () => {
       render(
         <EnvioDeDocumento
+          tipo="PASSAPORTE"
           frente={new Blob(["frente"])}
           {...(aviso === undefined ? {} : { aviso })}
           envios={2}
           emailDoEncarregado={EMAIL}
           focar
+          aoTrocarTipo={vi.fn()}
           aoEscolher={vi.fn()}
           aoFazerSelfie={vi.fn()}
         />,
@@ -199,8 +201,34 @@ describe("verificação de idade em inglês", () => {
       await Promise.resolve();
     });
 
-    expect(screen.getByLabelText(/Front of your ID/)).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Passport (1 photo)" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "National ID or driver's license (front and back)" })).not.toBeChecked();
+    expect(screen.getByLabelText(/Passport photo page/)).toBeInTheDocument();
     expect(screen.queryByText("Submissions left today: 2") !== null).toBe(aviso === "naoLeu");
+    esperarSoIngles();
+  });
+
+  it("o envio de identidade em inglês", async () => {
+    const { EnvioDeDocumento } = await importarEmIngles(() => import("./EnvioDeDocumento"));
+
+    await act(async () => {
+      render(
+        <EnvioDeDocumento
+          tipo="IDENTIDADE"
+          frente={new Blob(["frente"])}
+          envios={2}
+          emailDoEncarregado={EMAIL}
+          focar
+          aoTrocarTipo={vi.fn()}
+          aoEscolher={vi.fn()}
+          aoFazerSelfie={vi.fn()}
+        />,
+      );
+      await Promise.resolve();
+    });
+
+    expect(screen.getByLabelText(/Front of document/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/Back of document/)).toBeInTheDocument();
     esperarSoIngles();
   });
 });

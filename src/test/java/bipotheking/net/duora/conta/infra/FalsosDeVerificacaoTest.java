@@ -20,6 +20,7 @@ import bipotheking.net.duora.conta.dominio.TipoDeDocumento;
 import bipotheking.net.duora.web.BancoDeTeste;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -95,25 +96,49 @@ class FalsosDeVerificacaoTest extends BancoDeTeste {
   @Test
   void documentoPadraoDevolveADeclarada() {
     assertThat(conferir(sessaoSemMarcador()))
-        .isEqualTo(new ResultadoDoDocumento(true, Optional.of(DECLARADA), true));
+        .isEqualTo(new ResultadoDoDocumento(true, List.of(DECLARADA), true));
+  }
+
+  @Test
+  void passaportePadraoDevolveADeclaradaSemVerso() {
+    assertThat(conferir(TipoDeDocumento.PASSAPORTE, Optional.empty(), sessaoSemMarcador()))
+        .isEqualTo(new ResultadoDoDocumento(true, List.of(DECLARADA), true));
+  }
+
+  @Test
+  void passaporteComVersoNaoAceita() {
+    assertThat(conferir(TipoDeDocumento.PASSAPORTE, Optional.of(VERSO), sessaoSemMarcador()))
+        .isEqualTo(new ResultadoDoDocumento(false, List.of(), false));
+  }
+
+  @Test
+  void identidadeSemVersoNaoAceita() {
+    assertThat(conferir(TipoDeDocumento.IDENTIDADE, Optional.empty(), sessaoSemMarcador()))
+        .isEqualTo(new ResultadoDoDocumento(false, List.of(), false));
   }
 
   @Test
   void docmenorTem15Anos() {
     assertThat(conferir(sessaoCom("docmenor")))
-        .isEqualTo(new ResultadoDoDocumento(true, Optional.of(LocalDate.of(2011, 11, 22)), true));
+        .isEqualTo(new ResultadoDoDocumento(true, List.of(LocalDate.of(2011, 11, 22)), true));
+    assertThat(conferir(TipoDeDocumento.PASSAPORTE, Optional.empty(), sessaoCom("docmenor")))
+        .isEqualTo(new ResultadoDoDocumento(true, List.of(LocalDate.of(2011, 11, 22)), true));
   }
 
   @Test
   void docoutroNaoConfereORosto() {
     assertThat(conferir(sessaoCom("docoutro")))
-        .isEqualTo(new ResultadoDoDocumento(true, Optional.of(DECLARADA), false));
+        .isEqualTo(new ResultadoDoDocumento(true, List.of(DECLARADA), false));
+    assertThat(conferir(TipoDeDocumento.PASSAPORTE, Optional.empty(), sessaoCom("docoutro")))
+        .isEqualTo(new ResultadoDoDocumento(true, List.of(DECLARADA), false));
   }
 
   @Test
   void docilegivelNaoAceita() {
     assertThat(conferir(sessaoCom("docilegivel")))
-        .isEqualTo(new ResultadoDoDocumento(false, Optional.empty(), false));
+        .isEqualTo(new ResultadoDoDocumento(false, List.of(), false));
+    assertThat(conferir(TipoDeDocumento.PASSAPORTE, Optional.empty(), sessaoCom("docilegivel")))
+        .isEqualTo(new ResultadoDoDocumento(false, List.of(), false));
   }
 
   @Test
@@ -121,7 +146,7 @@ class FalsosDeVerificacaoTest extends BancoDeTeste {
     assertThat(
             conferencia.conferir(
                 TipoDeDocumento.IDENTIDADE, FRENTE, Optional.of(VERSO), jpeg(0xE1)))
-        .isEqualTo(new ResultadoDoDocumento(false, Optional.empty(), false));
+        .isEqualTo(new ResultadoDoDocumento(false, List.of(), false));
   }
 
   @Test
@@ -129,12 +154,17 @@ class FalsosDeVerificacaoTest extends BancoDeTeste {
     String sessao = sessaoCom("idade19+docmenor");
 
     assertThat(prova.resultado(sessao).faixa()).contains(new FaixaEstimada(17, 24));
-    assertThat(conferir(sessao).dataDeNascimento()).contains(LocalDate.of(2011, 11, 22));
+    assertThat(conferir(sessao).datasDeNascimento()).containsExactly(LocalDate.of(2011, 11, 22));
   }
 
   private ResultadoDoDocumento conferir(String sessao) {
+    return conferir(TipoDeDocumento.IDENTIDADE, Optional.of(VERSO), sessao);
+  }
+
+  private ResultadoDoDocumento conferir(
+      TipoDeDocumento tipo, Optional<Imagem> verso, String sessao) {
     Imagem referencia = prova.resultado(sessao).referencia().orElseThrow();
-    return conferencia.conferir(TipoDeDocumento.IDENTIDADE, FRENTE, Optional.of(VERSO), referencia);
+    return conferencia.conferir(tipo, FRENTE, verso, referencia);
   }
 
   private String sessaoSemMarcador() {

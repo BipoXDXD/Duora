@@ -1,6 +1,7 @@
 import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { TipoDeDocumento } from "../../api/verificacao";
 import type { AvisoDoDocumento, LadoDoDocumento } from "./etapas";
 import { EnvioDeDocumento } from "./EnvioDeDocumento";
 import { VERIFICACAO_DE_IDADE } from "./textos";
@@ -20,29 +21,34 @@ const VERSO = new Blob(["verso"], { type: "image/jpeg" });
 const ARQUIVO = new File(["bytes"], "IMG_0001.jpg", { type: "image/jpeg" });
 
 interface Opcoes {
+  tipo?: TipoDeDocumento;
   frente?: Blob;
   verso?: Blob;
   aviso?: AvisoDoDocumento;
   envios?: number;
 }
 
-function abrir({ frente, verso, aviso, envios = 2 }: Opcoes = {}) {
+function abrir({ tipo = "PASSAPORTE", frente, verso, aviso, envios = 2 }: Opcoes = {}) {
+  const aoTrocarTipo = vi.fn<(tipo: TipoDeDocumento) => void>();
   const aoEscolher = vi.fn<(lado: LadoDoDocumento, foto: Blob | null) => void>();
   const aoFazerSelfie = vi.fn<() => void>();
   const tela = (opcoes: Opcoes) => (
     <EnvioDeDocumento
+      tipo={opcoes.tipo ?? tipo}
       {...(opcoes.frente === undefined ? {} : { frente: opcoes.frente })}
       {...(opcoes.verso === undefined ? {} : { verso: opcoes.verso })}
       {...(opcoes.aviso === undefined ? {} : { aviso: opcoes.aviso })}
       envios={envios}
       emailDoEncarregado="encarregado@duora.test"
       focar
+      aoTrocarTipo={aoTrocarTipo}
       aoEscolher={aoEscolher}
       aoFazerSelfie={aoFazerSelfie}
     />
   );
-  const { rerender } = render(tela({ frente, verso, aviso }));
+  const { rerender } = render(tela({ tipo, frente, verso, aviso }));
   return {
+    aoTrocarTipo,
     aoEscolher,
     aoFazerSelfie,
     trocar: (opcoes: Opcoes) => {
@@ -88,15 +94,55 @@ describe("EnvioDeDocumento", () => {
   it("quemNaoTemODocumentoEscreveParaOEncarregado", () => {
     abrir();
 
-    expect(screen.getByText(/Não tem RG nem CNH\?/)).toBeInTheDocument();
+    expect(screen.getByText(/Não tem um desses documentos\?/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "encarregado@duora.test" })).toHaveAttribute(
       "href",
       "mailto:encarregado@duora.test",
     );
   });
 
-  it("inputsAceitamJpegPngComCameraTraseira", () => {
+  it("mostraSeletorDeTipoComPassaportePadrao", () => {
     abrir();
+
+    expect(screen.getByRole("group", { name: TEXTOS.tipoLegenda })).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Passaporte (1 foto)" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "RG, CNH ou identidade (frente e verso)" })).not.toBeChecked();
+  });
+
+  it("passaporteMostraUmCampoSemVerso", () => {
+    abrir({ tipo: "PASSAPORTE" });
+
+    expect(campo(/Página da foto do passaporte/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Frente do documento/)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Verso do documento/)).not.toBeInTheDocument();
+  });
+
+  it("identidadeMostraFrenteEVerso", () => {
+    abrir({ tipo: "IDENTIDADE" });
+
+    expect(campo(/Frente do documento/)).toBeInTheDocument();
+    expect(campo(/Verso do documento/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Página da foto do passaporte/)).not.toBeInTheDocument();
+  });
+
+  it("trocarTipoChamaCallbackELimpaErroAnterior", async () => {
+    const usuario = userEvent.setup();
+    fotos.reduzirFoto.mockRejectedValueOnce(new Error("FOTO_ILEGIVEL"));
+    const { aoTrocarTipo, trocar } = abrir({ tipo: "PASSAPORTE" });
+
+    await usuario.upload(campo(/Página da foto do passaporte/), ARQUIVO);
+    expect(await screen.findByText(TEXTOS.fotoIlegivel)).toBeInTheDocument();
+
+    await usuario.click(screen.getByRole("radio", { name: "RG, CNH ou identidade (frente e verso)" }));
+    expect(aoTrocarTipo).toHaveBeenCalledWith("IDENTIDADE");
+
+    trocar({ tipo: "IDENTIDADE" });
+    expect(screen.queryByText(TEXTOS.fotoIlegivel)).not.toBeInTheDocument();
+    expect(campo(/Frente do documento/)).not.toHaveAttribute("aria-invalid");
+  });
+
+  it("inputsAceitamJpegPngComCameraTraseira", () => {
+    abrir({ tipo: "IDENTIDADE" });
 
     for (const rotulo of [/Frente do documento/, /Verso do documento/]) {
       const entrada = campo(rotulo);
@@ -107,9 +153,33 @@ describe("EnvioDeDocumento", () => {
     }
   });
 
-  it("fazerSelfieIndisponivelSemAsDuasFotos", async () => {
+  it("passaporteExigeUmaFotoParaFazerSelfie", async () => {
     const usuario = userEvent.setup();
-    const { aoFazerSelfie } = abrir({ frente: FRENTE });
+    const { aoFazerSelfie } = abrir({ tipo: "PASSAPORTE" });
+
+    const botao = screen.getByRole("button", { name: TEXTOS.fazerSelfie });
+    await usuario.click(botao);
+
+    expect(botao).toHaveAttribute("aria-disabled", "true");
+    expect(botao).toHaveAccessibleDescription(TEXTOS.faltaPassaporte);
+    expect(aoFazerSelfie).not.toHaveBeenCalled();
+  });
+
+  it("passaporteHabilitaSelfieComFrente", async () => {
+    const usuario = userEvent.setup();
+    const { aoFazerSelfie } = abrir({ tipo: "PASSAPORTE", frente: FRENTE });
+
+    const botao = screen.getByRole("button", { name: TEXTOS.fazerSelfie });
+    await usuario.click(botao);
+
+    expect(botao).not.toHaveAttribute("aria-disabled");
+    expect(botao).toHaveAccessibleDescription(TEXTOS.dicaDoEnvio);
+    expect(aoFazerSelfie).toHaveBeenCalledTimes(1);
+  });
+
+  it("fazerSelfieIndisponivelSemAsDuasFotosNaIdentidade", async () => {
+    const usuario = userEvent.setup();
+    const { aoFazerSelfie } = abrir({ tipo: "IDENTIDADE", frente: FRENTE });
 
     const botao = screen.getByRole("button", { name: TEXTOS.fazerSelfie });
     await usuario.click(botao);
@@ -121,7 +191,7 @@ describe("EnvioDeDocumento", () => {
 
   it("comAsDuasFotosFazASelfie", async () => {
     const usuario = userEvent.setup();
-    const { aoFazerSelfie } = abrir({ frente: FRENTE, verso: VERSO });
+    const { aoFazerSelfie } = abrir({ tipo: "IDENTIDADE", frente: FRENTE, verso: VERSO });
 
     const botao = screen.getByRole("button", { name: TEXTOS.fazerSelfie });
     await usuario.click(botao);
@@ -135,9 +205,9 @@ describe("EnvioDeDocumento", () => {
     const usuario = userEvent.setup();
     const reduzida = new Blob(["reduzida"], { type: "image/jpeg" });
     fotos.reduzirFoto.mockResolvedValue(reduzida);
-    const { aoEscolher } = abrir();
+    const { aoEscolher } = abrir({ tipo: "PASSAPORTE" });
 
-    await usuario.upload(campo(/Frente do documento/), ARQUIVO);
+    await usuario.upload(campo(/Página da foto do passaporte/), ARQUIVO);
 
     expect(fotos.reduzirFoto).toHaveBeenCalledWith(ARQUIVO);
     expect(aoEscolher).toHaveBeenCalledWith("frente", reduzida);
@@ -145,7 +215,7 @@ describe("EnvioDeDocumento", () => {
 
   it("fotoEscolhidaTrocaOBotaoEMostraAPrevia", () => {
     const criarUrl = vi.spyOn(URL, "createObjectURL");
-    abrir({ frente: FRENTE });
+    abrir({ tipo: "IDENTIDADE", frente: FRENTE });
 
     expect(campo(/Frente do documento/)).toHaveAccessibleName(`Frente do documento ${TEXTOS.trocarFoto}`);
     expect(campo(/Verso do documento/)).toHaveAccessibleName(`Verso do documento ${TEXTOS.escolherFoto}`);
@@ -156,9 +226,9 @@ describe("EnvioDeDocumento", () => {
   });
 
   it("previaAntigaDesisteQuandoAFotoTroca", () => {
-    const { trocar } = abrir({ frente: FRENTE });
+    const { trocar } = abrir({ tipo: "PASSAPORTE", frente: FRENTE });
 
-    trocar({ frente: VERSO });
+    trocar({ tipo: "PASSAPORTE", frente: VERSO });
 
     const [primeira, segunda] = fotos.desenharPrevia.mock.calls;
     expect(primeira?.[2].aborted).toBe(true);
@@ -171,9 +241,9 @@ describe("EnvioDeDocumento", () => {
     const antiga = adiada<Blob>();
     const nova = adiada<Blob>();
     fotos.reduzirFoto.mockReturnValueOnce(antiga.promessa).mockReturnValueOnce(nova.promessa);
-    const { aoEscolher } = abrir();
+    const { aoEscolher } = abrir({ tipo: "PASSAPORTE" });
 
-    const entrada = campo(/Frente do documento/);
+    const entrada = campo(/Página da foto do passaporte/);
     await usuario.upload(entrada, ARQUIVO);
     await usuario.upload(entrada, ARQUIVO);
     await act(async () => {
@@ -189,7 +259,7 @@ describe("EnvioDeDocumento", () => {
   it("fotoIlegivelMostraErroNoCampo", async () => {
     const usuario = userEvent.setup();
     fotos.reduzirFoto.mockRejectedValue(new Error("FOTO_ILEGIVEL"));
-    const { aoEscolher } = abrir({ frente: FRENTE });
+    const { aoEscolher } = abrir({ tipo: "IDENTIDADE", frente: FRENTE });
 
     const entrada = campo(/Frente do documento/);
     await usuario.upload(entrada, ARQUIVO);
@@ -203,9 +273,9 @@ describe("EnvioDeDocumento", () => {
   it("fotoBoaDepoisDaIlegivelLimpaOErro", async () => {
     const usuario = userEvent.setup();
     fotos.reduzirFoto.mockRejectedValueOnce(new Error("FOTO_ILEGIVEL")).mockResolvedValueOnce(FRENTE);
-    abrir();
+    abrir({ tipo: "PASSAPORTE" });
 
-    const entrada = campo(/Frente do documento/);
+    const entrada = campo(/Página da foto do passaporte/);
     await usuario.upload(entrada, ARQUIVO);
     await screen.findByText(TEXTOS.fotoIlegivel);
     await usuario.upload(entrada, ARQUIVO);

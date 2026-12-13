@@ -30,7 +30,7 @@ O controlador dos dados é o responsável pelo Duora. Para dúvidas e pedidos so
 ## Verificação de idade
 
 - Selfie em vídeo: prova de vida e estimativa pela Amazon Web Services, nos Estados Unidos.
-- Na dúvida, pedimos fotos da frente e do verso do RG ou da CNH e uma selfie nova, que vão juntas para a Amazon Web Services, nos Estados Unidos, sem guardar as imagens.
+- Na dúvida, pedimos a página da foto do passaporte ou frente e verso de documento oficial de identidade ou de motorista com foto e nova selfie, processadas apenas em memória pela Amazon Web Services (EUA), sem guardar as imagens.
 - Biometria sensível: consentimento específico só para verificar idade, sem guardar ou reutilizar imagens. Registramos a versão do consentimento que você aceitou e quando.
 - Ficam resultado, data e método. Menores de 18 anos são bloqueados. Contestação: <{{encarregado}}>.
 

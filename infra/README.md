@@ -110,6 +110,10 @@ Ele confere o acesso à VPS, pede o login no Cloudflare pelo navegador (CLI `cf`
 
 Todo o áudio das chamadas passa pelo Cloudflare: a VPS não roda Coturn nem abre porta para voz. O app pede credenciais de curta duração com a chave TURN de `/run/segredos`; sem ela, sobe com a voz fora do ar. O Coturn de `compose.yaml` e `infra/coturn/turnserver.conf` é só para desenvolvimento e testes.
 
+## Verificação de idade (AWS)
+
+A verificação de idade roda fixa em `us-east-1` com as credenciais do usuário IAM `duora-java-verificacao` (nunca `AWS_*` nem perfil `~/.aws`, ver ADR 0007). Além das permissões do Rekognition e do STS para prova de vida, o usuário precisa de `textract:AnalyzeID` (caminho principal de leitura do documento) e `textract:AnalyzeDocument` (fallback com `QUERIES`), junto de `rekognition:CompareFaces`.
+
 ## Firewall (UFW)
 
 Portas públicas exigidas:

@@ -33,12 +33,12 @@ public class ConferenciaDeDocumentoDeTeste implements ConferenciaDeDocumento {
   private final List<Boolean> transacaoAtiva = new CopyOnWriteArrayList<>();
   private final RetencaoDeTeste retencao = new RetencaoDeTeste();
 
-  /** As imagens que uma conferência recebeu. */
+  /** O tipo de documento e as imagens que uma conferência recebeu. */
   public record Chamada(
       TipoDeDocumento tipo, Imagem frente, Optional<Imagem> verso, Imagem selfie) {}
 
   private static ResultadoDoDocumento aceito() {
-    return new ResultadoDoDocumento(true, Optional.of(NASCIMENTO_PADRAO), true);
+    return new ResultadoDoDocumento(true, List.of(NASCIMENTO_PADRAO), true);
   }
 
   @Override

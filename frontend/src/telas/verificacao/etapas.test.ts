@@ -23,7 +23,8 @@ const SESSAO: SessaoDeCaptura = {
 
 const FRENTE = new Blob(["frente"], { type: "image/jpeg" });
 const VERSO = new Blob(["verso"], { type: "image/jpeg" });
-const FOTOS: FotosDoDocumento = { frente: FRENTE, verso: VERSO };
+const FOTOS: FotosDoDocumento = { tipo: "IDENTIDADE", frente: FRENTE, verso: VERSO };
+const FOTOS_PASSAPORTE: FotosDoDocumento = { tipo: "PASSAPORTE", frente: FRENTE };
 const SESSAO_DO_DOCUMENTO: SessaoDeCaptura = { ...SESSAO, sessaoId: "s2" };
 
 describe("etapaInicial", () => {
@@ -38,7 +39,11 @@ describe("etapaInicial", () => {
       { estado: "AGUARDANDO", tentativasRestantesHoje: 0 },
       { etapa: "limite", segundos: null },
     ],
-    ["duvidaComEnviosAbreNoDocumento", { estado: "DUVIDA", enviosDeDocumentoRestantesHoje: 1 }, { etapa: "documento" }],
+    [
+      "duvidaComEnviosAbreNoDocumento",
+      { estado: "DUVIDA", enviosDeDocumentoRestantesHoje: 1 },
+      { etapa: "documento", tipo: "PASSAPORTE" },
+    ],
     [
       "duvidaSemEnviosAbreNaAnalise",
       { estado: "DUVIDA", enviosDeDocumentoRestantesHoje: 0 },
@@ -247,7 +252,10 @@ describe("conferência da selfie", () => {
   it("duvidaComDocumentoVaiParaODocumento", () => {
     const duvida = desfecho({ resultado: "DUVIDA", pedeDocumento: true });
 
-    expect(proximaEtapa(conferindo, { tipo: "conferido", desfecho: duvida })).toEqual({ etapa: "documento" });
+    expect(proximaEtapa(conferindo, { tipo: "conferido", desfecho: duvida })).toEqual({
+      etapa: "documento",
+      tipo: "PASSAPORTE",
+    });
   });
 
   it("duvidaSemDocumentoVaiParaAnalise", () => {
@@ -357,29 +365,65 @@ describe("documento", () => {
   }
 
   it("fotoDaFrenteFicaNaEtapa", () => {
-    expect(proximaEtapa({ etapa: "documento" }, { tipo: "foto", lado: "frente", foto: FRENTE })).toEqual({
+    expect(
+      proximaEtapa({ etapa: "documento", tipo: "PASSAPORTE" }, { tipo: "foto", lado: "frente", foto: FRENTE }),
+    ).toEqual({
       etapa: "documento",
+      tipo: "PASSAPORTE",
       frente: FRENTE,
     });
   });
 
   it("fotoIlegivelTiraAFotoDoLado", () => {
-    const documento: Etapa = { etapa: "documento", frente: FRENTE, verso: VERSO };
+    const documento: Etapa = { etapa: "documento", tipo: "IDENTIDADE", frente: FRENTE, verso: VERSO };
 
     expect(proximaEtapa(documento, { tipo: "foto", lado: "verso", foto: null })).toEqual({
       etapa: "documento",
+      tipo: "IDENTIDADE",
       frente: FRENTE,
     });
   });
 
   it("fotoNovaLimpaOAviso", () => {
-    const documento: Etapa = { etapa: "documento", frente: FRENTE, verso: VERSO, aviso: "selfieVenceu" };
+    const documento: Etapa = {
+      etapa: "documento",
+      tipo: "IDENTIDADE",
+      frente: FRENTE,
+      verso: VERSO,
+      aviso: "selfieVenceu",
+    };
 
     expect(proximaEtapa(documento, { tipo: "foto", lado: "verso", foto: VERSO })).toEqual({
       etapa: "documento",
+      tipo: "IDENTIDADE",
       frente: FRENTE,
       verso: VERSO,
     });
+  });
+
+  it("trocarTipoLimpaFotosEAviso", () => {
+    const passaporte: Etapa = { etapa: "documento", tipo: "PASSAPORTE", frente: FRENTE, aviso: "naoLeu" };
+    const identidade = proximaEtapa(passaporte, { tipo: "trocarTipo", documento: "IDENTIDADE" });
+
+    expect(identidade).toEqual({ etapa: "documento", tipo: "IDENTIDADE" });
+
+    const comFotos: Etapa = {
+      etapa: "documento",
+      tipo: "IDENTIDADE",
+      frente: FRENTE,
+      verso: VERSO,
+      aviso: "selfieVenceu",
+    };
+    expect(proximaEtapa(comFotos, { tipo: "trocarTipo", documento: "PASSAPORTE" })).toEqual({
+      etapa: "documento",
+      tipo: "PASSAPORTE",
+    });
+  });
+
+  it("passaporteIgnoraFotoDoVerso", () => {
+    const passaporte: Etapa = { etapa: "documento", tipo: "PASSAPORTE", frente: FRENTE };
+
+    expect(proximaEtapa(passaporte, { tipo: "foto", lado: "verso", foto: VERSO })).toBe(passaporte);
   });
 
   it("falhaNaSelfieDoDocumentoSemEnvioVaiParaAAnalise", () => {
@@ -403,14 +447,36 @@ describe("documento", () => {
     });
   });
 
-  it("selfieSemAsDuasFotosNaoComeca", () => {
-    const documento: Etapa = { etapa: "documento", frente: FRENTE };
+  it("selfieSemAsDuasFotosNaIdentidadeNaoComeca", () => {
+    const documento: Etapa = { etapa: "documento", tipo: "IDENTIDADE", frente: FRENTE };
 
     expect(proximaEtapa(documento, { tipo: "comecar", modo: "aws" })).toBe(documento);
   });
 
+  it("selfieSemFotoNoPassaporteNaoComeca", () => {
+    const documento: Etapa = { etapa: "documento", tipo: "PASSAPORTE" };
+
+    expect(proximaEtapa(documento, { tipo: "comecar", modo: "aws" })).toBe(documento);
+  });
+
+  it("selfieDoPassaporteComecaSoComFrente", () => {
+    const documento: Etapa = { etapa: "documento", tipo: "PASSAPORTE", frente: FRENTE };
+
+    expect(proximaEtapa(documento, { tipo: "comecar", modo: "aws" })).toEqual({
+      etapa: "checandoCamera",
+      finalidade: "DOCUMENTO",
+      fotos: FOTOS_PASSAPORTE,
+    });
+  });
+
   it("selfieDoDocumentoUsaFinalidadeDocumento", () => {
-    const documento: Etapa = { etapa: "documento", frente: FRENTE, verso: VERSO, aviso: "selfieVenceu" };
+    const documento: Etapa = {
+      etapa: "documento",
+      tipo: "IDENTIDADE",
+      frente: FRENTE,
+      verso: VERSO,
+      aviso: "selfieVenceu",
+    };
 
     expect(proximaEtapa(documento, { tipo: "comecar", modo: "aws" })).toEqual({
       etapa: "checandoCamera",
@@ -420,7 +486,7 @@ describe("documento", () => {
   });
 
   it("selfieDoDocumentoNoModoFalsoIniciaDireto", () => {
-    const documento: Etapa = { etapa: "documento", frente: FRENTE, verso: VERSO };
+    const documento: Etapa = { etapa: "documento", tipo: "IDENTIDADE", frente: FRENTE, verso: VERSO };
 
     expect(proximaEtapa(documento, { tipo: "comecar", modo: "falso" })).toEqual({
       etapa: "iniciando",
@@ -471,7 +537,27 @@ describe("documento", () => {
   it("cancelarASelfieDoDocumentoVoltaParaAsFotos", () => {
     const captura: Etapa = { etapa: "captura", sessao: SESSAO_DO_DOCUMENTO, finalidade: "DOCUMENTO", fotos: FOTOS };
 
-    expect(proximaEtapa(captura, { tipo: "cancelou" })).toEqual({ etapa: "documento", frente: FRENTE, verso: VERSO });
+    expect(proximaEtapa(captura, { tipo: "cancelou" })).toEqual({
+      etapa: "documento",
+      tipo: "IDENTIDADE",
+      frente: FRENTE,
+      verso: VERSO,
+    });
+  });
+
+  it("cancelarASelfieDoPassaporteVoltaSemVerso", () => {
+    const captura: Etapa = {
+      etapa: "captura",
+      sessao: SESSAO_DO_DOCUMENTO,
+      finalidade: "DOCUMENTO",
+      fotos: FOTOS_PASSAPORTE,
+    };
+
+    expect(proximaEtapa(captura, { tipo: "cancelou" })).toEqual({
+      etapa: "documento",
+      tipo: "PASSAPORTE",
+      frente: FRENTE,
+    });
   });
 
   it("aprovadaNoEnvioVaiParaOAprovado", () => {
@@ -491,6 +577,7 @@ describe("documento", () => {
   it("repetirNoEnvioApagaAsFotosEAvisaQueNaoLeu", () => {
     expect(proximaEtapa(enviando, { tipo: "enviado", desfecho: envio({ resultado: "REPETIR" }) })).toEqual({
       etapa: "documento",
+      tipo: "PASSAPORTE",
       aviso: "naoLeu",
     });
   });
@@ -504,8 +591,22 @@ describe("documento", () => {
   it("refazerProvaDeVidaMantemAsFotos", () => {
     expect(proximaEtapa(enviando, { tipo: "envioRecusado", erro: recusa(409, "REFAZER_PROVA_DE_VIDA") })).toEqual({
       etapa: "documento",
+      tipo: "IDENTIDADE",
       frente: FRENTE,
       verso: VERSO,
+      aviso: "selfieVenceu",
+    });
+  });
+
+  it("refazerProvaDeVidaNoPassaporteMantemTipoEFrenteSemVerso", () => {
+    const enviandoPassaporte: Etapa = { etapa: "enviandoDocumento", sessaoId: "s2", fotos: FOTOS_PASSAPORTE };
+
+    expect(
+      proximaEtapa(enviandoPassaporte, { tipo: "envioRecusado", erro: recusa(409, "REFAZER_PROVA_DE_VIDA") }),
+    ).toEqual({
+      etapa: "documento",
+      tipo: "PASSAPORTE",
+      frente: FRENTE,
       aviso: "selfieVenceu",
     });
   });
@@ -513,6 +614,7 @@ describe("documento", () => {
   it("selfieQueNaoDeuCertoMantemAsFotosComOutroAviso", () => {
     expect(proximaEtapa(enviando, { tipo: "envioRecusado", erro: recusa(409, "SELFIE_NAO_DEU_CERTO") })).toEqual({
       etapa: "documento",
+      tipo: "IDENTIDADE",
       frente: FRENTE,
       verso: VERSO,
       aviso: "selfieNaoDeuCerto",
@@ -524,6 +626,7 @@ describe("documento", () => {
 
     expect(proximaEtapa(enviando, { tipo: "envioRecusado", erro })).toEqual({
       etapa: "documento",
+      tipo: "IDENTIDADE",
       frente: FRENTE,
       verso: VERSO,
       aviso: "selfieVenceu",
@@ -533,6 +636,7 @@ describe("documento", () => {
   it("documentoInvalidoApagaAsFotos", () => {
     expect(proximaEtapa(enviando, { tipo: "envioRecusado", erro: recusa(422, "DOCUMENTO_INVALIDO") })).toEqual({
       etapa: "documento",
+      tipo: "IDENTIDADE",
       aviso: "fotosIlegiveis",
     });
   });
@@ -540,6 +644,7 @@ describe("documento", () => {
   it("fotosGrandesDemaisApagaAsFotos", () => {
     expect(proximaEtapa(enviando, { tipo: "envioRecusado", erro: recusa(413, "REQUISICAO_INVALIDA") })).toEqual({
       etapa: "documento",
+      tipo: "IDENTIDADE",
       aviso: "fotosGrandes",
     });
   });

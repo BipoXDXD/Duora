@@ -3,7 +3,13 @@
 // curta, e as fotos do documento vivem só aqui dentro.
 
 import { ErroHttp } from "../../api/http";
-import type { Desfecho, ModoDaVerificacao, SessaoDeCaptura, SituacaoDaVerificacao } from "../../api/verificacao";
+import type {
+  Desfecho,
+  ModoDaVerificacao,
+  SessaoDeCaptura,
+  SituacaoDaVerificacao,
+  TipoDeDocumento,
+} from "../../api/verificacao";
 import type { MotivoSemCamera, ResultadoDaCamera } from "./camera";
 
 /** Por que o detector de prova de vida desistiu da selfie. */
@@ -16,10 +22,11 @@ export type AvisoDoDocumento = "naoLeu" | "selfieVenceu" | "selfieNaoDeuCerto" |
 
 export type LadoDoDocumento = "frente" | "verso";
 
-/** As duas fotos do documento, já reduzidas; só vão ao servidor junto com a selfie nova. */
+/** As fotos do documento, já reduzidas; só vão ao servidor junto com a selfie nova. */
 export interface FotosDoDocumento {
+  tipo: TipoDeDocumento;
   frente: Blob;
-  verso: Blob;
+  verso?: Blob;
 }
 
 /** Para que serve a selfie: a do documento leva as fotos consigo até o envio. */
@@ -45,6 +52,8 @@ export type Evento =
   | { tipo: "conferir"; sessaoId: string }
   | { tipo: "conferido"; desfecho: Desfecho }
   | { tipo: "conferenciaRecusada"; erro: unknown }
+  /** Troca entre passaporte e documento com frente/verso; limpa fotos e erro anteriores. */
+  | { tipo: "trocarTipo"; documento: TipoDeDocumento }
   /** Uma foto do documento escolhida; null quando a foto não abriu e o lado fica vazio. */
   | { tipo: "foto"; lado: LadoDoDocumento; foto: Blob | null }
   /** Envia (de novo) as fotos com a sessão da selfie nova: a repetição depois de um 503 ou de um 409 em andamento. */
@@ -66,7 +75,7 @@ export type Etapa =
    */
   | ({ etapa: "falhaDoDetector"; falha: FalhaDoDetector; sessao?: SessaoDeCaptura } & Alvo)
   | { etapa: "desfecho"; tipo: TipoDeDesfecho }
-  | { etapa: "documento"; frente?: Blob; verso?: Blob; aviso?: AvisoDoDocumento }
+  | { etapa: "documento"; tipo: TipoDeDocumento; frente?: Blob; verso?: Blob; aviso?: AvisoDoDocumento }
   | { etapa: "enviandoDocumento"; sessaoId: string; fotos: FotosDoDocumento }
   /** segundos: o Retry-After do 429; null quando as tentativas do dia acabaram. */
   | { etapa: "limite"; segundos: number | null }
@@ -88,7 +97,7 @@ export function etapaInicial(situacao: SituacaoDaVerificacao): Etapa | null {
       return situacao.tentativasRestantesHoje > 0 ? { etapa: "explicacao" } : { etapa: "limite", segundos: null };
     case "DUVIDA":
       return situacao.enviosDeDocumentoRestantesHoje > 0
-        ? { etapa: "documento" }
+        ? { etapa: "documento", tipo: "PASSAPORTE" }
         : { etapa: "desfecho", tipo: "analise" };
     case "ANALISE":
       // O mesmo desfecho do envio que voltou em dúvida (etapaDoEnvio): recarregar não reabre o envio.
@@ -132,7 +141,9 @@ function etapaDoDesfecho(desfecho: Desfecho): Etapa {
     case "REPETIR":
       return { etapa: "desfecho", tipo: "repetir" };
     case "DUVIDA":
-      return desfecho.pedeDocumento ? { etapa: "documento" } : { etapa: "desfecho", tipo: "analise" };
+      return desfecho.pedeDocumento
+        ? { etapa: "documento", tipo: "PASSAPORTE" }
+        : { etapa: "desfecho", tipo: "analise" };
   }
 }
 
@@ -164,7 +175,7 @@ function etapaDoEnvio(desfecho: Desfecho): Etapa {
       return { etapa: "desfecho", tipo: "analise" };
     case "REPETIR":
       return desfecho.enviosDeDocumentoRestantesHoje > 0
-        ? { etapa: "documento", aviso: "naoLeu" }
+        ? { etapa: "documento", tipo: "PASSAPORTE", aviso: "naoLeu" }
         : { etapa: "desfecho", tipo: "analise" };
   }
 }
@@ -176,20 +187,30 @@ function etapaDoEnvio(desfecho: Desfecho): Etapa {
  * grandes demais (413) são apagadas; o menor encerra; os 429 viram limite; o resto (503, 409 em
  * andamento, rede) reenvia o mesmo multipart com a mesma sessão.
  */
+function etapaDeDocumentoComFotos(fotos: FotosDoDocumento, aviso?: AvisoDoDocumento): Documento {
+  return {
+    etapa: "documento",
+    tipo: fotos.tipo,
+    frente: fotos.frente,
+    ...(fotos.verso === undefined ? {} : { verso: fotos.verso }),
+    ...(aviso === undefined ? {} : { aviso }),
+  };
+}
+
 export function recusaDoEnvio(envio: { sessaoId: string; fotos: FotosDoDocumento }, erro: unknown): Etapa {
   switch (codigo(erro)) {
     case "REFAZER_PROVA_DE_VIDA":
     case "SESSAO_DE_VERIFICACAO_INVALIDA":
-      return { etapa: "documento", frente: envio.fotos.frente, verso: envio.fotos.verso, aviso: "selfieVenceu" };
+      return etapaDeDocumentoComFotos(envio.fotos, "selfieVenceu");
     case "SELFIE_NAO_DEU_CERTO":
-      return { etapa: "documento", frente: envio.fotos.frente, verso: envio.fotos.verso, aviso: "selfieNaoDeuCerto" };
+      return etapaDeDocumentoComFotos(envio.fotos, "selfieNaoDeuCerto");
     case "DOCUMENTO_INVALIDO":
-      return { etapa: "documento", aviso: "fotosIlegiveis" };
+      return { etapa: "documento", tipo: envio.fotos.tipo, aviso: "fotosIlegiveis" };
     case "MENOR_DE_IDADE":
       return { etapa: "desfecho", tipo: "menor" };
     default:
       if (erro instanceof ErroHttp && erro.status === 413) {
-        return { etapa: "documento", aviso: "fotosGrandes" };
+        return { etapa: "documento", tipo: envio.fotos.tipo, aviso: "fotosGrandes" };
       }
       return (
         limiteDaRecusa(erro) ?? {
@@ -231,9 +252,7 @@ function selfieConcluida(captura: Captura): Etapa {
 
 /** Desistir da selfie do documento volta para as fotos, que continuam escolhidas. */
 function selfieCancelada(captura: Captura): Etapa {
-  return captura.finalidade === "DOCUMENTO"
-    ? { etapa: "documento", frente: captura.fotos.frente, verso: captura.fotos.verso }
-    : { etapa: "explicacao" };
+  return captura.finalidade === "DOCUMENTO" ? etapaDeDocumentoComFotos(captura.fotos) : { etapa: "explicacao" };
 }
 
 /** O pedido que o serviço não atendeu, de novo: a sessão, a conferência ou o envio. */
@@ -264,21 +283,38 @@ type Documento = Extract<Etapa, { etapa: "documento" }>;
 
 /** A foto nova do lado; o aviso anterior (de um envio que já passou) não vale mais e sai. */
 function trocarFoto(documento: Documento, lado: LadoDoDocumento, foto: Blob | null): Documento {
+  if (documento.tipo === "PASSAPORTE" && lado === "verso") {
+    return documento;
+  }
   const fotos = { frente: documento.frente, verso: documento.verso };
   fotos[lado] = foto ?? undefined;
   const { frente, verso } = fotos;
   return {
     etapa: "documento",
+    tipo: documento.tipo,
     ...(frente === undefined ? {} : { frente }),
     ...(verso === undefined ? {} : { verso }),
   };
 }
 
+function trocarTipoDeDocumento(documento: Documento, tipo: TipoDeDocumento): Documento {
+  return tipo === documento.tipo ? documento : { etapa: "documento", tipo };
+}
+
+function fotosCompletas(documento: Documento): FotosDoDocumento | null {
+  const { tipo, frente, verso } = documento;
+  if (frente === undefined) {
+    return null;
+  }
+  if (tipo === "PASSAPORTE") {
+    return { tipo, frente };
+  }
+  return verso === undefined ? null : { tipo, frente, verso };
+}
+
 function selfieDoDocumento(documento: Documento, modo: ModoDaVerificacao): Etapa {
-  const { frente, verso } = documento;
-  return frente === undefined || verso === undefined
-    ? documento
-    : novaSelfie(modo, { finalidade: "DOCUMENTO", fotos: { frente, verso } });
+  const fotos = fotosCompletas(documento);
+  return fotos === null ? documento : novaSelfie(modo, { finalidade: "DOCUMENTO", fotos });
 }
 
 /** A transição; um evento que não vale para a etapa atual (o segundo toque de um clique duplo) não muda nada. */
@@ -328,6 +364,9 @@ export function proximaEtapa(etapa: Etapa, evento: Evento): Etapa {
       }
       return etapa;
     case "documento":
+      if (evento.tipo === "trocarTipo") {
+        return trocarTipoDeDocumento(etapa, evento.documento);
+      }
       if (evento.tipo === "foto") {
         return trocarFoto(etapa, evento.lado, evento.foto);
       }

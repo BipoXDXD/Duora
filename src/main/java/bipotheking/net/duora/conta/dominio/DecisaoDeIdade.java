@@ -1,6 +1,7 @@
 package bipotheking.net.duora.conta.dominio;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -48,26 +49,36 @@ public final class DecisaoDeIdade {
   }
 
   /**
-   * Decide pelo documento, nesta ordem: não aceito ou sem data → {@code REPETIR}; rosto não confere
-   * → {@code DUVIDA}; data lida com menos de 18 anos em {@code hoje} → {@code RECUSADA}; data lida
-   * diferente da declarada → {@code DUVIDA}; senão {@code APROVADA}.
+   * Decide pelo documento, nesta ordem:
+   *
+   * <ol>
+   *   <li>não aceito ou sem datas → {@code REPETIR};
+   *   <li>rosto não confere → {@code DUVIDA};
+   *   <li>todas as datas com menos de 18 anos em {@code hoje} → {@code RECUSADA};
+   *   <li>alguma data com menos de 18 anos (ex.: ambiguidade {@code DD/MM} vs {@code MM/DD}) →
+   *       {@code DUVIDA};
+   *   <li>todas com 18+ anos e {@code declarada} entre as datas → {@code APROVADA}; senão → {@code
+   *       DUVIDA}.
+   * </ol>
    */
   public static ResultadoDaVerificacao peloDocumento(
       LocalDate declarada, ResultadoDoDocumento documento, LocalDate hoje) {
-    Optional<LocalDate> lida = documento.dataDeNascimento();
-    if (!documento.documentoAceito() || lida.isEmpty()) {
+    List<LocalDate> datas = documento.datasDeNascimento();
+    if (!documento.documentoAceito() || datas.isEmpty()) {
       return ResultadoDaVerificacao.REPETIR;
     }
     if (!documento.rostoConfere()) {
       return ResultadoDaVerificacao.DUVIDA;
     }
-    if (!Idade.maiorDeIdade(lida.get(), hoje)) {
+    if (datas.stream().allMatch(data -> !Idade.maiorDeIdade(data, hoje))) {
       return ResultadoDaVerificacao.RECUSADA;
     }
-    if (!lida.get().equals(declarada)) {
+    if (datas.stream().anyMatch(data -> !Idade.maiorDeIdade(data, hoje))) {
       return ResultadoDaVerificacao.DUVIDA;
     }
-    return ResultadoDaVerificacao.APROVADA;
+    return datas.contains(declarada)
+        ? ResultadoDaVerificacao.APROVADA
+        : ResultadoDaVerificacao.DUVIDA;
   }
 
   /** {@code >=} deixa {@code NaN} de fora, ao contrário de negar um {@code <}. */

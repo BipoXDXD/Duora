@@ -4,6 +4,7 @@
 - **Data:** 2026-11-27
 - **Etapa:** 2b
 - **Revisão:** 2026-11-28, DOC-AWS: a conferência do documento sai da Didit e vai para a AWS (Textract e Rekognition `CompareFaces`). Veja "Revisão DOC-AWS".
+- **Revisão:** 2026-12-12, documentos estrangeiros: suporte a passaporte (sem verso obrigatório) e documentos internacionais com Textract `AnalyzeID` como caminho principal (MRZ ICAO 9303 e datas internacionais/ambíguas), fallback para `AnalyzeDocument` (`QUERIES`), e fallback do `CompareFaces` no verso quando a frente não traz rosto. Veja "Revisão documentos estrangeiros (2026-12-12)".
 
 ## Contexto
 
@@ -43,7 +44,7 @@ As opções avaliadas:
 
 ### Credenciais
 
-- **Back:** usuário IAM `duora-java-verificacao`, com chaves por variável de ambiente em produção e no Keychain em desenvolvimento. A credencial é explícita (`StaticCredentialsProvider`), nunca de `~/.aws` nem de `AWS_*`. O mesmo usuário chama `textract:AnalyzeDocument` e `rekognition:CompareFaces`.
+- **Back:** usuário IAM `duora-java-verificacao`, com chaves por variável de ambiente em produção e no Keychain em desenvolvimento. A credencial é explícita (`StaticCredentialsProvider`), nunca de `~/.aws` nem de `AWS_*`. O mesmo usuário chama `textract:AnalyzeID`, `textract:AnalyzeDocument` e `rekognition:CompareFaces`.
 - **Navegador:** credencial curta de 900 s do papel `duora-java-liveness-captura`, emitida por `AssumeRole` com `RoleSessionName = "duora-" + tentativa` e uma política de sessão que só permite `rekognition:StartFaceLivenessSession`. A política usa `Resource: "*"` porque o Rekognition não aceita o ARN da sessão nessa ação (ela não tem recurso no nível de ARN); quem limita a credencial é a ação única, os 900 s e o `RoleSessionName` ligado à tentativa.
 
 ### Custos (preços de 2026-11-27)
@@ -83,7 +84,7 @@ A prova de vida pisca cores na tela. A tela avisa antes, e quem não pode se exp
 
 ## Alternativas consideradas
 
-- **(a) Tudo na AWS com `AnalyzeID`:** a AWS documenta o `AnalyzeID` só para documentos dos EUA. Não serve para RG/CNH. Rejeitada; a revisão DOC-AWS usa o `AnalyzeDocument` com `QUERIES`, que lê qualquer documento.
+- **(a) Tudo na AWS com `AnalyzeID`:** em 2026-11 a AWS documentava o `AnalyzeID` sobretudo para documentos dos EUA, então a revisão DOC-AWS começou só com `AnalyzeDocument` (`QUERIES`). Em 2026-12, a revisão para documentos estrangeiros adotou o `AnalyzeID` como caminho principal (especialmente para extrair `MRZ_CODE` e `DATE_OF_BIRTH` de passaportes e identidades internacionais), mantendo o `AnalyzeDocument` (`QUERIES`) como fallback.
 - **(b) Tudo na Didit:** um fornecedor só, mas com o fluxo inteiro dependendo dela e com o documento, o passo mais caro, mais perto de todo cadastro. Rejeitada.
 - **(d) gov.br:** a data viria de fonte oficial. Premissa, pela documentação pública do gov.br em 2026-11 (a conferir antes de reabrir a opção): a integração pede adesão formal, e nem toda pessoa tem conta com nível de confiança suficiente. Rejeitada para o piloto.
 - **(e) Documento para todos:** mais preciso, mas custa cerca de 17 vezes mais por pessoa, pede mais dado sensível de todo mundo e afasta quem só queria entrar. Rejeitada.
@@ -97,3 +98,11 @@ A prova de vida pisca cores na tela. A tela avisa antes, e quem não pode se exp
 - **Limiar 90.** O padrão da AWS é 80, e ela recomenda 99 quando um acerto errado tem consequência grave sem revisão humana. Aqui, o rosto que não confere vai para a `DUVIDA` (revisão), não para a recusa, e o retrato do documento costuma ser antigo e impresso. Com 90, quem usa o documento de outra pessoa é cortado sem empurrar o dono do documento para a dúvida a cada RG antigo.
 - **Perda aceita no piloto.** A Didit detectava adulteração do documento (prova de vida do documento, `perform_document_liveness`). O Textract só lê o texto, e o `CompareFaces` só compara rostos: um documento adulterado com a foto da própria pessoa e uma data falsa passa, desde que a data bata com a declarada. A rede contra isso fica na denúncia e na moderação. Reavaliar antes de abrir o produto além do piloto.
 - **Removido.** `ConferenciaDeDocumentoDidit`, `ConfiguracaoDidit`, as propriedades `duora.verificacao.didit.*` e a variável `DUORA_DIDIT_API_KEY`. O perfil `prod` exige só as três variáveis da AWS.
+
+## Revisão documentos estrangeiros (2026-12-12)
+
+- **Passaporte e identidade internacional.** A conferência passa a aceitar `PASSAPORTE` (apenas página da foto, sem verso) além de `IDENTIDADE` (frente e verso).
+- **Caminho principal no Textract: `textract:AnalyzeID`.** Envia `[frente]` ou `[frente, verso]` inline (`Bytes`) em um único pedido. A extração prioriza a zona MRZ (ICAO 9303, campo `MRZ_CODE` ou linhas `BlockType.LINE`), que devolve data única verificada por dígitos verificadores. Sem MRZ válida, usa o campo `DATE_OF_BIRTH` de maior confiança (&ge; 80) interpretando primeiro o texto bruto (para preservar ambiguidade `dd/MM` vs `MM/dd`) e só recorrendo a `normalizedValue` quando o texto não traz data válida.
+- **Fallback no Textract: `textract:AnalyzeDocument` (`QUERIES`).** Só é acionado quando o `AnalyzeID` conclui normalmente sem nenhuma data válida (recusa por `BadDocument`, `UnsupportedDocument` ou `DocumentTooLarge` encerra direto como não reconhecido). Lê linhas `BlockType.LINE` como MRZ e, em seguida, `BlockType.QUERY_RESULT` (&ge; 80, maior confiança primeiro).
+- **Fallback no Rekognition: `CompareFaces` no verso.** Compara primeiro `frente` vs `selfie` (limiar 90). Apenas quando `frente` falha com `InvalidParameterException` (sem rosto detectável) e há `verso`, compara `verso` vs `selfie`; se a `frente` tinha rosto diferente (`faceMatches` vazio sem exceção), não tenta o verso.
+- **IAM (`duora-java-verificacao`).** Além de `textract:AnalyzeDocument` e `rekognition:CompareFaces`, a política do usuário IAM deve liberar `textract:AnalyzeID` na região `us-east-1`.

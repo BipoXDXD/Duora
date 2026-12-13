@@ -83,9 +83,9 @@ class ConteudoLegalTest {
             "selfie",
             "Amazon Web Services",
             "Estados Unidos",
-            "RG ou da CNH",
-            "frente e do verso do RG ou da CNH e uma selfie nova, que vão juntas para a Amazon"
-                + " Web Services",
+            "página da foto do passaporte",
+            "documento oficial de identidade ou de motorista com foto",
+            "processadas apenas em memória pela Amazon Web Services",
             "sem guardar as imagens",
             "Registramos a versão do consentimento que você aceitou e quando.",
             "6 meses",
@@ -100,7 +100,16 @@ class ConteudoLegalTest {
             "encarregado",
             NOME_DO_ENCARREGADO,
             EMAIL_DO_ENCARREGADO);
-    assertThat(texto(DocumentoLegal.PRIVACIDADE)).doesNotContainIgnoringCase("sightengine");
+    assertThat(texto(DocumentoLegal.PRIVACIDADE))
+        .doesNotContainIgnoringCase("sightengine")
+        .doesNotContain("RG ou da CNH");
+    assertThat(texto(DocumentoLegal.PRIVACIDADE, Idioma.EN))
+        .contains(
+            "photo page of your passport",
+            "official photo ID or driver's license",
+            "processed only in memory by Amazon Web Services",
+            "without storing the images")
+        .doesNotContain("RG or CNH");
   }
 
   /** O site grava o cookie {@code idioma}, e a conta guarda o idioma dos e-mails e avisos. */

@@ -282,9 +282,16 @@ const SESSAO_DO_DOCUMENTO = { ...SESSAO_CRIADA, sessaoId: "s2" };
 const FOTO_DA_FRENTE = new File(["frente"], "frente.jpg", { type: "image/jpeg" });
 const FOTO_DO_VERSO = new File(["verso"], "verso.jpg", { type: "image/jpeg" });
 
-/** Escolhe a frente e o verso, faz a selfie falsa e espera o envio sair. */
+/** Escolhe a foto do passaporte (padrão). */
+async function escolherPassaporte(usuario: ReturnType<typeof userEvent.setup>) {
+  await usuario.upload(await screen.findByLabelText(/Página da foto do passaporte/), FOTO_DA_FRENTE);
+  await screen.findByLabelText(`Página da foto do passaporte ${DOCUMENTO.trocarFoto}`);
+}
+
+/** Seleciona identidade e escolhe frente e verso. */
 async function escolherAsFotos(usuario: ReturnType<typeof userEvent.setup>) {
-  await usuario.upload(await screen.findByLabelText(/Frente do documento/), FOTO_DA_FRENTE);
+  await usuario.click(await screen.findByRole("radio", { name: "RG, CNH ou identidade (frente e verso)" }));
+  await usuario.upload(screen.getByLabelText(/Frente do documento/), FOTO_DA_FRENTE);
   await usuario.upload(screen.getByLabelText(/Verso do documento/), FOTO_DO_VERSO);
   await screen.findByLabelText(`Verso do documento ${DOCUMENTO.trocarFoto}`);
 }
@@ -910,7 +917,42 @@ describe("VerificacaoPagina", () => {
     abrirAPagina({ situacao: { estado: "DUVIDA", enviosDeDocumentoRestantesHoje: 1 } });
 
     expect(await screen.findByRole("heading", { level: 2, name: DOCUMENTO.titulo })).not.toHaveFocus();
-    expect(screen.getByLabelText(/Frente do documento/)).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Passaporte (1 foto)" })).toBeChecked();
+    expect(screen.getByLabelText(/Página da foto do passaporte/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Verso do documento/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: DOCUMENTO.fazerSelfie })).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("envioDePassaporteMandaTipoPassaporteSemVerso", async () => {
+    const usuario = userEvent.setup();
+    const { envios, finalidades, pedidos } = abrirAPagina({
+      situacao: SITUACAO_DO_DOCUMENTO,
+      sessoes: [json(201, SESSAO_DO_DOCUMENTO)],
+      documentos: [desfecho({ resultado: "APROVADA" })],
+    });
+
+    await escolherPassaporte(usuario);
+    await fazerASelfieDoDocumento(usuario);
+
+    expect(await screen.findByRole("heading", { level: 2, name: "Idade confirmada" })).toHaveFocus();
+    expect(finalidades()).toEqual(["DOCUMENTO"]);
+    const [corpo] = envios();
+    expect(corpo?.get("sessaoId")).toBe("s2");
+    expect(corpo?.get("tipo")).toBe("PASSAPORTE");
+    expect(corpo?.get("frente")).toBeInstanceOf(Blob);
+    expect(corpo?.get("verso")).toBeNull();
+    expect(pedidos().some((pedido) => pedido.includes("/sessao/s2/resultado"))).toBe(false);
+  });
+
+  it("trocarTipoNaPaginaZeraAsFotosEscolhidas", async () => {
+    const usuario = userEvent.setup();
+    abrirAPagina({ situacao: SITUACAO_DO_DOCUMENTO });
+
+    await escolherPassaporte(usuario);
+    await usuario.click(screen.getByRole("radio", { name: "RG, CNH ou identidade (frente e verso)" }));
+
+    expect(screen.getByLabelText(`Frente do documento ${DOCUMENTO.escolherFoto}`)).toBeInTheDocument();
+    expect(screen.getByLabelText(`Verso do documento ${DOCUMENTO.escolherFoto}`)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: DOCUMENTO.fazerSelfie })).toHaveAttribute("aria-disabled", "true");
   });
 
@@ -929,6 +971,7 @@ describe("VerificacaoPagina", () => {
     expect(finalidades()).toEqual(["DOCUMENTO"]);
     const [corpo] = envios();
     expect(corpo?.get("sessaoId")).toBe("s2");
+    expect(corpo?.get("tipo")).toBe("IDENTIDADE");
     expect(corpo?.get("frente")).toBeInstanceOf(Blob);
     expect(corpo?.get("verso")).toBeInstanceOf(Blob);
     expect(pedidos().some((pedido) => pedido.includes("/sessao/s2/resultado"))).toBe(false);
@@ -991,8 +1034,7 @@ describe("VerificacaoPagina", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent(DOCUMENTO.naoLeu);
     expect(screen.getByText("Envios restantes hoje: 1")).toBeInTheDocument();
-    expect(screen.getByLabelText(`Frente do documento ${DOCUMENTO.escolherFoto}`)).toBeInTheDocument();
-    expect(screen.getByLabelText(`Verso do documento ${DOCUMENTO.escolherFoto}`)).toBeInTheDocument();
+    expect(screen.getByLabelText(`Página da foto do passaporte ${DOCUMENTO.escolherFoto}`)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: DOCUMENTO.fazerSelfie })).toHaveAttribute("aria-disabled", "true");
   });
 

@@ -17,6 +17,7 @@ import bipotheking.net.duora.conta.dominio.Imagem;
 import bipotheking.net.duora.conta.dominio.ResultadoDaProva;
 import bipotheking.net.duora.conta.dominio.ResultadoDoDocumento;
 import bipotheking.net.duora.conta.dominio.SituacaoDaProva;
+import bipotheking.net.duora.conta.dominio.TipoDeDocumento;
 import bipotheking.net.duora.web.BancoDeTeste;
 import bipotheking.net.duora.web.MesmaOrigem;
 import com.jayway.jsonpath.JsonPath;
@@ -25,6 +26,7 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -103,9 +105,129 @@ class VerificacaoPorDocumentoApiTest extends BancoDeTeste {
                 .list())
         .containsExactly("DOCUMENTO");
     Chamada chamada = conferencia.ultimaChamada().orElseThrow();
+    assertThat(chamada.tipo()).isEqualTo(TipoDeDocumento.IDENTIDADE);
     assertThat(chamada.frente().bytes()).isEqualTo(FRENTE);
     assertThat(chamada.verso().orElseThrow().bytes()).isEqualTo(VERSO);
     assertThat(chamada.selfie().bytes()).isEqualTo(referencia.bytes());
+  }
+
+  @Test
+  void passaporteSemVersoAprova() throws Exception {
+    Preparo preparo = emDuvidaComSessaoDeDocumento();
+    Imagem referencia = imagem(MARCADOR_DA_REFERENCIA);
+    provaDeVida.programarPorSessao(
+        preparo.documento(),
+        new ResultadoDaProva(
+            SituacaoDaProva.CONCLUIDA,
+            99.0,
+            Optional.of(new FaixaEstimada(17, 24)),
+            Optional.of(referencia)));
+
+    mvc.perform(
+            pedido(preparo.conta())
+                .file(new MockMultipartFile("frente", "passaporte.jpg", "image/jpeg", FRENTE))
+                .param("sessaoId", preparo.documento())
+                .param("tipo", "PASSAPORTE"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.resultado").value("APROVADA"))
+        .andExpect(jsonPath("$.pedeDocumento").value(false));
+
+    assertThat(estadoDe(preparo.conta())).isEqualTo("ATIVA");
+    Chamada chamada = conferencia.ultimaChamada().orElseThrow();
+    assertThat(chamada.tipo()).isEqualTo(TipoDeDocumento.PASSAPORTE);
+    assertThat(chamada.frente().bytes()).isEqualTo(FRENTE);
+    assertThat(chamada.verso()).isEmpty();
+    assertThat(chamada.selfie().bytes()).isEqualTo(referencia.bytes());
+  }
+
+  @Test
+  void passaporteComVersoVazioIgnoraVersoEAprova() throws Exception {
+    Preparo preparo = emDuvidaComSessaoDeDocumento();
+
+    mvc.perform(
+            pedido(preparo.conta())
+                .file(new MockMultipartFile("frente", "passaporte.jpg", "image/jpeg", FRENTE))
+                .file(new MockMultipartFile("verso", "", "image/jpeg", new byte[0]))
+                .param("sessaoId", preparo.documento())
+                .param("tipo", "PASSAPORTE"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.resultado").value("APROVADA"));
+
+    Chamada chamada = conferencia.ultimaChamada().orElseThrow();
+    assertThat(chamada.tipo()).isEqualTo(TipoDeDocumento.PASSAPORTE);
+    assertThat(chamada.verso()).isEmpty();
+  }
+
+  @Test
+  void passaporteComVersoNaoVazioRecebe400SemTocarSessaoOuFornecedor() throws Exception {
+    Preparo preparo = emDuvidaComSessaoDeDocumento();
+    int leiturasAntes = provaDeVida.chamadasDeResultado();
+
+    mvc.perform(
+            pedido(preparo.conta())
+                .file(new MockMultipartFile("frente", "passaporte.jpg", "image/jpeg", FRENTE))
+                .file(new MockMultipartFile("verso", "verso.jpg", "image/jpeg", VERSO))
+                .param("sessaoId", preparo.documento())
+                .param("tipo", "PASSAPORTE"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.codigo").value("REQUISICAO_INVALIDA"));
+
+    assertThat(provaDeVida.chamadasDeResultado()).isEqualTo(leiturasAntes);
+    assertThat(conferencia.chamadas()).isZero();
+    assertThat(tentativaSemResultado(preparo.documento())).isTrue();
+  }
+
+  @Test
+  void identidadeExplicitaComFrenteEVersoAprova() throws Exception {
+    Preparo preparo = emDuvidaComSessaoDeDocumento();
+
+    mvc.perform(
+            pedido(preparo.conta())
+                .file(new MockMultipartFile("frente", "frente.jpg", "image/jpeg", FRENTE))
+                .file(new MockMultipartFile("verso", "verso.jpg", "image/jpeg", VERSO))
+                .param("sessaoId", preparo.documento())
+                .param("tipo", "IDENTIDADE"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.resultado").value("APROVADA"));
+
+    Chamada chamada = conferencia.ultimaChamada().orElseThrow();
+    assertThat(chamada.tipo()).isEqualTo(TipoDeDocumento.IDENTIDADE);
+    assertThat(chamada.verso().orElseThrow().bytes()).isEqualTo(VERSO);
+  }
+
+  @Test
+  void datasAmbiguasMaioresComUmaBatendoAprova() throws Exception {
+    Preparo preparo = emDuvidaComSessaoDeDocumento();
+    conferencia.programar(
+        new ResultadoDoDocumento(true, List.of(LocalDate.of(1990, 10, 5), NASCIMENTO), true));
+
+    mvc.perform(
+            pedido(preparo.conta())
+                .file(new MockMultipartFile("frente", "passaporte.jpg", "image/jpeg", FRENTE))
+                .param("sessaoId", preparo.documento())
+                .param("tipo", "PASSAPORTE"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.resultado").value("APROVADA"));
+  }
+
+  @Test
+  void datasAmbiguasComUmaMenorFicaEmDuvida() throws Exception {
+    LocalDate nascimentoDezoito = LocalDate.of(2008, 11, 12);
+    Preparo preparo = emDuvidaComSessaoDeDocumento(nascimentoDezoito);
+    conferencia.programar(
+        new ResultadoDoDocumento(
+            true, List.of(nascimentoDezoito, LocalDate.of(2008, 12, 11)), true));
+
+    mvc.perform(
+            pedido(preparo.conta())
+                .file(new MockMultipartFile("frente", "frente.jpg", "image/jpeg", FRENTE))
+                .file(new MockMultipartFile("verso", "verso.jpg", "image/jpeg", VERSO))
+                .param("sessaoId", preparo.documento())
+                .param("tipo", "IDENTIDADE"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.resultado").value("DUVIDA"));
+
+    assertThat(estadoDe(preparo.conta())).isEqualTo("AGUARDANDO_VERIFICACAO");
   }
 
   @Test
@@ -340,6 +462,59 @@ class VerificacaoPorDocumentoApiTest extends BancoDeTeste {
   }
 
   @Test
+  void identidadeExplicitaSemVersoOuComVersoVazioRecebe400() throws Exception {
+    Preparo preparo = emDuvidaComSessaoDeDocumento();
+    int leiturasAntes = provaDeVida.chamadasDeResultado();
+
+    mvc.perform(
+            pedido(preparo.conta())
+                .file(new MockMultipartFile("frente", "frente.jpg", "image/jpeg", FRENTE))
+                .param("sessaoId", preparo.documento())
+                .param("tipo", "IDENTIDADE"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.codigo").value("REQUISICAO_INVALIDA"));
+
+    mvc.perform(
+            pedido(preparo.conta())
+                .file(new MockMultipartFile("frente", "frente.jpg", "image/jpeg", FRENTE))
+                .file(new MockMultipartFile("verso", "", "image/jpeg", new byte[0]))
+                .param("sessaoId", preparo.documento())
+                .param("tipo", "IDENTIDADE"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.codigo").value("REQUISICAO_INVALIDA"));
+
+    assertThat(provaDeVida.chamadasDeResultado()).isEqualTo(leiturasAntes);
+    assertThat(conferencia.chamadas()).isZero();
+  }
+
+  @Test
+  void tipoDesconhecidoOuEmBrancoRecebe400() throws Exception {
+    Preparo preparo = emDuvidaComSessaoDeDocumento();
+    int leiturasAntes = provaDeVida.chamadasDeResultado();
+
+    mvc.perform(
+            pedido(preparo.conta())
+                .file(new MockMultipartFile("frente", "frente.jpg", "image/jpeg", FRENTE))
+                .file(new MockMultipartFile("verso", "verso.jpg", "image/jpeg", VERSO))
+                .param("sessaoId", preparo.documento())
+                .param("tipo", "CNH"))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.codigo").value("REQUISICAO_INVALIDA"));
+
+    mvc.perform(
+            pedido(preparo.conta())
+                .file(new MockMultipartFile("frente", "frente.jpg", "image/jpeg", FRENTE))
+                .file(new MockMultipartFile("verso", "verso.jpg", "image/jpeg", VERSO))
+                .param("sessaoId", preparo.documento())
+                .param("tipo", "   "))
+        .andExpect(status().isBadRequest())
+        .andExpect(jsonPath("$.codigo").value("REQUISICAO_INVALIDA"));
+
+    assertThat(provaDeVida.chamadasDeResultado()).isEqualTo(leiturasAntes);
+    assertThat(conferencia.chamadas()).isZero();
+  }
+
+  @Test
   void corpoQueNaoEhMultipartRecebe400() throws Exception {
     Preparo preparo = emDuvidaComSessaoDeDocumento();
 
@@ -460,7 +635,11 @@ class VerificacaoPorDocumentoApiTest extends BancoDeTeste {
   private record Preparo(ContaDeTeste conta, String selfie, String documento) {}
 
   private Preparo emDuvidaComSessaoDeDocumento() throws Exception {
-    ContaDeTeste conta = contas.criar(EstadoConta.AGUARDANDO_VERIFICACAO, NASCIMENTO);
+    return emDuvidaComSessaoDeDocumento(NASCIMENTO);
+  }
+
+  private Preparo emDuvidaComSessaoDeDocumento(LocalDate nascimento) throws Exception {
+    ContaDeTeste conta = contas.criar(EstadoConta.AGUARDANDO_VERIFICACAO, nascimento);
     provaDeVida.programar(ProvaDeVidaDeTeste.concluida(99.0, new FaixaEstimada(17, 24)));
     String selfie = sessaoId(iniciar(conta, CORPO_SELFIE));
     mvc.perform(
