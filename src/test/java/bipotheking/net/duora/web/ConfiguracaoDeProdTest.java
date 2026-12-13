@@ -72,6 +72,11 @@ class ConfiguracaoDeProdTest {
   }
 
   @Test
+  void cadastroAbertoEmProducao() throws IOException {
+    assertThat(carregar().getProperty("duora.cadastro.aberto")).isEqualTo("true");
+  }
+
+  @Test
   void segredosMontadosVencemOAmbiente() throws IOException {
     Path segredos = Files.createDirectory(temporarios.resolve("segredos"));
     Files.writeString(segredos.resolve("duora.turnstile.chave-do-site"), "site-do-arquivo\n");
