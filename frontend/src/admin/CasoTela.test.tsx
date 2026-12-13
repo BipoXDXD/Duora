@@ -68,4 +68,29 @@ describe("CasoTela", () => {
     expect(await screen.findByText("Material preservado apagado permanentemente.")).toBeInTheDocument();
     expect(fetchFalso.mock.calls.map(([url]) => url)).toContain("/api/admin/casos/caso-1/apagar-material");
   });
+
+  it("exibeOrigemLegivelEClassificacaoParaCasoHashCsam", async () => {
+    stubarFetchAdmin({
+      "/api/admin/casos/caso-hash": {
+        corpo: {
+          id: "caso-hash",
+          imagemId: "img-hash",
+          origem: "HASH_CSAM",
+          classificacao: "harmful-abusive-material",
+          contaSuspeita: "conta-2",
+          denunciaId: null,
+          protocolo: null,
+          reportadoEm: null,
+          materialApagadoEm: null,
+          criadoEm: "2026-12-12T00:00:00Z",
+        },
+      },
+    });
+
+    render(<CasoTela id="caso-hash" />);
+
+    expect(await screen.findByText("Origem: Detecção automática (hash)")).toBeInTheDocument();
+    expect(screen.getByText("Classificação")).toBeInTheDocument();
+    expect(screen.getByText("Material abusivo/prejudicial")).toBeInTheDocument();
+  });
 });

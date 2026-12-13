@@ -17,14 +17,14 @@ import org.jspecify.annotations.Nullable;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
-/** Persistência JDBC da tabela {@code caso_abuso_infantil} ({@code V125}). */
+/** Persistência JDBC da tabela {@code caso_abuso_infantil} ({@code V125}, {@code V146}). */
 @Repository
 class RepositorioDeCasosAbusoJdbc implements RepositorioDeCasosAbuso {
 
   private static final String COLUNAS =
       """
       id, imagem_id, origem, conta_suspeita, denuncia_id, categoria_armazem,
-      protocolo, reportado_em, material_apagado_em, criado_em
+      protocolo, reportado_em, material_apagado_em, criado_em, classificacao
       """;
 
   private final JdbcClient jdbc;
@@ -64,16 +64,17 @@ class RepositorioDeCasosAbusoJdbc implements RepositorioDeCasosAbuso {
       @Nullable UUID denunciaId,
       String categoriaArmazem,
       Instant criadoEm,
-      ContaId criadoPor) {
+      @Nullable ContaId criadoPor,
+      @Nullable String classificacao) {
     jdbc.sql(
             """
             insert into caso_abuso_infantil (
                 id, imagem_id, origem, conta_suspeita, denuncia_id, categoria_armazem,
-                criado_em, criado_por
+                criado_em, criado_por, classificacao
             )
             values (
                 :id, :imagemId, :origem, :contaSuspeita, :denunciaId, :categoriaArmazem,
-                :criadoEm, :criadoPor
+                :criadoEm, :criadoPor, :classificacao
             )
             """)
         .param("id", id)
@@ -83,7 +84,8 @@ class RepositorioDeCasosAbusoJdbc implements RepositorioDeCasosAbuso {
         .param("denunciaId", denunciaId, Types.OTHER)
         .param("categoriaArmazem", categoriaArmazem)
         .param("criadoEm", utc(criadoEm))
-        .param("criadoPor", criadoPor.valor())
+        .param("criadoPor", criadoPor == null ? null : criadoPor.valor(), Types.OTHER)
+        .param("classificacao", classificacao, Types.VARCHAR)
         .update();
   }
 
@@ -176,7 +178,8 @@ class RepositorioDeCasosAbusoJdbc implements RepositorioDeCasosAbuso {
         rs.getString("protocolo"),
         instante(rs.getObject("reportado_em", OffsetDateTime.class)),
         instante(rs.getObject("material_apagado_em", OffsetDateTime.class)),
-        rs.getObject("criado_em", OffsetDateTime.class).toInstant());
+        rs.getObject("criado_em", OffsetDateTime.class).toInstant(),
+        rs.getString("classificacao"));
   }
 
   private static @Nullable Instant instante(@Nullable OffsetDateTime valor) {

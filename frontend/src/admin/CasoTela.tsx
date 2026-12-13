@@ -20,7 +20,7 @@ import {
   urlImagemCasoAdmin,
 } from "./api";
 import { DialogoDeDecisao } from "./DialogoDeDecisao";
-import { formatarDataHora } from "./formatacao";
+import { classificacaoDoCaso, formatarDataHora, rotuloOrigemCaso } from "./formatacao";
 import { AdminLink, useAdminParametroId } from "./navegacao";
 import { EstadoDeCarregamento, EstadoDeErro, SeloDeSeveridade } from "./ui";
 import { useConsultaAdmin } from "./useConsultaAdmin";
@@ -114,6 +114,7 @@ export function CasoTela({ id: idProp }: { id?: string } = {}): ReactElement {
   }
 
   const podeApagar = caso !== null && caso.reportadoEm !== null && caso.materialApagadoEm === null;
+  const classificacao = caso !== null ? classificacaoDoCaso(caso.classificacao) : null;
 
   return (
     <section aria-labelledby="titulo-caso" className="grid gap-(--e-5)">
@@ -141,7 +142,7 @@ export function CasoTela({ id: idProp }: { id?: string } = {}): ReactElement {
           <div className="p-(--e-5) rounded-(--raio) border border-ceu-600 bg-noite-800 grid gap-(--e-4)">
             <div className="flex flex-wrap items-center gap-(--e-2)">
               <SeloDeSeveridade severidade="P0" />
-              <strong className="text-marfim">Origem: {caso.origem}</strong>
+              <strong className="text-marfim">Origem: {rotuloOrigemCaso(caso.origem)}</strong>
             </div>
 
             <dl className="m-0 grid gap-(--e-2) text-[0.9375rem]">
@@ -149,6 +150,12 @@ export function CasoTela({ id: idProp }: { id?: string } = {}): ReactElement {
                 <dt className="text-texto-3">ID do caso</dt>
                 <dd className="m-0 text-marfim break-all">{caso.id}</dd>
               </div>
+              {classificacao !== null && (
+                <div className="flex flex-wrap justify-between gap-(--e-2)">
+                  <dt className="text-texto-3">Classificação</dt>
+                  <dd className="m-0 text-marfim break-all">{classificacao}</dd>
+                </div>
+              )}
               <div className="flex flex-wrap justify-between gap-(--e-2)">
                 <dt className="text-texto-3">ID da imagem</dt>
                 <dd className="m-0 text-texto-2 break-all">{caso.imagemId}</dd>

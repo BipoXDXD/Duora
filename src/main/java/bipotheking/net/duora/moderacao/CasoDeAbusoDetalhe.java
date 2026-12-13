@@ -6,7 +6,7 @@ import java.util.Objects;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
-/** Visão detalhada de caso manual de abuso infantil para triagem e reporte oficial. */
+/** Visão detalhada de caso de abuso infantil para triagem e reporte oficial. */
 public record CasoDeAbusoDetalhe(
     UUID id,
     UUID imagemId,
@@ -18,7 +18,8 @@ public record CasoDeAbusoDetalhe(
     Instant criadoEm,
     @Nullable Instant reportadoEm,
     @Nullable Instant materialApagadoEm,
-    boolean materialDisponivel) {
+    boolean materialDisponivel,
+    @Nullable String classificacao) {
 
   public CasoDeAbusoDetalhe {
     Objects.requireNonNull(id, "id");

@@ -1,5 +1,8 @@
 package bipotheking.net.duora.perfil;
 
+import bipotheking.net.duora.csam.VerificacaoDeCsam;
+import bipotheking.net.duora.nucleo.ErroDeNegocio;
+import bipotheking.net.duora.web.CodigoWeb;
 import bipotheking.net.duora.web.ImagemProcessada;
 import bipotheking.net.duora.web.ModeracaoDeImagem;
 import bipotheking.net.duora.web.ModeracaoDeImagem.Veredito;
@@ -9,29 +12,46 @@ import io.micrometer.core.instrument.Meter.MeterProvider;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.io.ByteArrayInputStream;
 import java.util.Locale;
+import java.util.Objects;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
 /**
- * Processa a foto enviada e passa a nítida pela moderação automática, fora de transação (os dois
- * podem levar segundos). Só {@link Veredito#LIBERADA} libera a foto; uma moderação que lança vale
- * como {@link Veredito#INDISPONIVEL}. Conta cada veredito em {@code duora.imagens.moderacao}, com a
- * tag {@code resultado}.
+ * Processa a foto enviada, verifica hash CSAM antes da moderação visual e passa a nítida pela
+ * moderação automática, fora de transação (os passos podem levar segundos). Só {@link
+ * Veredito#LIBERADA} libera a foto; uma moderação que lança vale como {@link
+ * Veredito#INDISPONIVEL}. Conta cada veredito visual em {@code duora.imagens.moderacao}, com a tag
+ * {@code resultado}.
  */
 @Component
 class TriagemDeFoto {
+
+  static final String MENSAGEM_INDISPONIVEL =
+      "Não conseguimos processar a foto agora. Tente de novo em alguns minutos.";
 
   private static final Logger LOG = LoggerFactory.getLogger(TriagemDeFoto.class);
 
   private final ProcessadorDeImagem processador;
   private final ModeracaoDeImagem moderacao;
+  private final VerificacaoDeCsam verificacaoDeCsam;
   private final MeterProvider<Counter> vereditos;
 
   TriagemDeFoto(
       ProcessadorDeImagem processador, ModeracaoDeImagem moderacao, MeterRegistry metricas) {
-    this.processador = processador;
-    this.moderacao = moderacao;
+    this(processador, moderacao, _ -> new VerificacaoDeCsam.Resultado.Limpa(), metricas);
+  }
+
+  @Autowired
+  TriagemDeFoto(
+      ProcessadorDeImagem processador,
+      ModeracaoDeImagem moderacao,
+      VerificacaoDeCsam verificacaoDeCsam,
+      MeterRegistry metricas) {
+    this.processador = Objects.requireNonNull(processador);
+    this.moderacao = Objects.requireNonNull(moderacao);
+    this.verificacaoDeCsam = Objects.requireNonNull(verificacaoDeCsam);
     this.vereditos =
         Counter.builder("duora.imagens.moderacao")
             .description("Vereditos da moderação automática das fotos enviadas")
@@ -39,12 +59,20 @@ class TriagemDeFoto {
   }
 
   /**
-   * @throws bipotheking.net.duora.nucleo.ErroDeNegocio as recusas do {@link ProcessadorDeImagem}
+   * @throws ErroDeNegocio as recusas do {@link ProcessadorDeImagem} ou {@code
+   *     PROCESSAMENTO_INDISPONIVEL} quando a verificação CSAM está indisponível
    */
   FotoTriada triar(byte[] arquivo) {
     ImagemProcessada imagem = processador.processar(new ByteArrayInputStream(arquivo));
     try {
-      return new FotoTriada(imagem, moderar(imagem) == Veredito.LIBERADA);
+      return switch (VerificacaoDeCsam.avaliarSeguro(verificacaoDeCsam, imagem.paraModeracao())) {
+        case VerificacaoDeCsam.Resultado.Correspondencia(String classificacao) ->
+            new FotoTriada.CsamDetectado(imagem, classificacao);
+        case VerificacaoDeCsam.Resultado.Indisponivel _ ->
+            throw new ErroDeNegocio(CodigoWeb.PROCESSAMENTO_INDISPONIVEL, MENSAGEM_INDISPONIVEL);
+        case VerificacaoDeCsam.Resultado.Limpa _ ->
+            new FotoTriada.Aceita(imagem, moderar(imagem) == Veredito.LIBERADA);
+      };
     } catch (RuntimeException erro) {
       imagem.close();
       throw erro;
@@ -65,16 +93,24 @@ class TriagemDeFoto {
     return veredito;
   }
 
-  /**
-   * A foto processada e o veredito da moderação. Fechar apaga os temporários da imagem.
-   *
-   * @param liberada se a moderação automática a liberou (só então ela entra aprovada)
-   */
-  record FotoTriada(ImagemProcessada imagem, boolean liberada) implements AutoCloseable {
+  /** Resultado da triagem fora de transação. Fechar apaga os temporários da imagem. */
+  sealed interface FotoTriada extends AutoCloseable {
+
+    ImagemProcessada imagem();
 
     @Override
-    public void close() {
-      imagem.close();
+    default void close() {
+      imagem().close();
     }
+
+    /**
+     * Foto sem correspondência CSAM e avaliada pela moderação visual.
+     *
+     * @param liberada se a moderação automática a liberou (só então ela entra aprovada)
+     */
+    record Aceita(ImagemProcessada imagem, boolean liberada) implements FotoTriada {}
+
+    /** Foto com correspondência na verificação CSAM; não deve seguir para moderação nem perfil. */
+    record CsamDetectado(ImagemProcessada imagem, String classificacao) implements FotoTriada {}
   }
 }

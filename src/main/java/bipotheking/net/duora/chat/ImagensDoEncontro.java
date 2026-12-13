@@ -5,10 +5,14 @@ import bipotheking.net.duora.chat.dominio.MensagemDoEncontro;
 import bipotheking.net.duora.chat.dominio.RepositorioDeImagensDoEncontro;
 import bipotheking.net.duora.chat.dominio.RepositorioDeMensagensDoEncontro;
 import bipotheking.net.duora.conta.ContaId;
+import bipotheking.net.duora.conta.ContaIndisponivel;
+import bipotheking.net.duora.conta.EstadoConta;
 import bipotheking.net.duora.conta.LimitesDeContaNova;
 import bipotheking.net.duora.conta.SessaoAtiva;
 import bipotheking.net.duora.conta.Sessoes;
 import bipotheking.net.duora.conta.TipoDeLimiteNovo;
+import bipotheking.net.duora.csam.RespostaACsam;
+import bipotheking.net.duora.csam.VerificacaoDeCsam;
 import bipotheking.net.duora.encontro.CodigoEncontro;
 import bipotheking.net.duora.encontro.ConsultaDeEncontros;
 import bipotheking.net.duora.encontro.SituacaoDoEncontro;
@@ -32,8 +36,11 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Supplier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.TransactionDefinition;
@@ -62,12 +69,16 @@ public class ImagensDoEncontro {
   private final LimitesDeContaNova limitesDeContaNova;
   private final ProcessadorDeImagem processador;
   private final ModeracaoDeImagem moderacao;
+  private final VerificacaoDeCsam verificacaoDeCsam;
+  private final ContaIndisponivel contaIndisponivel;
+  private final Supplier<RespostaACsam> respostaACsam;
   private final ArmazemDeImagens armazem;
   private final CanalDeEventos canalDeEventos;
   private final GeradorDeIds geradorDeIds;
   private final Clock relogio;
   private final TransactionTemplate transacao;
   private final TransactionTemplate transacaoAParte;
+  private final ExclusaoDeImagemDoEncontro exclusao;
 
   ImagensDoEncontro(
       RepositorioDeImagensDoEncontro imagens,
@@ -83,6 +94,115 @@ public class ImagensDoEncontro {
       GeradorDeIds geradorDeIds,
       Clock relogio,
       TransactionTemplate transacao) {
+    this(
+        imagens,
+        mensagens,
+        encontros,
+        sessoes,
+        limiteDeTaxa,
+        limitesDeContaNova,
+        processador,
+        moderacao,
+        armazem,
+        canalDeEventos,
+        geradorDeIds,
+        relogio,
+        transacao,
+        _ -> new VerificacaoDeCsam.Resultado.Limpa(),
+        ContaIndisponivel.semMotivoEspecifico(),
+        (_, _, _) -> {});
+  }
+
+  ImagensDoEncontro(
+      RepositorioDeImagensDoEncontro imagens,
+      RepositorioDeMensagensDoEncontro mensagens,
+      ConsultaDeEncontros encontros,
+      Sessoes sessoes,
+      LimiteDeTaxa limiteDeTaxa,
+      LimitesDeContaNova limitesDeContaNova,
+      ProcessadorDeImagem processador,
+      ModeracaoDeImagem moderacao,
+      ArmazemDeImagens armazem,
+      CanalDeEventos canalDeEventos,
+      GeradorDeIds geradorDeIds,
+      Clock relogio,
+      TransactionTemplate transacao,
+      VerificacaoDeCsam verificacaoDeCsam,
+      ContaIndisponivel contaIndisponivel,
+      RespostaACsam respostaACsam) {
+    this(
+        imagens,
+        mensagens,
+        encontros,
+        sessoes,
+        limiteDeTaxa,
+        limitesDeContaNova,
+        processador,
+        moderacao,
+        armazem,
+        canalDeEventos,
+        geradorDeIds,
+        relogio,
+        transacao,
+        verificacaoDeCsam,
+        contaIndisponivel,
+        RespostaACsam.direto(respostaACsam));
+  }
+
+  @Autowired
+  ImagensDoEncontro(
+      RepositorioDeImagensDoEncontro imagens,
+      RepositorioDeMensagensDoEncontro mensagens,
+      ConsultaDeEncontros encontros,
+      Sessoes sessoes,
+      LimiteDeTaxa limiteDeTaxa,
+      LimitesDeContaNova limitesDeContaNova,
+      ProcessadorDeImagem processador,
+      ModeracaoDeImagem moderacao,
+      ArmazemDeImagens armazem,
+      CanalDeEventos canalDeEventos,
+      GeradorDeIds geradorDeIds,
+      Clock relogio,
+      TransactionTemplate transacao,
+      VerificacaoDeCsam verificacaoDeCsam,
+      ContaIndisponivel contaIndisponivel,
+      ObjectProvider<RespostaACsam> respostaACsam) {
+    this(
+        imagens,
+        mensagens,
+        encontros,
+        sessoes,
+        limiteDeTaxa,
+        limitesDeContaNova,
+        processador,
+        moderacao,
+        armazem,
+        canalDeEventos,
+        geradorDeIds,
+        relogio,
+        transacao,
+        verificacaoDeCsam,
+        contaIndisponivel,
+        RespostaACsam.resolvedor(respostaACsam));
+  }
+
+  private ImagensDoEncontro(
+      RepositorioDeImagensDoEncontro imagens,
+      RepositorioDeMensagensDoEncontro mensagens,
+      ConsultaDeEncontros encontros,
+      Sessoes sessoes,
+      LimiteDeTaxa limiteDeTaxa,
+      LimitesDeContaNova limitesDeContaNova,
+      ProcessadorDeImagem processador,
+      ModeracaoDeImagem moderacao,
+      ArmazemDeImagens armazem,
+      CanalDeEventos canalDeEventos,
+      GeradorDeIds geradorDeIds,
+      Clock relogio,
+      TransactionTemplate transacao,
+      VerificacaoDeCsam verificacaoDeCsam,
+      ContaIndisponivel contaIndisponivel,
+      Supplier<RespostaACsam> respostaACsam) {
     this.imagens = imagens;
     this.mensagens = mensagens;
     this.encontros = encontros;
@@ -91,11 +211,15 @@ public class ImagensDoEncontro {
     this.limitesDeContaNova = limitesDeContaNova;
     this.processador = processador;
     this.moderacao = moderacao;
+    this.verificacaoDeCsam = Objects.requireNonNull(verificacaoDeCsam);
+    this.contaIndisponivel = Objects.requireNonNull(contaIndisponivel);
+    this.respostaACsam = Objects.requireNonNull(respostaACsam);
     this.armazem = armazem;
     this.canalDeEventos = canalDeEventos;
     this.geradorDeIds = geradorDeIds;
     this.relogio = relogio;
     this.transacao = transacao;
+    this.exclusao = new ExclusaoDeImagemDoEncontro(imagens, armazem, transacao);
     this.transacaoAParte =
         new TransactionTemplate(Objects.requireNonNull(transacao.getTransactionManager()));
     this.transacaoAParte.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
@@ -108,9 +232,25 @@ public class ImagensDoEncontro {
     exigirHabilitadasAntesDoProcessamento(sessao);
     limiteDeTaxa.consumir(REGRA_LIMITE, sessao.conta().valor().toString());
     try (ImagemProcessada processada = processador.processar(new ByteArrayInputStream(arquivo))) {
+      switch (VerificacaoDeCsam.avaliarSeguro(verificacaoDeCsam, processada.paraModeracao())) {
+        case VerificacaoDeCsam.Resultado.Correspondencia(String classificacao) -> {
+          RespostaACsam.registrarOuSuspender(
+              respostaACsam, sessao.conta().valor(), processada, classificacao);
+          throw contaIndisponivel.erro(sessao.conta(), EstadoConta.SUSPENSA);
+        }
+        case VerificacaoDeCsam.Resultado.Indisponivel _ ->
+            throw new ErroDeNegocio(CodigoWeb.PROCESSAMENTO_INDISPONIVEL, MENSAGEM_INDISPONIVEL);
+        case VerificacaoDeCsam.Resultado.Limpa _ -> {}
+      }
       ModeracaoDeImagem.Veredito veredito = avaliarModeracao(processada);
-      if (veredito == ModeracaoDeImagem.Veredito.SINALIZADA) {
-        throw CodigoChat.IMAGEM_RECUSADA.erro();
+      switch (veredito) {
+        case SINALIZADA -> throw CodigoChat.IMAGEM_RECUSADA.erro();
+        case INDISPONIVEL -> {
+          if (moderacao.configurada()) {
+            throw new ErroDeNegocio(CodigoWeb.PROCESSAMENTO_INDISPONIVEL, MENSAGEM_INDISPONIVEL);
+          }
+        }
+        case LIBERADA -> {}
       }
       try {
         return Objects.requireNonNull(
@@ -157,22 +297,7 @@ public class ImagensDoEncontro {
 
   /** Apaga o registro da imagem no encontro e remove os arquivos após o commit da transação. */
   public void apagar(UUID imagemId) {
-    Objects.requireNonNull(imagemId);
-    if (TransactionSynchronizationManager.isActualTransactionActive()) {
-      imagens.apagarPorId(imagemId);
-      if (TransactionSynchronizationManager.isSynchronizationActive()) {
-        TransactionSynchronizationManager.registerSynchronization(
-            new TransactionSynchronization() {
-              @Override
-              public void afterCommit() {
-                armazem.apagar(CATEGORIA, imagemId);
-              }
-            });
-      }
-    } else {
-      transacao.executeWithoutResult(_ -> imagens.apagarPorId(imagemId));
-      armazem.apagar(CATEGORIA, imagemId);
-    }
+    exclusao.apagar(imagemId);
   }
 
   private void exigirHabilitadasAntesDoProcessamento(SessaoAtiva sessao) {

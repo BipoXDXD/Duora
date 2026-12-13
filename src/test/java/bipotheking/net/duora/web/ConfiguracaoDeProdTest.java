@@ -2,6 +2,7 @@ package bipotheking.net.duora.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import bipotheking.net.duora.csam.ConfiguracaoCsam;
 import bipotheking.net.duora.voz.ConfiguracaoTurn;
 import bipotheking.net.duora.voz.ConfiguracaoTurn.Cloudflare;
 import bipotheking.net.duora.voz.ConfiguracaoTurn.Provedor;
@@ -113,6 +114,26 @@ class ConfiguracaoDeProdTest {
           ConfiguracaoTurn turn = contexto.getBean(ConfiguracaoTurn.class);
           assertThat(turn.provedor()).isEqualTo(Provedor.NENHUM);
           assertThat(turn.vozDisponivel()).isFalse();
+          ConfiguracaoCsam csam = contexto.getBean(ConfiguracaoCsam.class);
+          assertThat(csam.provedor()).isEqualTo(ConfiguracaoCsam.Provedor.NENHUM);
+        });
+  }
+
+  @Test
+  void csamEmProdFicaNenhumSemArquivosECarregaArachnidQuandoMontado() throws IOException {
+    assertThat(carregar().getProperty("duora.imagens.moderacao.provedor")).isEqualTo("aws");
+    Path segredos = Files.createDirectory(temporarios.resolve("segredos-csam"));
+    Files.writeString(segredos.resolve("duora.imagens.csam.provedor"), "arachnid\n");
+    Files.writeString(segredos.resolve("duora.imagens.csam.usuario"), "usuario-shield\n");
+    Files.writeString(segredos.resolve("duora.imagens.csam.senha"), "senha-shield\n");
+
+    producaoCom(segredos)
+        .run(contexto -> {
+          ConfiguracaoCsam csam = contexto.getBean(ConfiguracaoCsam.class);
+          assertThat(csam.provedor()).isEqualTo(ConfiguracaoCsam.Provedor.ARACHNID);
+          assertThat(csam.usuario()).isEqualTo("usuario-shield");
+          assertThat(csam.senha()).isEqualTo("senha-shield");
+          assertThat(csam.urlBase()).isEqualTo("https://shield.projectarachnid.com");
         });
   }
 
@@ -161,6 +182,6 @@ class ConfiguracaoDeProdTest {
   }
 
   @Configuration(proxyBeanMethods = false)
-  @EnableConfigurationProperties(ConfiguracaoTurn.class)
+  @EnableConfigurationProperties({ConfiguracaoTurn.class, ConfiguracaoCsam.class})
   static class PropriedadesTurn {}
 }

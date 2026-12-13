@@ -32,7 +32,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Painel restrito dos casos manuais de abuso infantil / CSAM ({@code V125}). */
+/** Painel restrito dos casos de abuso infantil / CSAM ({@code V125}, {@code V146}). */
 @RestController
 @RequestMapping("/api/admin/casos")
 class CasosAdminController {

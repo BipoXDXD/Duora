@@ -12,12 +12,13 @@ import {
 } from "../componentes/estilos";
 import { TITULO_DE_SECAO } from "../componentes/estilosDaCasca";
 import { abrirCasoAdmin, listarCasosAdmin, type OrigemCasoAbuso } from "./api";
-import { formatarDataHora } from "./formatacao";
+import { classificacaoDoCaso, formatarDataHora, rotuloOrigemCaso } from "./formatacao";
 import { AdminLink, useAdminNavegar } from "./navegacao";
 import { EstadoDeCarregamento, EstadoDeErro, EstadoVazio, PaginacaoDaFila, SeloDeSeveridade } from "./ui";
 import { useConsultaAdmin } from "./useConsultaAdmin";
 
 const TAMANHO_ESPERADO_PAGINA = 20;
+type OrigemManual = Exclude<OrigemCasoAbuso, "HASH_CSAM">;
 
 export function CasosTela(): ReactElement {
   const navegar = useAdminNavegar();
@@ -27,7 +28,7 @@ export function CasosTela(): ReactElement {
   const casos = dados ?? [];
 
   const [imagemId, definirImagemId] = useState("");
-  const [origem, definirOrigem] = useState<OrigemCasoAbuso>("ADMIN");
+  const [origem, definirOrigem] = useState<OrigemManual>("ADMIN");
   const [contaSuspeita, definirContaSuspeita] = useState("");
   const [abrindo, definirAbrindo] = useState(false);
   const [erroAbertura, definirErroAbertura] = useState<string | null>(null);
@@ -35,11 +36,15 @@ export function CasosTela(): ReactElement {
   const idImagem = useId();
   const idOrigem = useId();
   const idConta = useId();
+  const idErro = useId();
 
   async function abrirManualmente(evento: SubmitEvent<HTMLFormElement>): Promise<void> {
     evento.preventDefault();
+    if (abrindo) {
+      return;
+    }
     const img = imagemId.trim();
-    if (img === "" || abrindo) {
+    if (img === "") {
       definirErroAbertura("Informe o UUID da imagem.");
       return;
     }
@@ -85,33 +90,39 @@ export function CasosTela(): ReactElement {
 
       {casos.length > 0 && (
         <ul role="list" className="m-0 p-0 list-none grid gap-(--e-3)">
-          {casos.map((caso) => (
-            <li
-              key={caso.id}
-              className="p-(--e-4) rounded-(--raio) border border-ceu-600 bg-noite-800 flex flex-wrap items-center justify-between gap-(--e-4)"
-            >
-              <div className="grid gap-(--e-1) min-w-0">
-                <div className="flex flex-wrap items-center gap-(--e-2)">
-                  <SeloDeSeveridade severidade="P0" />
-                  <strong className="text-marfim">Origem: {caso.origem}</strong>
-                  <span className="text-[0.875rem] text-texto-3">
-                    {caso.reportadoEm !== null ? `Protocolo: ${caso.protocolo ?? ""}` : "Aguardando reporte"}
-                  </span>
-                </div>
-                <p className="m-0 text-[0.875rem] text-texto-2 break-all">
-                  Imagem: {caso.imagemId} · Criado: {formatarDataHora(caso.criadoEm)}
-                </p>
-                {caso.materialApagadoEm !== null && (
-                  <p className="m-0 text-[0.875rem] text-verde-agua">
-                    Material apagado em {formatarDataHora(caso.materialApagadoEm)}
+          {casos.map((caso) => {
+            const classificacao = classificacaoDoCaso(caso.classificacao);
+            return (
+              <li
+                key={caso.id}
+                className="p-(--e-4) rounded-(--raio) border border-ceu-600 bg-noite-800 flex flex-wrap items-center justify-between gap-(--e-4)"
+              >
+                <div className="grid gap-(--e-1) min-w-0">
+                  <div className="flex flex-wrap items-center gap-(--e-2)">
+                    <SeloDeSeveridade severidade="P0" />
+                    <strong className="text-marfim">Origem: {rotuloOrigemCaso(caso.origem)}</strong>
+                    <span className="text-[0.875rem] text-texto-3">
+                      {caso.reportadoEm !== null ? `Protocolo: ${caso.protocolo ?? ""}` : "Aguardando reporte"}
+                    </span>
+                  </div>
+                  <p className="m-0 text-[0.875rem] text-texto-2 break-all">
+                    Imagem: {caso.imagemId} · Criado: {formatarDataHora(caso.criadoEm)}
                   </p>
-                )}
-              </div>
-              <AdminLink to={`/admin/casos/${encodeURIComponent(caso.id)}`} className={LINK_DE_ACAO}>
-                Abrir caso
-              </AdminLink>
-            </li>
-          ))}
+                  {classificacao !== null && (
+                    <p className="m-0 text-[0.875rem] text-texto-2">Classificação: {classificacao}</p>
+                  )}
+                  {caso.materialApagadoEm !== null && (
+                    <p className="m-0 text-[0.875rem] text-verde-agua">
+                      Material apagado em {formatarDataHora(caso.materialApagadoEm)}
+                    </p>
+                  )}
+                </div>
+                <AdminLink to={`/admin/casos/${encodeURIComponent(caso.id)}`} className={LINK_DE_ACAO}>
+                  Abrir caso
+                </AdminLink>
+              </li>
+            );
+          })}
         </ul>
       )}
 
@@ -141,10 +152,15 @@ export function CasosTela(): ReactElement {
             id={idImagem}
             type="text"
             value={imagemId}
+            aria-invalid={erroAbertura !== null ? true : undefined}
+            aria-describedby={erroAbertura !== null ? idErro : undefined}
             className={ENTRADA_DE_TEXTO}
             placeholder="UUID da imagem"
             onChange={(evento) => {
               definirImagemId(evento.target.value);
+              if (erroAbertura !== null) {
+                definirErroAbertura(null);
+              }
             }}
           />
         </div>
@@ -157,12 +173,12 @@ export function CasosTela(): ReactElement {
             value={origem}
             className={ENTRADA_DE_TEXTO}
             onChange={(evento) => {
-              definirOrigem(evento.target.value as OrigemCasoAbuso);
+              definirOrigem(evento.target.value as OrigemManual);
             }}
           >
-            <option value="ADMIN">ADMIN</option>
-            <option value="CLOUDFLARE">CLOUDFLARE</option>
-            <option value="DENUNCIA">DENUNCIA</option>
+            <option value="ADMIN">{rotuloOrigemCaso("ADMIN")}</option>
+            <option value="CLOUDFLARE">{rotuloOrigemCaso("CLOUDFLARE")}</option>
+            <option value="DENUNCIA">{rotuloOrigemCaso("DENUNCIA")}</option>
           </select>
         </div>
         <div className={CAMPO}>
@@ -181,7 +197,7 @@ export function CasosTela(): ReactElement {
           />
         </div>
         {erroAbertura !== null && (
-          <p role="alert" className={ERRO_DE_CAMPO}>
+          <p id={idErro} role="alert" className={ERRO_DE_CAMPO}>
             {erroAbertura}
           </p>
         )}

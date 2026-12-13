@@ -84,7 +84,7 @@ Cleanup runs daily at 03:30 (São Paulo time). Items tied to a pending report do
 
 - **Voice clip:** your device keeps only the last 60 seconds of the audio it receives, in RAM, and sends that excerpt only with a report and the consent box checked (within 10 minutes). The audio stays in an area restricted to moderation (participants have no access) for up to 30 days after the report is resolved.
 - **Report evidence:** reported messages, context, and photos are copied for restricted review and removed within 30 days after the report is resolved.
-- **Child abuse:** material suspected of child exploitation or abuse is identified through a report or by human review and isolated immediately. It's preserved only until it's confirmed and reported to the competent authorities, and it's erased right after we get the report's reference number.
+- **Child abuse:** material suspected of child exploitation or abuse — identified through a report, human review, or by comparing only the mathematical summary (hash) of sent images, without sending the image — is isolated immediately. It's preserved only until confirmed and reported to the authorities, and erased right after we get the report's reference number.
 
 ## Access records and limits
 
@@ -97,6 +97,7 @@ Because of a legal obligation (Brazil's internet law, the Marco Civil da Interne
 - **Hostinger:** hosts Duora on a contracted server.
 - **Backblaze:** stores encrypted backups, in the United States.
 - **Amazon Web Services:** verifies age and analyzes photos in the United States.
+- **Arachnid Shield (Canadian Centre for Child Protection):** compares only the mathematical summary (hash) of images against known child abuse material, in Canada, without receiving the photos.
 - **Google, Mozilla, Apple, or Microsoft:** deliver optional encrypted notifications, and may process the delivery address outside Brazil.
 
 ## Cookies and reports without an account

@@ -158,16 +158,29 @@ class ConteudoLegalTest {
   }
 
   /**
-   * O Cloudflare só varre o que passa pelo cache dele, e as fotos saem {@code private}: a política
-   * não pode prometer essa varredura. A análise automática das fotos também não reconhece abuso
-   * infantil; quem identifica é gente.
+   * O Cloudflare não varre fotos privadas; a detecção automática compara apenas o resumo matemático
+   * (hash) via Arachnid Shield (Canadá), sem enviar as imagens, e a política não pode citar
+   * varredura nem o termo técnico CSAM.
    */
   @Test
   void privacidadeNaoPrometeVarreduraDeAbusoInfantilNoCloudflare() {
     assertThat(texto(DocumentoLegal.PRIVACIDADE))
-        .contains("identificado por denúncia ou pela revisão humana")
+        .contains(
+            "resumo matemático (hash)",
+            "sem enviar a imagem",
+            "Arachnid Shield",
+            "Canadá",
+            "sem receber as fotos")
         .doesNotContainIgnoringCase("csam")
         .doesNotContainIgnoringCase("varredura");
+    assertThat(texto(DocumentoLegal.PRIVACIDADE, Idioma.EN))
+        .contains(
+            "mathematical summary (hash)",
+            "without sending the image",
+            "Arachnid Shield",
+            "Canada",
+            "without receiving the photos")
+        .doesNotContainIgnoringCase("csam");
   }
 
   /** A conferência do documento saiu da Didit (ADR 0007): a política não pode citá-la. */

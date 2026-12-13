@@ -6,7 +6,7 @@ export type MotivoDenuncia = "PARECE_MENOR" | "IMAGEM_SENSIVEL" | "ASSEDIO" | "S
 
 export type EstadoConta = "PENDENTE" | "AGUARDANDO_VERIFICACAO" | "ATIVA" | "SUSPENSA" | "BANIDA" | "EXCLUIDA";
 
-export type OrigemCasoAbuso = "CLOUDFLARE" | "ADMIN" | "DENUNCIA";
+export type OrigemCasoAbuso = "CLOUDFLARE" | "ADMIN" | "DENUNCIA" | "HASH_CSAM";
 
 export interface EuAdmin {
   admin: boolean;
@@ -123,6 +123,7 @@ export interface CasoNaFilaAdmin {
   id: string;
   imagemId: string;
   origem: OrigemCasoAbuso;
+  classificacao?: string | null;
   contaSuspeita: string | null;
   denunciaId: string | null;
   protocolo: string | null;

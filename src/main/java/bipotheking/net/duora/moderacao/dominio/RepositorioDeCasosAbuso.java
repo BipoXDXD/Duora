@@ -7,7 +7,7 @@ import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
-/** Persistência dos casos manuais de abuso infantil ({@code V125}). */
+/** Persistência dos casos manuais e automáticos de abuso infantil ({@code V125}, {@code V146}). */
 public interface RepositorioDeCasosAbuso {
 
   record CasoDeAbusoRegistro(
@@ -20,7 +20,8 @@ public interface RepositorioDeCasosAbuso {
       @Nullable String protocolo,
       @Nullable Instant reportadoEm,
       @Nullable Instant materialApagadoEm,
-      Instant criadoEm) {}
+      Instant criadoEm,
+      @Nullable String classificacao) {}
 
   void travarImagem(UUID imagemId);
 
@@ -34,7 +35,8 @@ public interface RepositorioDeCasosAbuso {
       @Nullable UUID denunciaId,
       String categoriaArmazem,
       Instant criadoEm,
-      ContaId criadoPor);
+      @Nullable ContaId criadoPor,
+      @Nullable String classificacao);
 
   Optional<CasoDeAbusoRegistro> porId(UUID id);
 

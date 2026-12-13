@@ -12,6 +12,7 @@ import bipotheking.net.duora.nucleo.ErroDeNegocio;
 import bipotheking.net.duora.nucleo.GeradorDeIds;
 import bipotheking.net.duora.nucleo.Resumos;
 import bipotheking.net.duora.web.ArmazemDeImagens;
+import bipotheking.net.duora.web.ImagemProcessada;
 import bipotheking.net.duora.web.Variante;
 import java.io.IOException;
 import java.io.InputStream;
@@ -22,20 +23,26 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Fluxo isolado de casos manuais de abuso infantil / CSAM ({@code V125}): preservação em categoria
- * dedicada {@code abuso}, suspensão imediata do suspeito, auditoria em toda leitura e descarte
- * explícito apenas após protocolo oficial.
+ * Fluxo isolado de casos de abuso infantil / CSAM ({@code V125}/{@code V146}), manuais ou
+ * automáticos por hash PDQ: preservação em categoria dedicada {@code abuso}, suspensão imediata do
+ * suspeito, auditoria em leituras/ações administrativas e descarte apenas após protocolo oficial.
  */
 @Service
 public class CasosDeAbusoInfantil {
 
+  private static final Logger LOG = LoggerFactory.getLogger(CasosDeAbusoInfantil.class);
   public static final int TAMANHO_PAGINA = 50;
   public static final int PAGINA_MAXIMA = FilaDeDenuncias.PAGINA_MAXIMA;
   static final String CATEGORIA_ABUSO = "abuso";
@@ -43,6 +50,8 @@ public class CasosDeAbusoInfantil {
   private static final String CATEGORIA_MODERACAO = "moderacao";
   private static final String CONTA_EXCLUIDA = "Conta excluída";
   private static final int PROTOCOLO_MAXIMO = 120;
+  private static final int CLASSIFICACAO_MAXIMA = 60;
+  private static final String CLASSIFICACAO_PADRAO = "csam";
   private static final List<String> CANAIS_OFICIAIS =
       List.of(
           "https://servicos.dpf.gov.br/ferramentas/mobile/denuncia.html",
@@ -56,6 +65,7 @@ public class CasosDeAbusoInfantil {
   private final Auditoria auditoria;
   private final GeradorDeIds geradorDeIds;
   private final Clock relogio;
+  private final TransactionTemplate transacaoAParte;
 
   CasosDeAbusoInfantil(
       RepositorioDeCasosAbuso repositorio,
@@ -65,7 +75,8 @@ public class CasosDeAbusoInfantil {
       GuardaAntesDeRevogarSessoes guardaAntesDeRevogar,
       Auditoria auditoria,
       GeradorDeIds geradorDeIds,
-      Clock relogio) {
+      Clock relogio,
+      PlatformTransactionManager gerenciadorDeTransacao) {
     this.repositorio = Objects.requireNonNull(repositorio, "repositorio");
     this.armazem = Objects.requireNonNull(armazem, "armazem");
     this.conteudoDoEncontro = Objects.requireNonNull(conteudoDoEncontro, "conteudoDoEncontro");
@@ -75,6 +86,11 @@ public class CasosDeAbusoInfantil {
     this.auditoria = Objects.requireNonNull(auditoria, "auditoria");
     this.geradorDeIds = Objects.requireNonNull(geradorDeIds, "geradorDeIds");
     this.relogio = Objects.requireNonNull(relogio, "relogio");
+    this.transacaoAParte =
+        new TransactionTemplate(
+            Objects.requireNonNull(gerenciadorDeTransacao, "gerenciadorDeTransacao"));
+    this.transacaoAParte.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+    this.transacaoAParte.setReadOnly(true);
   }
 
   @Transactional
@@ -89,6 +105,9 @@ public class CasosDeAbusoInfantil {
     Objects.requireNonNull(origem, "origem");
     Objects.requireNonNull(contaSuspeita, "contaSuspeita");
     Objects.requireNonNull(denunciaId, "denunciaId");
+    if (origem == OrigemCasoAbuso.HASH_CSAM) {
+      throw new IllegalArgumentException("Casos HASH_CSAM são abertos apenas automaticamente");
+    }
 
     contaSuspeita.ifPresent(guardaAntesDeRevogar::travar);
     repositorio.travarImagem(imagemId);
@@ -98,6 +117,7 @@ public class CasosDeAbusoInfantil {
       return existente.get();
     }
 
+    UUID casoId = geradorDeIds.novo();
     boolean jaPreservada =
         armazem.ler(CATEGORIA_ABUSO, imagemId, Variante.NITIDA).isPresent()
             && armazem.ler(CATEGORIA_ABUSO, imagemId, Variante.BORRADA).isPresent();
@@ -108,7 +128,7 @@ public class CasosDeAbusoInfantil {
       }
       if (copiada && TransactionSynchronizationManager.isSynchronizationActive()) {
         TransactionSynchronizationManager.registerSynchronization(
-            new LimparCopiaSeRollback(CATEGORIA_ABUSO, imagemId));
+            new LimparCopiaSeRollback(CATEGORIA_ABUSO, imagemId, casoId));
       }
     }
 
@@ -116,7 +136,6 @@ public class CasosDeAbusoInfantil {
     contaSuspeita.ifPresent(
         conta -> suspensaoDeContas.suspender(conta, "suspeita de abuso infantil"));
 
-    UUID casoId = geradorDeIds.novo();
     Instant agora = relogio.instant();
     repositorio.inserir(
         casoId,
@@ -126,13 +145,51 @@ public class CasosDeAbusoInfantil {
         denunciaId.orElse(null),
         CATEGORIA_ABUSO,
         agora,
-        admin);
+        admin,
+        null);
     auditoria.registrar(
         admin,
         TipoDeAcao.CASO_ABERTO,
         contaSuspeita,
         Optional.of(casoId.toString()),
         Optional.empty());
+    return casoId;
+  }
+
+  /**
+   * Abre caso automático por correspondência de hash CSAM: preserva as variantes em {@code abuso},
+   * suspende imediatamente a conta suspeita e grava o caso sem auditoria administrativa (que exige
+   * identificador de admin).
+   */
+  @Transactional
+  public UUID abrirAutomatico(
+      ContaId contaSuspeita, ImagemProcessada imagem, String classificacao) {
+    Objects.requireNonNull(contaSuspeita, "contaSuspeita");
+    Objects.requireNonNull(imagem, "imagem");
+
+    guardaAntesDeRevogar.travar(contaSuspeita);
+
+    UUID imagemId = geradorDeIds.novo();
+    UUID casoId = geradorDeIds.novo();
+    if (TransactionSynchronizationManager.isSynchronizationActive()) {
+      TransactionSynchronizationManager.registerSynchronization(
+          new LimparCopiaSeRollback(CATEGORIA_ABUSO, imagemId, casoId));
+    }
+    armazem.guardar(CATEGORIA_ABUSO, imagemId, imagem);
+
+    suspensaoDeContas.suspender(contaSuspeita, "suspeita de abuso infantil");
+
+    Instant agora = relogio.instant();
+    repositorio.inserir(
+        casoId,
+        imagemId,
+        OrigemCasoAbuso.HASH_CSAM,
+        contaSuspeita,
+        null,
+        CATEGORIA_ABUSO,
+        agora,
+        null,
+        normalizarClassificacao(classificacao));
     return casoId;
   }
 
@@ -215,7 +272,8 @@ public class CasosDeAbusoInfantil {
                 registro.denunciaId(),
                 registro.criadoEm(),
                 registro.reportadoEm(),
-                registro.materialApagadoEm()))
+                registro.materialApagadoEm(),
+                registro.classificacao()))
         .toList();
   }
 
@@ -242,7 +300,8 @@ public class CasosDeAbusoInfantil {
               registro.criadoEm(),
               registro.reportadoEm(),
               registro.materialApagadoEm(),
-              disponivel);
+              disponivel,
+              registro.classificacao());
         });
   }
 
@@ -311,6 +370,25 @@ public class CasosDeAbusoInfantil {
     armazem.apagar(categoria, imagemId);
   }
 
+  private static String normalizarClassificacao(@Nullable String bruto) {
+    if (bruto == null) {
+      return CLASSIFICACAO_PADRAO;
+    }
+    String limpa = bruto.strip();
+    if (limpa.isEmpty()) {
+      return CLASSIFICACAO_PADRAO;
+    }
+    if (limpa.length() <= CLASSIFICACAO_MAXIMA) {
+      return limpa;
+    }
+    int fim = CLASSIFICACAO_MAXIMA;
+    if (Character.isHighSurrogate(limpa.charAt(fim - 1))) {
+      fim--;
+    }
+    String truncada = limpa.substring(0, fim).strip();
+    return truncada.isEmpty() ? CLASSIFICACAO_PADRAO : truncada;
+  }
+
   private static String validarProtocolo(@Nullable String bruto) {
     if (bruto == null) {
       throw CodigoModeracao.PROTOCOLO_INVALIDO.erro();
@@ -336,15 +414,37 @@ public class CasosDeAbusoInfantil {
 
     private final String categoria;
     private final UUID imagemId;
+    private final UUID casoId;
 
-    LimparCopiaSeRollback(String categoria, UUID imagemId) {
+    LimparCopiaSeRollback(String categoria, UUID imagemId, UUID casoId) {
       this.categoria = categoria;
       this.imagemId = imagemId;
+      this.casoId = casoId;
     }
 
     @Override
     public void afterCompletion(int status) {
-      if (status != STATUS_COMMITTED) {
+      switch (status) {
+        case STATUS_COMMITTED -> {}
+        case STATUS_ROLLED_BACK -> armazem.apagar(categoria, imagemId);
+        default -> apagarSeNaoGravado();
+      }
+    }
+
+    private void apagarSeNaoGravado() {
+      boolean confirmado;
+      try {
+        confirmado =
+            Boolean.TRUE.equals(
+                transacaoAParte.execute(_ -> repositorio.porId(casoId).isPresent()));
+      } catch (RuntimeException erro) {
+        LOG.warn(
+            "Desfecho desconhecido ao preservar material do caso {}: mantendo arquivos",
+            casoId,
+            erro);
+        return;
+      }
+      if (!confirmado) {
         armazem.apagar(categoria, imagemId);
       }
     }

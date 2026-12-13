@@ -244,7 +244,7 @@ final class AplicacoesDeTeste implements AutoCloseable {
                   .sql("select max(version::int) from flyway_schema_history where success")
                   .query(Long.class)
                   .single())
-          .isEqualTo(145);
+          .isEqualTo(146);
       assertThat(
               no.contexto.getEnvironment().getProperty("duora.eventos.coordenacao", Duration.class))
           .isEqualTo(Duration.ofSeconds(1));

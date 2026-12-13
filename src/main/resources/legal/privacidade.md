@@ -18,14 +18,14 @@ O controlador dos dados é o responsável pelo Duora. Para dúvidas e pedidos so
 - **Apelido, intenção, bio e pronomes opcionais:** apresentação nos encontros.
 - **Idiomas que você fala:** para o pareamento; a outra pessoa vê no seu cartão.
 - **Busca:** idade e raio escolhidos, para selecionar pessoas compatíveis.
-- **Foto:** reprocessada sem metadados e moderada. A Amazon Web Services, nos Estados Unidos, recebe cópia para análise, sem armazená-la. Sinalização ou falha exige revisão humana. Conexões veem a versão nítida; demais pessoas, borrada.
+- **Foto:** reprocessada sem metadados e moderada pela Amazon Web Services (EUA), sem armazená-la; sinalização ou falha exige revisão humana. Conexões veem a versão nítida; demais pessoas, borrada.
 - **Gênero e quem quer conhecer:** dados sensíveis, com consentimento, só para pareamento, nunca exibidos. Desligar namoro ou apagar esses dados remove-os.
 - **Orientação:** opcional e sensível, com consentimento; não participa do pareamento e só conexões veem, se você permitir.
 - **Localização:** com consentimento, guardamos área de cerca de 5 km, descartando coordenadas exatas; exibimos faixas de distância.
 - **Fila e pareamento:** usamos idade, idiomas, intenções, ajustes de busca, dados de namoro (com seu consentimento) e a área de cerca de 5 km para achar alguém compatível. Nada disso é copiado para a fila.
 - **Sala e conexões:** apelidos, assentos, reservas, contatos, sessões e chaves de repetição mantêm a continuidade com segurança. Convite reapresentável fica em claro; credencial de assento, só como resumo criptográfico.
 - **Chat, denúncias e bloqueios:** encontro e proteção. Em conexões, texto persistente; avisos trazem só referências atuais.
-- **Avisos no navegador:** opcionais para compatibilidade e mensagens; guardamos só o endereço de entrega e o fuso horário, para não avisar de madrugada, sem nome, foto ou texto.
+- **Avisos no navegador:** opcionais; guardamos só endereço de entrega e fuso (para não avisar de madrugada), sem nome, foto ou texto.
 
 ## Verificação de idade
 
@@ -82,21 +82,22 @@ Coleta diária às 03:30 (São Paulo). Pendentes de denúncia não expiram antes
 
 ## Voz, evidências e abuso infantil
 
-- **Clipe de voz:** o aparelho mantém apenas os últimos 60 segundos do áudio recebido em RAM e só envia o trecho com denúncia e consentimento marcado (até 10 minutos). O áudio fica em área restrita à moderação (sem acesso a participantes) por até 30 dias depois de resolvida a denúncia.
+- **Clipe de voz:** o aparelho mantém só os últimos 60 segundos recebidos em RAM e só envia com denúncia e consentimento (até 10 minutos); fica restrito à moderação por até 30 dias depois de resolvida a denúncia.
 - **Evidência de denúncia:** mensagens, contexto e fotos denunciadas são copiadas para análise restrita e removidas até 30 dias depois de resolvida a denúncia.
-- **Abuso infantil:** material suspeito de exploração ou abuso infantil é identificado por denúncia ou pela revisão humana e isolado imediatamente. Fica preservado só até a confirmação e o reporte às autoridades competentes e é apagado logo após o protocolo.
+- **Abuso infantil:** material suspeito de exploração ou abuso infantil — identificado por denúncia, revisão humana ou comparação apenas do resumo matemático (hash) das imagens enviadas, sem enviar a imagem — é isolado imediatamente. Fica preservado só até a confirmação e o reporte às autoridades e é apagado logo após o protocolo.
 
 ## Registros de acesso e limites
 
-Por obrigação legal (Marco Civil da Internet), IP, porta e horário de login/renovação ficam 6 meses, inclusive após exclusão. Nos primeiros 7 dias, contamos mensagens, imagens e convites diários, sem copiar conteúdo. O código derivado de e-mail recusado por idade ou banimento usa chave secreta e não recupera o endereço.
+Por obrigação legal (Marco Civil da Internet), IP, porta e horário de login/renovação ficam 6 meses, mesmo após exclusão. Nos primeiros 7 dias, contamos mensagens, imagens e convites diários sem copiar conteúdo. Código de e-mail recusado por idade ou banimento usa chave secreta irreversível.
 
 ## Fornecedores e transferência internacional
 
-- **Cloudflare:** atua como proxy de todo o tráfego para proteção de rede e aplica o **Cloudflare Turnstile** contra robôs, podendo tratar sinais fora do Brasil. Retransmite o áudio das chamadas de voz, cifrado e sem gravar; assim, a outra pessoa não vê seu IP.
+- **Cloudflare:** proxy de todo o tráfego para proteção e **Cloudflare Turnstile** contra robôs (pode tratar sinais fora do Brasil). Retransmite chamadas de voz cifradas e sem gravar; assim, a outra pessoa não vê seu IP.
 - **Resend:** envia e-mails sem rastrear abertura ou clique, nos Estados Unidos.
 - **Hostinger:** hospeda o Duora em servidor contratado.
 - **Backblaze:** guarda cópias de segurança cifradas, nos Estados Unidos.
 - **Amazon Web Services:** verifica idade e analisa fotos nos Estados Unidos.
+- **Arachnid Shield (Canadian Centre for Child Protection):** compara apenas o resumo matemático (hash) de imagens contra material conhecido de abuso infantil, no Canadá, sem receber as fotos.
 - **Google, Mozilla, Apple ou Microsoft:** entregam avisos opcionais cifrados, podendo tratar o endereço de entrega fora do Brasil.
 
 ## Cookies e denúncia sem conta
@@ -105,7 +106,7 @@ Usamos três cookies essenciais (sessão, assento no terraço e idioma do site),
 
 ## Incidentes de segurança
 
-Em caso de incidente com dados pessoais que possa gerar risco ou dano relevante, comunicamos a Autoridade Nacional de Proteção de Dados (ANPD) e as pessoas afetadas em até 3 dias úteis.
+Em incidente com dados pessoais que gere risco ou dano relevante, comunicamos a Autoridade Nacional de Proteção de Dados (ANPD) e as pessoas afetadas em até 3 dias úteis.
 
 ## Encarregado e seus direitos
 
