@@ -1,4 +1,4 @@
-import { type ReactElement, type SyntheticEvent, useCallback, useId, useState } from "react";
+import { type ReactElement, type SyntheticEvent, useCallback, useId, useRef, useState } from "react";
 import { ErroHttp } from "../api/http";
 import {
   BOTAO_PERIGO,
@@ -56,10 +56,11 @@ export function PilotoTela(): ReactElement {
   const [erroCapacidade, definirErroCapacidade] = useState("");
   const [salvandoCapacidade, definirSalvandoCapacidade] = useState(false);
 
-  const [dialogoAbrirAberto, definirDialogoAbrirAberto] = useState(false);
+  const [dialogoCadastro, definirDialogoCadastro] = useState<"abrir" | "fechar" | null>(null);
   const [alterandoCadastro, definirAlterandoCadastro] = useState(false);
   const [erroCadastro, definirErroCadastro] = useState("");
   const [avisoSucesso, definirAvisoSucesso] = useState("");
+  const campoCapacidade = useRef<HTMLInputElement>(null);
 
   const buscarRecomendacao = useCallback(async () => {
     const { de, ate } = intervaloParaPeriodo(7);
@@ -81,12 +82,15 @@ export function PilotoTela(): ReactElement {
     definirCapacidadeTexto(String(piloto.maximoSimultaneos));
   }
 
-  function atualizarTudo(): void {
+  function atualizarTudo(limparAviso = false): void {
+    if (limparAviso) {
+      definirAvisoSucesso("");
+    }
     recarregar();
     recarregarRecomendacao();
   }
 
-  async function confirmarAbertura(): Promise<void> {
+  async function alterarCadastro(abrir: boolean): Promise<void> {
     if (alterandoCadastro) {
       return;
     }
@@ -94,30 +98,14 @@ export function PilotoTela(): ReactElement {
     definirErroCadastro("");
     definirAvisoSucesso("");
     try {
-      await alterarCadastroPilotoAdmin(true);
-      definirDialogoAbrirAberto(false);
-      definirAvisoSucesso("Cadastro aberto para novas pessoas.");
+      await alterarCadastroPilotoAdmin(abrir);
+      definirDialogoCadastro(null);
+      definirAvisoSucesso(abrir ? "Cadastro aberto para novas pessoas." : "Cadastro fechado.");
       atualizarTudo();
     } catch (causa) {
-      definirErroCadastro(mensagemDeErro(causa, "Não foi possível abrir o cadastro."));
-    } finally {
-      definirAlterandoCadastro(false);
-    }
-  }
-
-  async function fecharCadastro(): Promise<void> {
-    if (alterandoCadastro) {
-      return;
-    }
-    definirAlterandoCadastro(true);
-    definirErroCadastro("");
-    definirAvisoSucesso("");
-    try {
-      await alterarCadastroPilotoAdmin(false);
-      definirAvisoSucesso("Cadastro fechado.");
-      atualizarTudo();
-    } catch (causa) {
-      definirErroCadastro(mensagemDeErro(causa, "Não foi possível fechar o cadastro."));
+      definirErroCadastro(
+        mensagemDeErro(causa, abrir ? "Não foi possível abrir o cadastro." : "Não foi possível fechar o cadastro."),
+      );
     } finally {
       definirAlterandoCadastro(false);
     }
@@ -149,6 +137,7 @@ export function PilotoTela(): ReactElement {
     const valor = limpo === "" ? Number.NaN : Number(limpo);
     if (!Number.isInteger(valor) || valor < 1 || valor > 50) {
       definirErroCapacidade("A capacidade vai de 1 a 50 encontros.");
+      campoCapacidade.current?.focus();
       return;
     }
     void salvarCapacidadeValor(valor);
@@ -164,12 +153,19 @@ export function PilotoTela(): ReactElement {
           </h1>
           <p className="mt-(--e-1) mb-0 text-texto-2">Abertura do cadastro, limite de encontros simultâneos e fila.</p>
         </div>
-        <button type="button" className={BOTAO_SECUNDARIO_SEM_MARGEM} onClick={atualizarTudo}>
-          Atualizar
+        <button
+          type="button"
+          className={BOTAO_SECUNDARIO_SEM_MARGEM}
+          aria-disabled={carregando ? true : undefined}
+          onClick={seDisponivel(carregando, () => {
+            atualizarTudo(true);
+          })}
+        >
+          {carregando ? "Atualizando…" : "Atualizar"}
         </button>
       </div>
 
-      {avisoSucesso !== "" && (
+      {avisoSucesso !== "" && erro === null && (
         <p
           role="status"
           aria-live="polite"
@@ -181,7 +177,12 @@ export function PilotoTela(): ReactElement {
 
       {carregando && piloto === null && <EstadoDeCarregamento texto="Carregando estado do piloto…" />}
       {erro !== null && (
-        <EstadoDeErro mensagem="Não foi possível carregar o estado do piloto." aoTentarDeNovo={atualizarTudo} />
+        <EstadoDeErro
+          mensagem="Não foi possível carregar o estado do piloto."
+          aoTentarDeNovo={() => {
+            atualizarTudo(true);
+          }}
+        />
       )}
 
       {piloto !== null && (
@@ -231,9 +232,9 @@ export function PilotoTela(): ReactElement {
                 <p className="m-0 text-texto-2 text-[0.9375rem] leading-[1.5]">
                   {piloto.cadastroAberto
                     ? "Qualquer pessoa pode criar uma conta no Duora."
-                    : "Apenas contas convidadas para teste podem entrar agora."}
+                    : "Apenas contas existentes e contas de teste podem entrar agora."}
                 </p>
-                {erroCadastro !== "" && !dialogoAbrirAberto && (
+                {erroCadastro !== "" && dialogoCadastro === null && (
                   <p role="alert" className={ERRO_DE_CAMPO}>
                     {erroCadastro}
                   </p>
@@ -247,10 +248,11 @@ export function PilotoTela(): ReactElement {
                     className={BOTAO_PERIGO}
                     aria-disabled={alterandoCadastro ? true : undefined}
                     onClick={seDisponivel(alterandoCadastro, () => {
-                      void fecharCadastro();
+                      definirErroCadastro("");
+                      definirDialogoCadastro("fechar");
                     })}
                   >
-                    {alterandoCadastro ? "Fechando…" : "Fechar cadastro"}
+                    Fechar cadastro
                   </button>
                 ) : (
                   <button
@@ -259,7 +261,7 @@ export function PilotoTela(): ReactElement {
                     aria-disabled={alterandoCadastro ? true : undefined}
                     onClick={seDisponivel(alterandoCadastro, () => {
                       definirErroCadastro("");
-                      definirDialogoAbrirAberto(true);
+                      definirDialogoCadastro("abrir");
                     })}
                   >
                     Abrir cadastro
@@ -293,6 +295,7 @@ export function PilotoTela(): ReactElement {
                   </label>
                   <div className="flex flex-wrap items-start gap-(--e-3)">
                     <input
+                      ref={campoCapacidade}
                       id={idCapacidade}
                       type="number"
                       min={1}
@@ -318,7 +321,7 @@ export function PilotoTela(): ReactElement {
                       {salvandoCapacidade ? "Salvando…" : "Salvar"}
                     </button>
                   </div>
-                  <p id={idErroCapacidade} role="alert" aria-live="polite" className={ERRO_DE_CAMPO}>
+                  <p id={idErroCapacidade} role="alert" className={ERRO_DE_CAMPO}>
                     {erroCapacidade}
                   </p>
                 </div>
@@ -351,19 +354,23 @@ export function PilotoTela(): ReactElement {
       )}
 
       <DialogoDeDecisao
-        aberto={dialogoAbrirAberto}
-        titulo="Abrir cadastro"
-        texto="Abrir o cadastro para qualquer pessoa?"
+        aberto={dialogoCadastro !== null}
+        titulo={dialogoCadastro === "fechar" ? "Fechar cadastro" : "Abrir cadastro"}
+        texto={
+          dialogoCadastro === "fechar"
+            ? "Fechar o cadastro para novas pessoas? Novos cadastros serão bloqueados até reabertura; contas existentes continuam entrando."
+            : "Abrir o cadastro para qualquer pessoa?"
+        }
         acao="Confirmar"
-        perigosa={false}
+        perigosa={dialogoCadastro === "fechar"}
         ocultarNota
         enviando={alterandoCadastro}
         erro={erroCadastro}
         aoConfirmar={() => {
-          void confirmarAbertura();
+          void alterarCadastro(dialogoCadastro === "abrir");
         }}
         aoCancelar={() => {
-          definirDialogoAbrirAberto(false);
+          definirDialogoCadastro(null);
           definirErroCadastro("");
         }}
       />

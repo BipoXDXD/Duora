@@ -294,4 +294,30 @@ describe("Entrar", () => {
       expect(widget.desenhar).toHaveBeenCalledOnce();
     });
   });
+
+  it("mostraOrientacaoDeCriacaoDeContaEMaioresDe18", async () => {
+    await renderizar();
+
+    expect(
+      screen.getByText(/Informe seu e-mail para entrar ou criar sua conta.*18 anos.*verificação de idade/i),
+    ).toBeInTheDocument();
+  });
+
+  it("editarEmailDepoisDeErroLimpaEstadoInvalidoEAlerta", async () => {
+    const usuario = userEvent.setup();
+    const { widget } = await renderizar([
+      { status: 422, corpo: { codigo: "EMAIL_INVALIDO", mensagem: "Confira o e-mail." } },
+    ]);
+
+    await enviar(widget, "token-1", usuario);
+
+    const campo = screen.getByLabelText("Seu e-mail");
+    await screen.findByText("Confira o e-mail.");
+    expect(campo).toHaveAttribute("aria-invalid", "true");
+
+    await usuario.type(campo, "m");
+
+    expect(campo).not.toHaveAttribute("aria-invalid");
+    expect(screen.getByRole("alert")).toHaveTextContent("");
+  });
 });

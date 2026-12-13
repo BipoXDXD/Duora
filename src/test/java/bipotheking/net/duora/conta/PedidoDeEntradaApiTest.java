@@ -387,6 +387,18 @@ class PedidoDeEntradaApiTest extends BancoDeTeste {
   }
 
   @Test
+  void turnstileRecusadoNaoConsomeLimiteDoEmail() throws Exception {
+    String email = emailNovo();
+    for (int tentativa = 1; tentativa <= 4; tentativa++) {
+      entrar(email, VerificacaoHumanaDeTeste.TOKEN_RECUSADO, null, OrigemDeTeste.ipAleatorio())
+          .andExpect(status().isUnprocessableContent())
+          .andExpect(jsonPath("$.codigo").value("VERIFICACAO_HUMANA_FALHOU"));
+    }
+
+    entrar(email).andExpect(status().isAccepted());
+  }
+
+  @Test
   void pedidoNovoInvalidaLinkAnterior() throws Exception {
     String email = emailNovo();
     entrar(email).andExpect(status().isAccepted());

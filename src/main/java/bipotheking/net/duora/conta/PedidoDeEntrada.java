@@ -185,7 +185,6 @@ public class PedidoDeEntrada {
       String ip,
       @Nullable ChaveReservada chave,
       Idioma idioma) {
-    limiteDeTaxa.consumir(LIMITE_POR_EMAIL, email.chaveDeBloqueio());
     if (!verificacaoHumana.verificar(tokenVerificacao, ip)) {
       throw new ErroDeNegocio(
           CodigoVerificacaoHumana.VERIFICACAO_HUMANA_FALHOU,
@@ -194,6 +193,7 @@ public class PedidoDeEntrada {
     if (descartaveis.contem(email.dominio())) {
       throw new ErroDeNegocio(CodigoEmail.EMAIL_DESCARTAVEL, "Use um e-mail permanente.");
     }
+    limiteDeTaxa.consumir(LIMITE_POR_EMAIL, email.chaveDeBloqueio());
     RespostaDeEntrada resposta = new RespostaDeEntrada(RESPOSTA.em(idioma));
     transacao.executeWithoutResult(status -> {
       registrarNaTransacao(email, Token.novo(aleatorio), idioma);

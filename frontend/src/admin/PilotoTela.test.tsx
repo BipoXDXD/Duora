@@ -53,6 +53,48 @@ describe("PilotoTela", () => {
     });
   });
 
+  it("fecharCadastroPedeConfirmacao", async () => {
+    const usuario = userEvent.setup();
+    let aberto = true;
+    const fetchFalso = stubarFetchAdmin({
+      "/api/admin/piloto": () =>
+        new Response(
+          JSON.stringify({
+            cadastroAberto: aberto,
+            maximoSimultaneos: 3,
+            encontrosAtivos: 1,
+            aguardandoVaga: 2,
+            esperaMaisLonga: null,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      "/api/admin/piloto/cadastro": (_url, init) => {
+        const bruto = typeof init?.body === "string" ? init.body : "{}";
+        const corpo = JSON.parse(bruto) as { aberto: boolean };
+        aberto = corpo.aberto;
+        return new Response(null, { status: 204 });
+      },
+    });
+
+    render(<PilotoTela />);
+
+    expect(await screen.findByText("Aberto")).toBeInTheDocument();
+
+    await usuario.click(screen.getByRole("button", { name: "Fechar cadastro" }));
+
+    expect(screen.getByText(/Fechar o cadastro para novas pessoas\?/i)).toBeInTheDocument();
+    expect(fetchFalso.mock.calls.some(([url]) => url === "/api/admin/piloto/cadastro")).toBe(false);
+
+    await usuario.click(screen.getByRole("button", { name: "Confirmar" }));
+
+    expect(await screen.findByText("Fechado")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Abrir cadastro" })).toBeInTheDocument();
+    expect(fetchFalso.mock.calls.find(([url]) => url === "/api/admin/piloto/cadastro")?.[1]).toMatchObject({
+      method: "PUT",
+      body: JSON.stringify({ aberto: false }),
+    });
+  });
+
   it("capacidadeForaDaFaixaNaoEnvia", async () => {
     const usuario = userEvent.setup();
     const fetchFalso = stubarFetchAdmin({
@@ -76,6 +118,7 @@ describe("PilotoTela", () => {
     await usuario.click(screen.getByRole("button", { name: "Salvar" }));
 
     expect(screen.getByRole("alert")).toHaveTextContent("A capacidade vai de 1 a 50 encontros.");
+    expect(campo).toHaveFocus();
     expect(fetchFalso.mock.calls.some(([url]) => url === "/api/admin/piloto/capacidade")).toBe(false);
 
     await usuario.clear(campo);

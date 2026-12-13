@@ -72,6 +72,19 @@ class ConfiguracaoDeProdTest {
   }
 
   @Test
+  void cadastroAbertoEmProducao() throws IOException {
+    assertThat(carregar().getProperty("duora.cadastro.aberto")).isEqualTo("true");
+  }
+
+  @Test
+  void verificacaoDeIdadeEDocumentoEmProducaoUsamAws() throws IOException {
+    Properties prod = carregar();
+
+    assertThat(prod.getProperty("duora.verificacao.provedor")).isEqualTo("aws");
+    assertThat(prod.getProperty("duora.verificacao.documento.provedor")).isEqualTo("aws");
+  }
+
+  @Test
   void segredosMontadosVencemOAmbiente() throws IOException {
     Path segredos = Files.createDirectory(temporarios.resolve("segredos"));
     Files.writeString(segredos.resolve("duora.turnstile.chave-do-site"), "site-do-arquivo\n");
@@ -116,6 +129,9 @@ class ConfiguracaoDeProdTest {
           assertThat(turn.vozDisponivel()).isFalse();
           ConfiguracaoCsam csam = contexto.getBean(ConfiguracaoCsam.class);
           assertThat(csam.provedor()).isEqualTo(ConfiguracaoCsam.Provedor.NENHUM);
+          assertThat(ambiente.getProperty("duora.teste.habilitado", Boolean.class, false))
+              .isFalse();
+          assertThat(ambiente.getProperty("duora.admin.emails", "")).isEmpty();
         });
   }
 
