@@ -167,7 +167,7 @@ export function recusaDaConferencia(sessaoId: string, erro: unknown): Etapa {
  * O resultado do envio do documento. O REPETIR (o documento não foi lido) apaga as fotos e pede outras, enquanto
  * houver envio hoje; sem envio, a conta fica em análise, como na volta no mesmo dia.
  */
-function etapaDoEnvio(desfecho: Desfecho): Etapa {
+function etapaDoEnvio(desfecho: Desfecho, tipo: TipoDeDocumento): Etapa {
   switch (desfecho.resultado) {
     case "APROVADA":
       return { etapa: "desfecho", tipo: "aprovada" };
@@ -175,7 +175,7 @@ function etapaDoEnvio(desfecho: Desfecho): Etapa {
       return { etapa: "desfecho", tipo: "analise" };
     case "REPETIR":
       return desfecho.enviosDeDocumentoRestantesHoje > 0
-        ? { etapa: "documento", tipo: "PASSAPORTE", aviso: "naoLeu" }
+        ? { etapa: "documento", tipo, aviso: "naoLeu" }
         : { etapa: "desfecho", tipo: "analise" };
   }
 }
@@ -298,7 +298,14 @@ function trocarFoto(documento: Documento, lado: LadoDoDocumento, foto: Blob | nu
 }
 
 function trocarTipoDeDocumento(documento: Documento, tipo: TipoDeDocumento): Documento {
-  return tipo === documento.tipo ? documento : { etapa: "documento", tipo };
+  if (tipo === documento.tipo) {
+    return documento;
+  }
+  const aviso =
+    documento.aviso === "naoLeu" || documento.aviso === "selfieVenceu" || documento.aviso === "selfieNaoDeuCerto"
+      ? documento.aviso
+      : undefined;
+  return { etapa: "documento", tipo, ...(aviso === undefined ? {} : { aviso }) };
 }
 
 function fotosCompletas(documento: Documento): FotosDoDocumento | null {
@@ -373,7 +380,7 @@ export function proximaEtapa(etapa: Etapa, evento: Evento): Etapa {
       return evento.tipo === "comecar" ? selfieDoDocumento(etapa, evento.modo) : etapa;
     case "enviandoDocumento":
       if (evento.tipo === "enviado") {
-        return etapaDoEnvio(evento.desfecho);
+        return etapaDoEnvio(evento.desfecho, etapa.fotos.tipo);
       }
       return evento.tipo === "envioRecusado" ? recusaDoEnvio(etapa, evento.erro) : etapa;
     case "limite":

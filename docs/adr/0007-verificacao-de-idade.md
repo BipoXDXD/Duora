@@ -56,7 +56,7 @@ As opções avaliadas:
 
 ### Orçamento de tempo
 
-O `resultado` da AWS leva no máximo 8 s (duas chamadas de até 4 s), e o `conferir` no máximo 12 s (frente, verso e rosto, três chamadas de até 4 s). Os dois somados (20 s) cabem na reserva de idempotência de 30 s, e o `OrcamentoDeTempoTest` trava essa conta com os padrões das configurações.
+O `resultado` da AWS leva no máximo 8 s (duas chamadas de até 4 s), e o `conferir` no máximo 20 s (`AnalyzeID`, fallback `AnalyzeDocument` frente/verso e `CompareFaces` frente/verso, até cinco chamadas de até 4 s). Os dois somados (28 s) cabem na reserva de idempotência de 45 s, e o `OrcamentoDeTempoTest` trava essa conta com os padrões das configurações.
 
 ### Navegador
 

@@ -70,7 +70,7 @@ The data controller is the person responsible for Duora. For questions and reque
 | Waiting time in the queue, without identifying the account | 15 days |
 | Location (area about 5 km, or 3 mi, wide) | until turned off/deleted; removed after 90 days without an update |
 | Browser notification subscription | until turned off/deleted; removed after 180 days without renewal |
-| Selfie and ID | removed after the check; the result, date, and method are kept |
+| Selfie and document | removed after the check; the result, date, and method are kept |
 | Age verification attempts | 1 day |
 | Access records (IP, port, and time) | 6 months |
 | Reports made without an account | 6 months after they're resolved |

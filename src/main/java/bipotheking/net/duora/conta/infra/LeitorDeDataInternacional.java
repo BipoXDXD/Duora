@@ -161,11 +161,13 @@ final class LeitorDeDataInternacional {
           Map.entry("DEZEMBER", 12),
           Map.entry("DICEMBRE", 12));
 
+  private static final int TAMANHO_MAXIMO = 200;
+
   private LeitorDeDataInternacional() {}
 
   static List<LocalDate> interpretar(@Nullable String texto, LocalDate hoje) {
     Objects.requireNonNull(hoje, "hoje");
-    if (texto == null || texto.isBlank()) {
+    if (texto == null || texto.isBlank() || texto.length() > TAMANHO_MAXIMO) {
       return List.of();
     }
     String norm = normalizar(texto);

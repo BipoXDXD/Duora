@@ -401,11 +401,11 @@ describe("documento", () => {
     });
   });
 
-  it("trocarTipoLimpaFotosEAviso", () => {
+  it("trocarTipoLimpaFotosEMantemAvisoDeRetentativa", () => {
     const passaporte: Etapa = { etapa: "documento", tipo: "PASSAPORTE", frente: FRENTE, aviso: "naoLeu" };
     const identidade = proximaEtapa(passaporte, { tipo: "trocarTipo", documento: "IDENTIDADE" });
 
-    expect(identidade).toEqual({ etapa: "documento", tipo: "IDENTIDADE" });
+    expect(identidade).toEqual({ etapa: "documento", tipo: "IDENTIDADE", aviso: "naoLeu" });
 
     const comFotos: Etapa = {
       etapa: "documento",
@@ -415,6 +415,17 @@ describe("documento", () => {
       aviso: "selfieVenceu",
     };
     expect(proximaEtapa(comFotos, { tipo: "trocarTipo", documento: "PASSAPORTE" })).toEqual({
+      etapa: "documento",
+      tipo: "PASSAPORTE",
+      aviso: "selfieVenceu",
+    });
+
+    const erroDeFoto: Etapa = {
+      etapa: "documento",
+      tipo: "IDENTIDADE",
+      aviso: "fotosIlegiveis",
+    };
+    expect(proximaEtapa(erroDeFoto, { tipo: "trocarTipo", documento: "PASSAPORTE" })).toEqual({
       etapa: "documento",
       tipo: "PASSAPORTE",
     });
@@ -574,10 +585,10 @@ describe("documento", () => {
     });
   });
 
-  it("repetirNoEnvioApagaAsFotosEAvisaQueNaoLeu", () => {
+  it("repetirNoEnvioApagaAsFotosEMantemTipo", () => {
     expect(proximaEtapa(enviando, { tipo: "enviado", desfecho: envio({ resultado: "REPETIR" }) })).toEqual({
       etapa: "documento",
-      tipo: "PASSAPORTE",
+      tipo: "IDENTIDADE",
       aviso: "naoLeu",
     });
   });

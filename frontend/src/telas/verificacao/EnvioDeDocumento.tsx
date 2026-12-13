@@ -22,8 +22,8 @@ const AVISO = "m-0 border-l-[3px] border-coral pl-(--e-4) text-marfim text-[1.06
 const CONTAGEM = "m-0 text-texto-3 text-[0.9375rem]";
 const GRUPO = "m-0 p-0 min-w-0 border-0";
 const LEGENDA = `${ROTULO} p-0 mb-(--e-2)`;
-const OPCAO = "flex items-center gap-(--e-3) min-h-[44px] leading-[1.45] cursor-pointer";
-const MARCA = "size-5 flex-none accent-ambar cursor-pointer";
+const OPCAO = "flex items-start gap-(--e-3) min-h-[44px] py-(--e-2) leading-[1.45] cursor-pointer";
+const MARCA = "size-5 mt-[2px] flex-none accent-ambar cursor-pointer";
 
 /** A moldura tem a proporção de um documento (85,6 × 54 mm): a prévia cabe inteira, sem corte. */
 const MOLDURA =
@@ -113,7 +113,7 @@ export function EnvioDeDocumento({
           </label>
         ))}
       </fieldset>
-      <div key={tipo} className="grid gap-(--e-4) sm:grid-cols-2">
+      <div key={tipo} className="grid gap-(--e-4)">
         <CampoDaFoto
           lado="frente"
           rotulo={tipo === "PASSAPORTE" ? TEXTOS.paginaPassaporte : TEXTOS.frente}
@@ -221,13 +221,13 @@ function CampoDaFoto({ lado, rotulo, foto, idDaDica, aoEscolher }: PropsDoCampo)
         }}
       />
       <label
-        className={`inline-flex items-center ${BOTAO_SECUNDARIO_SEM_MARGEM} peer-focus-visible:[outline:2px_solid_transparent] peer-focus-visible:[box-shadow:var(--foco)]`}
+        className={`inline-flex items-center ${BOTAO_SECUNDARIO_SEM_MARGEM} peer-focus-visible:[outline:2px_solid_transparent] peer-focus-visible:[box-shadow:var(--foco)] forced-colors:peer-focus-visible:[outline-color:Highlight]`}
         htmlFor={idDaEntrada}
         id={idDaAcao}
       >
         {foto === undefined ? TEXTOS.escolherFoto : TEXTOS.trocarFoto}
       </label>
-      <p className={ERRO_DE_CAMPO} id={idDoErro}>
+      <p className={ERRO_DE_CAMPO} id={idDoErro} role={ilegivel ? "alert" : undefined}>
         {ilegivel ? TEXTOS.fotoIlegivel : ""}
       </p>
     </div>

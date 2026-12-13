@@ -1,6 +1,7 @@
 package bipotheking.net.duora.conta.infra;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.catchThrowableOfType;
 
 import bipotheking.net.duora.conta.dominio.FornecedorIndisponivel;
@@ -9,6 +10,8 @@ import bipotheking.net.duora.conta.dominio.ResultadoDoDocumento;
 import bipotheking.net.duora.conta.dominio.TipoDeDocumento;
 import io.micrometer.core.instrument.Timer;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.HashMap;
@@ -703,6 +706,50 @@ class ConferenciaDeDocumentoAwsTest {
 
     assertThat(textract.fechado()).isTrue();
     assertThat(rekognition.fechado()).isTrue();
+  }
+
+  @Test
+  void usaRelogioInjetadoParaRejeitarDataFutura() {
+    textract.respondendoNascimentoId(FRENTE, "15/12/2026", 99f);
+    Clock antes = Clock.fixed(Instant.parse("2026-12-14T12:00:00Z"), FUSO);
+    ConferenciaDeDocumentoAws conferidor =
+        new ConferenciaDeDocumentoAws(
+            textract, rekognition, new MedicaoDeFornecedor(metricas), antes);
+
+    assertThat(
+            conferidor.conferir(
+                TipoDeDocumento.PASSAPORTE, imagem(FRENTE), Optional.empty(), imagem(SELFIE)))
+        .isEqualTo(naoReconhecido());
+  }
+
+  @Test
+  void exigeInvarianteEntreTipoDeDocumentoEVerso() {
+    assertThatThrownBy(() ->
+            conferencia()
+                .conferir(
+                    TipoDeDocumento.PASSAPORTE,
+                    imagem(FRENTE),
+                    Optional.of(imagem(VERSO)),
+                    imagem(SELFIE)))
+        .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() ->
+            conferencia()
+                .conferir(
+                    TipoDeDocumento.IDENTIDADE, imagem(FRENTE), Optional.empty(), imagem(SELFIE)))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
+  @Test
+  void rejeitaMrzConflitanteEntrePaginasERecusaSufixoMalformadoNoNormalizado() {
+    String outroMrz =
+        "P<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<\n"
+            + "L898902C36UTO9106215F3012316<<<<<<<<<<<<<<<4";
+    textract
+        .respondendoMrzId(FRENTE, MRZ_TD3, 95f)
+        .respondendoMrzId(VERSO, outroMrz, 95f)
+        .respondendoNascimentoId(VERSO, "ilegivel", "1990-05-25Tnao-data", 95f);
+
+    assertThat(conferir()).isEqualTo(naoReconhecido());
   }
 
   private ResultadoDoDocumento conferir() {

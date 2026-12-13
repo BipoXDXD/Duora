@@ -177,8 +177,7 @@ final class LeitorDeMrz {
 
     Optional<LocalDate> cand2000 = tentarData(2000 + yy, mm, dd);
     if (cand2000.isPresent() && !cand2000.get().isAfter(hoje)) {
-      LocalDate data = cand2000.get();
-      return data.isBefore(PRIMEIRO_NASCIMENTO) ? Optional.empty() : Optional.of(data);
+      return cand2000;
     }
 
     Optional<LocalDate> cand1900 = tentarData(1900 + yy, mm, dd);

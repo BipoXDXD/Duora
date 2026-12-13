@@ -176,4 +176,11 @@ class LeitorDeDataInternacionalTest {
     assertThat(LeitorDeDataInternacional.interpretar("10/05/2026", LocalDate.of(2026, 4, 1)))
         .isEmpty();
   }
+
+  @Test
+  void rejeitaTextoAcimaDoLimiteDeTamanho() {
+    String enorme = "1990-05-25" + " ".repeat(200);
+
+    assertThat(LeitorDeDataInternacional.interpretar(enorme, HOJE)).isEmpty();
+  }
 }

@@ -1034,7 +1034,8 @@ describe("VerificacaoPagina", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent(DOCUMENTO.naoLeu);
     expect(screen.getByText("Envios restantes hoje: 1")).toBeInTheDocument();
-    expect(screen.getByLabelText(`Página da foto do passaporte ${DOCUMENTO.escolherFoto}`)).toBeInTheDocument();
+    expect(screen.getByLabelText(`Frente do documento ${DOCUMENTO.escolherFoto}`)).toBeInTheDocument();
+    expect(screen.getByLabelText(`Verso do documento ${DOCUMENTO.escolherFoto}`)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: DOCUMENTO.fazerSelfie })).toHaveAttribute("aria-disabled", "true");
   });
 

@@ -87,15 +87,6 @@ public class VerificacaoPorDocumento {
   private record Documento(TipoDeDocumento tipo, Imagem frente, Optional<Imagem> verso) {}
 
   /**
-   * Decide a tentativa {@code DOCUMENTO} da sessão e aplica a decisão, assumindo {@link
-   * TipoDeDocumento#IDENTIDADE} para chamadores legados.
-   */
-  public DesfechoDaVerificacao concluir(
-      ContaId conta, String sessaoId, byte[] frente, byte[] verso) {
-    return concluir(conta, sessaoId, TipoDeDocumento.IDENTIDADE, frente, verso);
-  }
-
-  /**
    * Decide a tentativa {@code DOCUMENTO} da sessão e aplica a decisão. As imagens são conferidas
    * antes de qualquer consulta ou chamada. A chave de idempotência é o id da sessão: a repetição
    * devolve o mesmo desfecho sem chamar os fornecedores, e um envio concorrente recebe {@code

@@ -264,7 +264,7 @@ describe("EnvioDeDocumento", () => {
     const entrada = campo(/Frente do documento/);
     await usuario.upload(entrada, ARQUIVO);
 
-    expect(await screen.findByText(TEXTOS.fotoIlegivel)).toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent(TEXTOS.fotoIlegivel);
     expect(entrada).toHaveAttribute("aria-invalid", "true");
     expect(entrada).toHaveAccessibleDescription(expect.stringContaining(TEXTOS.fotoIlegivel));
     expect(aoEscolher).toHaveBeenCalledWith("frente", null);

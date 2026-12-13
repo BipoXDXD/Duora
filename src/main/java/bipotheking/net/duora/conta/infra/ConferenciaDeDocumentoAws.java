@@ -5,17 +5,18 @@ import bipotheking.net.duora.conta.dominio.FornecedorIndisponivel;
 import bipotheking.net.duora.conta.dominio.Imagem;
 import bipotheking.net.duora.conta.dominio.ResultadoDoDocumento;
 import bipotheking.net.duora.conta.dominio.TipoDeDocumento;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
-import java.util.regex.Pattern;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -103,8 +104,6 @@ final class ConferenciaDeDocumentoAws implements ConferenciaDeDocumento, AutoClo
   private static final String CAMPO_MRZ = "MRZ_CODE";
   private static final String CAMPO_NASCIMENTO = "DATE_OF_BIRTH";
 
-  private static final Pattern ISO_COM_HORA = Pattern.compile("^\\d{4}-\\d{2}-\\d{2}T.*");
-
   private static final ResultadoDoDocumento NAO_RECONHECIDO =
       new ResultadoDoDocumento(false, List.of(), false);
 
@@ -121,12 +120,22 @@ final class ConferenciaDeDocumentoAws implements ConferenciaDeDocumento, AutoClo
   private final TextractClient textract;
   private final RekognitionClient rekognition;
   private final MedicaoDeFornecedor medicao;
+  private final Clock relogio;
 
   ConferenciaDeDocumentoAws(
       TextractClient textract, RekognitionClient rekognition, MedicaoDeFornecedor medicao) {
+    this(textract, rekognition, medicao, Clock.system(FUSO));
+  }
+
+  ConferenciaDeDocumentoAws(
+      TextractClient textract,
+      RekognitionClient rekognition,
+      MedicaoDeFornecedor medicao,
+      Clock relogio) {
     this.textract = Objects.requireNonNull(textract, "textract");
     this.rekognition = Objects.requireNonNull(rekognition, "rekognition");
     this.medicao = Objects.requireNonNull(medicao, "medicao");
+    this.relogio = Objects.requireNonNull(relogio, "relogio");
   }
 
   @Override
@@ -136,7 +145,10 @@ final class ConferenciaDeDocumentoAws implements ConferenciaDeDocumento, AutoClo
     Objects.requireNonNull(frente, "frente");
     Objects.requireNonNull(verso, "verso");
     Objects.requireNonNull(selfie, "selfie");
-    LocalDate hoje = LocalDate.now(FUSO);
+    if (tipo.exigeVerso() != verso.isPresent()) {
+      throw new IllegalArgumentException("Documento " + tipo + " exige verso=" + tipo.exigeVerso());
+    }
+    LocalDate hoje = LocalDate.now(relogio.withZone(FUSO));
     List<LocalDate> datas = lerDatas(frente, verso, hoje);
     if (datas.isEmpty()) {
       LOG.info("AWS não leu a data de nascimento no documento: não reconhecido");
@@ -183,11 +195,12 @@ final class ConferenciaDeDocumentoAws implements ConferenciaDeDocumento, AutoClo
   private static List<LocalDate> extrairDatasDeAnalyzeId(
       AnalyzeIdResponse resposta, LocalDate hoje) {
     List<IdentityDocument> documentos = resposta.identityDocuments();
+    Set<LocalDate> datasMrz = new LinkedHashSet<>();
     for (IdentityDocument documento : documentos) {
-      Optional<LocalDate> mrz = mrzDoDocumento(documento, hoje);
-      if (mrz.isPresent()) {
-        return List.of(mrz.get());
-      }
+      coletarMrzDoDocumento(documento, hoje, datasMrz);
+    }
+    if (datasMrz.size() == 1) {
+      return List.of(datasMrz.iterator().next());
     }
     List<AnalyzeIDDetections> candidatos =
         documentos.stream()
@@ -209,7 +222,8 @@ final class ConferenciaDeDocumentoAws implements ConferenciaDeDocumento, AutoClo
       }
       NormalizedValue normalizado = candidato.normalizedValue();
       if (normalizado != null && normalizado.value() != null) {
-        List<LocalDate> doNormalizado = interpretarNormalizado(normalizado.value(), hoje);
+        List<LocalDate> doNormalizado =
+            LeitorDeDataInternacional.interpretar(normalizado.value(), hoje);
         if (!doNormalizado.isEmpty()) {
           return doNormalizado;
         }
@@ -218,33 +232,18 @@ final class ConferenciaDeDocumentoAws implements ConferenciaDeDocumento, AutoClo
     return List.of();
   }
 
-  private static Optional<LocalDate> mrzDoDocumento(IdentityDocument documento, LocalDate hoje) {
-    Optional<LocalDate> mrzCampo =
-        documento.identityDocumentFields().stream()
-            .filter(f -> f.type() != null && CAMPO_MRZ.equals(f.type().text()))
-            .map(IdentityDocumentField::valueDetection)
-            .filter(Objects::nonNull)
-            .map(AnalyzeIDDetections::text)
-            .filter(Objects::nonNull)
-            .map(texto -> LeitorDeMrz.lerDataDeNascimento(texto, hoje))
-            .flatMap(Optional::stream)
-            .findFirst();
-    if (mrzCampo.isPresent()) {
-      return mrzCampo;
-    }
-    return LeitorDeMrz.lerDataDeNascimento(linhasDe(documento.blocks()), hoje);
-  }
-
-  private static List<LocalDate> interpretarNormalizado(String valor, LocalDate hoje) {
-    String limpo = valor.trim();
-    if (limpo.isEmpty()) {
-      return List.of();
-    }
-    // O normalizedValue da AWS para datas vem como YYYY-MM-DDTHH:MM:SS.
-    if (ISO_COM_HORA.matcher(limpo).matches()) {
-      limpo = limpo.substring(0, 10);
-    }
-    return LeitorDeDataInternacional.interpretar(limpo, hoje);
+  private static void coletarMrzDoDocumento(
+      IdentityDocument documento, LocalDate hoje, Set<LocalDate> datas) {
+    documento.identityDocumentFields().stream()
+        .filter(f -> f.type() != null && CAMPO_MRZ.equals(f.type().text()))
+        .map(IdentityDocumentField::valueDetection)
+        .filter(Objects::nonNull)
+        .map(AnalyzeIDDetections::text)
+        .filter(Objects::nonNull)
+        .map(texto -> LeitorDeMrz.lerDataDeNascimento(texto, hoje))
+        .flatMap(Optional::stream)
+        .forEach(datas::add);
+    LeitorDeMrz.lerDataDeNascimento(linhasDe(documento.blocks()), hoje).ifPresent(datas::add);
   }
 
   private List<LocalDate> lerDataPorQueries(Imagem documento, String passo, LocalDate hoje) {
@@ -302,38 +301,40 @@ final class ConferenciaDeDocumentoAws implements ConferenciaDeDocumento, AutoClo
     return valor == null ? 0f : valor;
   }
 
+  private enum DesfechoRosto {
+    CONFERE,
+    NAO_CONFERE,
+    SEM_ROSTO
+  }
+
   private boolean rostoConfere(Imagem frente, Optional<Imagem> verso, Imagem selfie) {
+    DesfechoRosto daFrente = compararLado(frente, selfie, verso.isPresent());
+    if (daFrente == DesfechoRosto.SEM_ROSTO && verso.isPresent()) {
+      return compararLado(verso.get(), selfie, false) == DesfechoRosto.CONFERE;
+    }
+    return daFrente == DesfechoRosto.CONFERE;
+  }
+
+  private DesfechoRosto compararLado(Imagem origem, Imagem selfie, boolean versoEmSeguida) {
     try {
-      return compararRosto(frente, selfie);
+      return compararRosto(origem, selfie) ? DesfechoRosto.CONFERE : DesfechoRosto.NAO_CONFERE;
     } catch (InvalidParameterException e) {
-      if (verso.isEmpty()) {
+      if (versoEmSeguida) {
+        LOG.warn(
+            "AWS não achou rosto na frente em {} ({}): tentando verso",
+            ROSTO,
+            codigo(e.awsErrorDetails()));
+      } else {
         LOG.warn(
             "AWS não achou rosto ou recusou o pedido em {} ({}): rosto não confere",
             ROSTO,
             codigo(e.awsErrorDetails()));
-        return false;
       }
-      LOG.warn(
-          "AWS não achou rosto na frente em {} ({}): tentando verso",
-          ROSTO,
-          codigo(e.awsErrorDetails()));
+      return DesfechoRosto.SEM_ROSTO;
     } catch (InvalidImageFormatException | ImageTooLargeException e) {
       LOG.info(
           "AWS recusou a imagem em {} ({}): rosto não confere", ROSTO, codigo(e.awsErrorDetails()));
-      return false;
-    }
-    try {
-      return compararRosto(verso.get(), selfie);
-    } catch (InvalidParameterException e) {
-      LOG.warn(
-          "AWS não achou rosto ou recusou o pedido em {} ({}): rosto não confere",
-          ROSTO,
-          codigo(e.awsErrorDetails()));
-      return false;
-    } catch (InvalidImageFormatException | ImageTooLargeException e) {
-      LOG.info(
-          "AWS recusou a imagem em {} ({}): rosto não confere", ROSTO, codigo(e.awsErrorDetails()));
-      return false;
+      return DesfechoRosto.NAO_CONFERE;
     }
   }
 
