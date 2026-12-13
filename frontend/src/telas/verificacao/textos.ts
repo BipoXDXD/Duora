@@ -98,20 +98,27 @@ export const VERIFICACAO_DE_IDADE = emIdioma({
       titulo: "Cadastro não concluído",
       texto: "O Duora é só para maiores de 18 anos. Encerramos o cadastro.",
     },
-    /** O documento na faixa de dúvida: frente, verso e uma selfie nova, enviados de uma vez. */
+    /** O documento na faixa de dúvida: passaporte ou frente/verso e uma selfie nova, enviados de uma vez. */
     documento: {
       titulo: "Falta pouco",
       texto:
-        "A selfie não bastou para confirmar sua idade. Envie fotos do seu RG ou da sua CNH, frente e verso, e faça uma selfie nova. Nosso parceiro de verificação, a Amazon Web Services (AWS), confere a data de nascimento e se o rosto do documento é o seu. A AWS não guarda as imagens, e nós guardamos só o resultado, a data e o método.",
+        "A selfie não bastou para confirmar sua idade. Envie foto do seu passaporte ou do seu documento de identidade ou motorista com foto (frente e verso) e faça uma selfie nova. Nosso parceiro de verificação, a Amazon Web Services (AWS), confere a data de nascimento e se o rosto do documento é o seu. A AWS não guarda as imagens, e nós guardamos só o resultado, a data e o método.",
       /** Em volta do e-mail do encarregado, como na análise. */
-      semDocumentoAntes: "Não tem RG nem CNH? Escreva para ",
+      semDocumentoAntes: "Não tem um desses documentos? Escreva para ",
       semDocumentoDepois: ".",
+      tipoLegenda: "Tipo de documento",
+      tipos: {
+        PASSAPORTE: "Passaporte (1 foto)",
+        IDENTIDADE: "RG, CNH ou identidade (frente e verso)",
+      },
+      paginaPassaporte: "Página da foto do passaporte",
       frente: "Frente do documento",
       verso: "Verso do documento",
       dica: "Com boa luz, sem reflexo e com as quatro pontas aparecendo.",
       escolherFoto: "Escolher foto",
       trocarFoto: "Trocar foto",
       fazerSelfie: "Fazer a selfie",
+      faltaPassaporte: "Escolha a foto do passaporte.",
       faltamFotos: "Escolha as fotos da frente e do verso.",
       dicaDoEnvio: "Logo depois da selfie, enviamos tudo de uma vez.",
       enviando: "Conferindo o documento… Pode levar até 30 segundos.",
@@ -178,15 +185,22 @@ export const VERIFICACAO_DE_IDADE = emIdioma({
     documento: {
       titulo: "Almost there",
       texto:
-        "The selfie wasn't enough to confirm your age. Send photos of the front and back of your Brazilian ID card (RG) or Brazilian driver's license (CNH), and take a new selfie. Our verification partner, Amazon Web Services (AWS), checks the date of birth and whether the face on the ID is yours. AWS doesn't keep the images, and we keep only the result, the date, and the method.",
-      semDocumentoAntes: "Don't have either one? Write to ",
+        "The selfie wasn't enough to confirm your age. Send a photo of your passport or the front and back of your official photo ID or driver's license, and take a new selfie. Our verification partner, Amazon Web Services (AWS), checks the date of birth and whether the face on the ID is yours. AWS doesn't keep the images, and we keep only the result, the date, and the method.",
+      semDocumentoAntes: "Don't have one of these? Write to ",
       semDocumentoDepois: ".",
-      frente: "Front of your ID",
-      verso: "Back of your ID",
+      tipoLegenda: "Document type",
+      tipos: {
+        PASSAPORTE: "Passport (1 photo)",
+        IDENTIDADE: "National ID or driver's license (front and back)",
+      },
+      paginaPassaporte: "Passport photo page",
+      frente: "Front of document",
+      verso: "Back of document",
       dica: "In good light, with no glare and all four corners showing.",
       escolherFoto: "Choose photo",
       trocarFoto: "Change photo",
       fazerSelfie: "Take the selfie",
+      faltaPassaporte: "Choose the passport photo.",
       faltamFotos: "Choose photos of the front and back.",
       dicaDoEnvio: "Right after the selfie, we send everything together.",
       enviando: "Checking your ID… This can take up to 30 seconds.",

@@ -184,21 +184,47 @@ describe("concluirSelfie", () => {
 });
 
 describe("enviarDocumento", () => {
-  it("enviarDocumentoMandaSessaoFrenteEVerso", async () => {
-    const fetchFalso = responder(200, { ...DESFECHO, resultado: "APROVADA", pedeDocumento: false });
-    const frente = new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: "image/jpeg" });
-    const verso = new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: "image/jpeg" });
+  const frente = new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: "image/jpeg" });
+  const verso = new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: "image/jpeg" });
 
-    await enviarDocumento({ sessaoId: "abc", frente, verso });
+  it("enviarDocumentoIdentidadeMandaSessaoTipoFrenteEVerso", async () => {
+    const fetchFalso = responder(200, { ...DESFECHO, resultado: "APROVADA", pedeDocumento: false });
+
+    await enviarDocumento({ sessaoId: "abc", tipo: "IDENTIDADE", frente, verso });
 
     const { url, init } = chamada(fetchFalso);
     expect(url).toBe("/api/conta/verificacao/documento");
     expect(init?.method).toBe("POST");
     const formulario = init?.body as FormData;
-    expect([...formulario.keys()]).toEqual(["sessaoId", "frente", "verso"]);
+    expect([...formulario.keys()]).toEqual(["sessaoId", "tipo", "frente", "verso"]);
     expect(formulario.get("sessaoId")).toBe("abc");
+    expect(formulario.get("tipo")).toBe("IDENTIDADE");
     expect((formulario.get("frente") as File).type).toBe("image/jpeg");
     expect((formulario.get("verso") as File).type).toBe("image/jpeg");
+  });
+
+  it("enviarDocumentoPassaporteMandaSessaoTipoEFrenteSemVerso", async () => {
+    const fetchFalso = responder(200, { ...DESFECHO, resultado: "APROVADA", pedeDocumento: false });
+
+    await enviarDocumento({ sessaoId: "abc", tipo: "PASSAPORTE", frente });
+
+    const { init } = chamada(fetchFalso);
+    const formulario = init?.body as FormData;
+    expect([...formulario.keys()]).toEqual(["sessaoId", "tipo", "frente"]);
+    expect(formulario.get("sessaoId")).toBe("abc");
+    expect(formulario.get("tipo")).toBe("PASSAPORTE");
+    expect((formulario.get("frente") as File).type).toBe("image/jpeg");
+    expect(formulario.get("verso")).toBeNull();
+  });
+
+  it("enviarDocumentoPassaporteNaoAnexaVersoMesmoSeInformado", async () => {
+    const fetchFalso = responder(200, { ...DESFECHO, resultado: "APROVADA", pedeDocumento: false });
+
+    await enviarDocumento({ sessaoId: "abc", tipo: "PASSAPORTE", frente, verso });
+
+    const formulario = chamada(fetchFalso).init?.body as FormData;
+    expect([...formulario.keys()]).toEqual(["sessaoId", "tipo", "frente"]);
+    expect(formulario.get("verso")).toBeNull();
   });
 });
 

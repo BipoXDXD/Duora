@@ -6,6 +6,7 @@ import { ErroHttp, requisitarHttp } from "./http";
 
 export type ModoDaVerificacao = "aws" | "falso";
 export type Finalidade = "SELFIE" | "DOCUMENTO";
+export type TipoDeDocumento = "PASSAPORTE" | "IDENTIDADE";
 
 /** ANALISE: o documento já ficou em dúvida, e a página não reabre o envio. */
 export interface SituacaoDaVerificacao {
@@ -238,11 +239,19 @@ export async function concluirSelfie(sessaoId: string): Promise<Desfecho> {
 }
 
 /** Os nomes de arquivo fixos evitam mandar ao servidor o nome da foto no aparelho. */
-export async function enviarDocumento(envio: { sessaoId: string; frente: Blob; verso: Blob }): Promise<Desfecho> {
+export async function enviarDocumento(envio: {
+  sessaoId: string;
+  tipo: TipoDeDocumento;
+  frente: Blob;
+  verso?: Blob;
+}): Promise<Desfecho> {
   const formulario = new FormData();
   formulario.append("sessaoId", envio.sessaoId);
+  formulario.append("tipo", envio.tipo);
   formulario.append("frente", envio.frente, "frente");
-  formulario.append("verso", envio.verso, "verso");
+  if (envio.tipo === "IDENTIDADE" && envio.verso !== undefined) {
+    formulario.append("verso", envio.verso, "verso");
+  }
   const resposta = await requisitarHttp("POST", "/conta/verificacao/documento", { formulario });
   const desfecho = lerDesfecho(resposta.dados);
   if (desfecho === null) {
