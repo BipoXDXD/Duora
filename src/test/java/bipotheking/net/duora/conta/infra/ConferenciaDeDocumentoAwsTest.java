@@ -62,9 +62,9 @@ class ConferenciaDeDocumentoAwsTest {
   private static final String FRENTE = "frente-de-teste";
   private static final String VERSO = "verso-de-teste";
   private static final String SELFIE = "selfie-de-teste";
-  private static final String NASCIMENTO = "10/05/1990";
+  private static final String NASCIMENTO = "25/05/1990";
   private static final ZoneId FUSO = ZoneId.of("America/Sao_Paulo");
-  private static final LocalDate DATA = LocalDate.of(1990, 5, 10);
+  private static final LocalDate DATA = LocalDate.of(1990, 5, 25);
 
   private static final String MRZ_TD3 =
       "P<UTOERIKSSON<<ANNA<MARIA<<<<<<<<<<<<<<<<<<<\n"
@@ -177,14 +177,14 @@ class ConferenciaDeDocumentoAwsTest {
         .respondendoNascimentoId(
             FRENTE,
             NASCIMENTO,
-            "1990-05-10T00:00:00",
+            "1990-05-25T00:00:00",
             ConferenciaDeDocumentoAws.CONFIANCA_MINIMA - 0.1f)
-        .respondendo(FRENTE, "11/06/1991", 95f);
+        .respondendo(FRENTE, "21/06/1991", 95f);
     rekognition.comparando(95f);
 
     ResultadoDoDocumento resultado = conferir();
 
-    assertThat(resultado.datasDeNascimento()).containsExactly(LocalDate.of(1991, 6, 11));
+    assertThat(resultado.datasDeNascimento()).containsExactly(LocalDate.of(1991, 6, 21));
     assertThat(textract.pedidos()).hasSize(1);
   }
 
@@ -390,15 +390,17 @@ class ConferenciaDeDocumentoAwsTest {
 
   static Stream<Arguments> datasLegiveis() {
     return Stream.of(
-        Arguments.of("10/05/1990", List.of(DATA)),
-        Arguments.of(" 10/05/1990 ", List.of(DATA)),
-        Arguments.of("10.05.1990", List.of(DATA)),
-        Arguments.of("10-05-1990", List.of(DATA)),
-        Arguments.of("1990-05-10", List.of(DATA)),
-        Arguments.of("10 MAI 1990", List.of(DATA)),
+        Arguments.of("25/05/1990", List.of(DATA)),
+        Arguments.of(" 25/05/1990 ", List.of(DATA)),
+        Arguments.of("25.05.1990", List.of(DATA)),
+        Arguments.of("25-05-1990", List.of(DATA)),
+        Arguments.of("1990-05-25", List.of(DATA)),
+        Arguments.of("25 MAI 1990", List.of(DATA)),
+        Arguments.of("10/05/1990", List.of(LocalDate.of(1990, 5, 10), LocalDate.of(1990, 10, 5))),
         Arguments.of("04/05/1990", List.of(LocalDate.of(1990, 5, 4), LocalDate.of(1990, 4, 5))),
         Arguments.of("29/02/2000", List.of(LocalDate.of(2000, 2, 29))),
-        Arguments.of("01/12/1975", List.of(LocalDate.of(1975, 12, 1))));
+        Arguments.of("10/13/1990", List.of(LocalDate.of(1990, 10, 13))),
+        Arguments.of("25/12/1975", List.of(LocalDate.of(1975, 12, 25))));
   }
 
   @ParameterizedTest
@@ -409,7 +411,7 @@ class ConferenciaDeDocumentoAwsTest {
         "10/05/90",
         "31/02/1990",
         "29/02/1999",
-        "10/13/1990",
+        "13/13/1990",
         "10/05/1990 SP"
       })
   void dataForaDoFormatoNaoReconhece(String texto) {
@@ -444,7 +446,7 @@ class ConferenciaDeDocumentoAwsTest {
 
   @Test
   void usaARespostaDeMaiorConfiancaNoFallbackQueries() {
-    textract.respondendo(FRENTE, "11/06/1991", 85f).respondendo(FRENTE, NASCIMENTO, 98f);
+    textract.respondendo(FRENTE, "21/06/1991", 85f).respondendo(FRENTE, NASCIMENTO, 98f);
 
     assertThat(conferir().dataDeNascimento()).contains(DATA);
   }
