@@ -84,7 +84,7 @@ Cleanup runs daily at 03:30 (São Paulo time). Items tied to a pending report do
 
 - **Voice clip:** your device keeps only the last 60 seconds of the audio it receives, in RAM, and sends that excerpt only with a report and the consent box checked (within 10 minutes). The audio stays in an area restricted to moderation (participants have no access) for up to 30 days after the report is resolved.
 - **Report evidence:** reported messages, context, and photos are copied for restricted review and removed within 30 days after the report is resolved.
-- **Child abuse:** before publishing photos, we compare only their mathematical summary (hash) against an international child abuse database, without sending the image, and immediately isolate any identified material, preserved only until confirmation and reporting to the authorities and erased after the protocol.
+- **Child abuse:** material suspected of child exploitation or abuse — identified through a report, human review, or by comparing only the mathematical summary (hash) of sent images, without sending the image — is isolated immediately. It's preserved only until confirmed and reported to the authorities, and erased right after we get the report's reference number.
 
 ## Access records and limits
 

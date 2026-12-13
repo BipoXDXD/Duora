@@ -8,22 +8,6 @@ export type EstadoConta = "PENDENTE" | "AGUARDANDO_VERIFICACAO" | "ATIVA" | "SUS
 
 export type OrigemCasoAbuso = "CLOUDFLARE" | "ADMIN" | "DENUNCIA" | "HASH_CSAM";
 
-const ROTULOS_ORIGEM_CASO: Record<OrigemCasoAbuso, string> = {
-  HASH_CSAM: "Detecção automática (hash)",
-  ADMIN: "ADMIN",
-  CLOUDFLARE: "CLOUDFLARE",
-  DENUNCIA: "DENUNCIA",
-};
-
-export function rotuloOrigemCaso(origem: OrigemCasoAbuso): string {
-  return ROTULOS_ORIGEM_CASO[origem];
-}
-
-export function classificacaoDoCaso(classificacao?: string | null): string | null {
-  const limpa = classificacao?.trim();
-  return limpa !== undefined && limpa !== "" ? limpa : null;
-}
-
 export interface EuAdmin {
   admin: boolean;
 }

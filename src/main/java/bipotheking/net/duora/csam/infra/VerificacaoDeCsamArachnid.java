@@ -9,6 +9,7 @@ import io.micrometer.core.instrument.Meter.MeterProvider;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.io.IOException;
 import java.net.URI;
+import java.net.http.HttpClient;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.List;
@@ -73,7 +74,10 @@ final class VerificacaoDeCsamArachnid implements VerificacaoDeCsam {
             .withConnectTimeout(config.timeoutConexao())
             .withReadTimeout(config.timeoutLeitura());
     return new VerificacaoDeCsamArachnid(
-        builder.requestFactory(ClientHttpRequestFactoryBuilder.jdk().build(timeouts)),
+        builder.requestFactory(
+            ClientHttpRequestFactoryBuilder.jdk()
+                .withHttpClientCustomizer(http -> http.followRedirects(HttpClient.Redirect.NEVER))
+                .build(timeouts)),
         config,
         new HashPdq(),
         metricas);
@@ -160,7 +164,10 @@ final class VerificacaoDeCsamArachnid implements VerificacaoDeCsam {
   }
 
   private static URI endpointPdq(String urlBase) {
-    String base = urlBase.endsWith("/") ? urlBase.substring(0, urlBase.length() - 1) : urlBase;
+    String base = urlBase.trim();
+    while (base.endsWith("/")) {
+      base = base.substring(0, base.length() - 1);
+    }
     return URI.create(base + "/v1/pdq");
   }
 

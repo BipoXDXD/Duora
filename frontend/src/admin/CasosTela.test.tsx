@@ -92,9 +92,34 @@ describe("CasosTela", () => {
     render(<CasosTela />);
 
     expect(await screen.findByText("Origem: Detecção automática (hash)")).toBeInTheDocument();
-    expect(screen.getByText("Classificação: csam")).toBeInTheDocument();
+    expect(screen.getByText("Classificação: CSAM (material conhecido)")).toBeInTheDocument();
 
     const opcoes = Array.from(screen.getByLabelText<HTMLSelectElement>("Origem do sinal").options).map((o) => o.value);
     expect(opcoes).toEqual(["ADMIN", "CLOUDFLARE", "DENUNCIA"]);
+  });
+
+  it("naoExibeClassificacaoQuandoAusente", async () => {
+    stubarFetchAdmin({
+      "/api/admin/casos?pagina=0": {
+        corpo: [
+          {
+            id: "caso-manual",
+            imagemId: "img-manual",
+            origem: "DENUNCIA",
+            contaSuspeita: "conta-3",
+            denunciaId: "den-3",
+            protocolo: null,
+            reportadoEm: null,
+            materialApagadoEm: null,
+            criadoEm: "2026-12-12T00:00:00Z",
+          },
+        ],
+      },
+    });
+
+    render(<CasosTela />);
+
+    expect(await screen.findByText("Origem: Denúncia")).toBeInTheDocument();
+    expect(screen.queryByText(/Classificação:/)).not.toBeInTheDocument();
   });
 });

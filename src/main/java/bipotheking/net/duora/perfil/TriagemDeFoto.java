@@ -65,7 +65,7 @@ class TriagemDeFoto {
   FotoTriada triar(byte[] arquivo) {
     ImagemProcessada imagem = processador.processar(new ByteArrayInputStream(arquivo));
     try {
-      return switch (avaliarCsam(imagem)) {
+      return switch (VerificacaoDeCsam.avaliarSeguro(verificacaoDeCsam, imagem.paraModeracao())) {
         case VerificacaoDeCsam.Resultado.Correspondencia(String classificacao) ->
             new FotoTriada.CsamDetectado(imagem, classificacao);
         case VerificacaoDeCsam.Resultado.Indisponivel _ ->
@@ -76,17 +76,6 @@ class TriagemDeFoto {
     } catch (RuntimeException erro) {
       imagem.close();
       throw erro;
-    }
-  }
-
-  private VerificacaoDeCsam.Resultado avaliarCsam(ImagemProcessada imagem) {
-    try {
-      return verificacaoDeCsam.avaliar(imagem.paraModeracao());
-    } catch (RuntimeException erro) {
-      LOG.warn(
-          "A verificação CSAM de uma foto falhou ({}): envio recusado",
-          erro.getClass().getSimpleName());
-      return new VerificacaoDeCsam.Resultado.Indisponivel();
     }
   }
 

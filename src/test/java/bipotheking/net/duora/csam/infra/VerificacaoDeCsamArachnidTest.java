@@ -185,6 +185,20 @@ class VerificacaoDeCsamArachnidTest {
   }
 
   @Test
+  void redirecionamentoHttpNaoESeguidoERetornaIndisponivel() {
+    responderAutoLimpa = false;
+    statusResposta = 302;
+    jsonResposta = "";
+    VerificacaoDeCsamArachnid cliente = cliente(false, Duration.ofSeconds(2));
+
+    Resultado resultado = cliente.avaliar(jpegValido);
+
+    assertThat(resultado).isEqualTo(new Resultado.Indisponivel());
+    assertThat(chamadas.get()).isEqualTo(1);
+    assertThat(contador("indisponivel")).isEqualTo(1.0);
+  }
+
+  @Test
   void jsonInvalidoRetornaIndisponivel() {
     statusResposta = 200;
     jsonResposta = "{json-quebrado";
@@ -322,6 +336,9 @@ class VerificacaoDeCsamArachnidTest {
       }
 
       troca.getResponseHeaders().add("Content-Type", "application/json");
+      if (statusResposta == 302) {
+        troca.getResponseHeaders().add("Location", "/outro-destino");
+      }
       troca.sendResponseHeaders(statusResposta, respostaBytes.length);
       troca.getResponseBody().write(respostaBytes);
     }

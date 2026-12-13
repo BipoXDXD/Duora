@@ -167,6 +167,26 @@ class EnvioDeFotoCsamTest extends BancoDeTeste {
     verifyNoInteractions(respostaACsam);
   }
 
+  @Test
+  void falhaAoPreservarEvidenciaAindaSuspendeContaEmContingencia() {
+    ContaId conta = contas.criarAtiva().id();
+    ModeracaoDeImagem moderacao = mock(ModeracaoDeImagem.class);
+    RespostaACsam respostaACsam = mock(RespostaACsam.class);
+    org.mockito.Mockito.doThrow(new IllegalStateException("disco cheio"))
+        .when(respostaACsam)
+        .registrar(any(), any(), any());
+    FotosDoPerfil servico =
+        fotosCom(_ -> new Resultado.Correspondencia("csam"), moderacao, respostaACsam);
+
+    assertThatThrownBy(() -> servico.enviar(conta, retrato, null))
+        .isInstanceOfSatisfying(
+            ErroDeNegocio.class,
+            erro -> assertThat(erro.codigo()).isEqualTo(CodigoSessao.CONTA_INDISPONIVEL));
+
+    verify(respostaACsam).suspenderPorFalha(conta.valor());
+    verifyNoInteractions(moderacao);
+  }
+
   private FotosDoPerfil fotosCom(
       VerificacaoDeCsam verificacaoDeCsam,
       ModeracaoDeImagem moderacao,

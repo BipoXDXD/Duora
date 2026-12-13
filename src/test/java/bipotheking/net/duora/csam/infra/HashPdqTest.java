@@ -70,7 +70,9 @@ class HashPdqTest {
             rotacionar180(original),
             rotacionar270(original),
             espelharHorizontal(original),
-            espelharVertical(original));
+            espelharVertical(original),
+            transpor(original),
+            antitranspor(original));
 
     for (int i = 0; i < variantes.size(); i++) {
       Path arquivoVariante = temporarios.resolve("variante-" + i + ".jpg");
@@ -94,6 +96,28 @@ class HashPdqTest {
     assertThatThrownBy(() -> hashPdq.gerarHashes(inexistente)).isInstanceOf(IOException.class);
     assertThatThrownBy(() -> hashPdq.gerarHashes(vazio)).isInstanceOf(IOException.class);
     assertThatThrownBy(() -> hashPdq.gerarHashes(corrompido)).isInstanceOf(IOException.class);
+  }
+
+  @Test
+  void vetorDouradoIndependenteBateComBase64Oficial() throws IOException {
+    BufferedImage imagem = new BufferedImage(128, 128, BufferedImage.TYPE_INT_RGB);
+    for (int y = 0; y < 128; y++) {
+      int by = y / 8;
+      for (int x = 0; x < 128; x++) {
+        int bx = x / 8;
+        int m = (bx * 73 + by * 151 + bx * by * 37 + bx * bx * 19) & 0xFF;
+        int r = (m * 193 + 31) & 0xFF;
+        int g = (m * 127 + bx * 17) & 0xFF;
+        int b = (m * 89 + by * 23) & 0xFF;
+        imagem.setRGB(x, y, (r << 16) | (g << 8) | b);
+      }
+    }
+    Path png = temporarios.resolve("vetor-dourado.png");
+    ImageIO.write(imagem, "png", png.toFile());
+
+    List<String> hashes = hashPdq.gerarHashes(png);
+
+    assertThat(hashes.getFirst()).isEqualTo("//+gW6SSuQyV2Otp4YTUEKDM53q1lJBQ8AXKldm/kcc=");
   }
 
   /**
@@ -174,6 +198,30 @@ class HashPdqTest {
     for (int y = 0; y < h; y++) {
       for (int x = 0; x < w; x++) {
         destino.setRGB(x, h - 1 - y, origem.getRGB(x, y));
+      }
+    }
+    return destino;
+  }
+
+  private static BufferedImage transpor(BufferedImage origem) {
+    int w = origem.getWidth();
+    int h = origem.getHeight();
+    BufferedImage destino = new BufferedImage(h, w, BufferedImage.TYPE_INT_RGB);
+    for (int y = 0; y < h; y++) {
+      for (int x = 0; x < w; x++) {
+        destino.setRGB(y, x, origem.getRGB(x, y));
+      }
+    }
+    return destino;
+  }
+
+  private static BufferedImage antitranspor(BufferedImage origem) {
+    int w = origem.getWidth();
+    int h = origem.getHeight();
+    BufferedImage destino = new BufferedImage(h, w, BufferedImage.TYPE_INT_RGB);
+    for (int y = 0; y < h; y++) {
+      for (int x = 0; x < w; x++) {
+        destino.setRGB(h - 1 - y, w - 1 - x, origem.getRGB(x, y));
       }
     }
     return destino;

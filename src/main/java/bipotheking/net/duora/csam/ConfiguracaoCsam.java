@@ -25,10 +25,16 @@ public record ConfiguracaoCsam(
   }
 
   public ConfiguracaoCsam {
-    if (timeoutConexao.isNegative() || timeoutConexao.isZero()) {
+    if (provedor == null) {
+      throw new IllegalArgumentException("duora.imagens.csam.provedor é obrigatório");
+    }
+    if (urlBase == null) {
+      throw new IllegalArgumentException("duora.imagens.csam.url-base é obrigatório");
+    }
+    if (timeoutConexao == null || timeoutConexao.isNegative() || timeoutConexao.isZero()) {
       throw new IllegalArgumentException("duora.imagens.csam.timeout-conexao precisa ser positivo");
     }
-    if (timeoutLeitura.isNegative() || timeoutLeitura.isZero()) {
+    if (timeoutLeitura == null || timeoutLeitura.isNegative() || timeoutLeitura.isZero()) {
       throw new IllegalArgumentException("duora.imagens.csam.timeout-leitura precisa ser positivo");
     }
   }

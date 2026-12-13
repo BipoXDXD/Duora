@@ -187,7 +187,7 @@ class CasoDeAbusoInfantilIT extends ContaE2eBase {
         .click();
     assertThat(painel.titulo("Caso de abuso infantil")).isVisible();
     assertThat(painel.page().locator("body")).containsText("Detecção automática (hash)");
-    assertThat(painel.page().locator("body")).containsText("csam");
+    assertThat(painel.page().locator("body")).containsText("CSAM (material conhecido)");
 
     painel
         .page()

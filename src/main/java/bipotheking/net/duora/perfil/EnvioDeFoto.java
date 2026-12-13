@@ -116,7 +116,7 @@ class EnvioDeFoto {
         transacao,
         relogio,
         contaIndisponivel,
-        supplierDireto(respostaACsam));
+        RespostaACsam.direto(respostaACsam));
   }
 
   @Autowired
@@ -139,7 +139,7 @@ class EnvioDeFoto {
         transacao,
         relogio,
         contaIndisponivel,
-        supplierDe(respostaACsam));
+        RespostaACsam.resolvedor(respostaACsam));
   }
 
   private EnvioDeFoto(
@@ -168,23 +168,6 @@ class EnvioDeFoto {
     this.respostaACsam = Objects.requireNonNull(respostaACsam);
   }
 
-  private static Supplier<RespostaACsam> supplierDireto(RespostaACsam respostaACsam) {
-    RespostaACsam validada = Objects.requireNonNull(respostaACsam, "respostaACsam");
-    return () -> validada;
-  }
-
-  private static Supplier<RespostaACsam> supplierDe(ObjectProvider<RespostaACsam> provedor) {
-    ObjectProvider<RespostaACsam> validado = Objects.requireNonNull(provedor, "respostaACsam");
-    // Resolvido sob demanda para permitir boot isolado dos módulos e evitar ciclos de singletons.
-    return () ->
-        validado
-            .orderedStream()
-            .findFirst()
-            .orElseThrow(() ->
-                new IllegalStateException(
-                    "RespostaACsam indisponível para registrar correspondência CSAM"));
-  }
-
   /**
    * Tria e grava a foto. A triagem roda fora da transação; {@code aoGravar} roda dentro dela, com a
    * resposta, depois de tudo gravado (a idempotência conclui a reserva ali).
@@ -197,7 +180,7 @@ class EnvioDeFoto {
     try (FotoTriada triada = triagem.triar(arquivo)) {
       return switch (triada) {
         case FotoTriada.CsamDetectado(ImagemProcessada imagem, String classificacao) -> {
-          respostaACsam.get().registrar(conta.valor(), imagem, classificacao);
+          RespostaACsam.registrarOuSuspender(respostaACsam, conta.valor(), imagem, classificacao);
           throw contaIndisponivel.erro(conta, EstadoConta.SUSPENSA);
         }
         case FotoTriada.Aceita(ImagemProcessada imagem, boolean liberada) ->

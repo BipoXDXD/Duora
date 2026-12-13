@@ -91,6 +91,6 @@ describe("CasoTela", () => {
 
     expect(await screen.findByText("Origem: Detecção automática (hash)")).toBeInTheDocument();
     expect(screen.getByText("Classificação")).toBeInTheDocument();
-    expect(screen.getByText("harmful-abusive-material")).toBeInTheDocument();
+    expect(screen.getByText("Material abusivo/prejudicial")).toBeInTheDocument();
   });
 });

@@ -1,4 +1,17 @@
-import type { Severidade } from "./api";
+import type { OrigemCasoAbuso, Severidade } from "./api";
+
+const ROTULOS_ORIGEM_CASO: Record<OrigemCasoAbuso, string> = {
+  HASH_CSAM: "Detecção automática (hash)",
+  ADMIN: "Manual (admin)",
+  CLOUDFLARE: "Cloudflare",
+  DENUNCIA: "Denúncia",
+};
+
+const ROTULOS_CLASSIFICACAO_CASO: Record<string, string> = {
+  csam: "CSAM (material conhecido)",
+  "harmful-abusive-material": "Material abusivo/prejudicial",
+  test: "Sinal de teste",
+};
 
 const ROTULOS_MOTIVO: Record<string, string> = {
   PARECE_MENOR: "Parece menor de idade",
@@ -51,6 +64,18 @@ export function rotuloAcao(tipo: string): string {
 
 export function rotuloSituacao(situacao: string): string {
   return ROTULOS_SITUACAO[situacao] ?? situacao;
+}
+
+export function rotuloOrigemCaso(origem: OrigemCasoAbuso): string {
+  return ROTULOS_ORIGEM_CASO[origem];
+}
+
+export function classificacaoDoCaso(classificacao?: string | null): string | null {
+  const limpa = classificacao?.trim();
+  if (limpa === undefined || limpa === "") {
+    return null;
+  }
+  return ROTULOS_CLASSIFICACAO_CASO[limpa] ?? limpa;
 }
 
 export function horasDesde(iso: string, agoraMs = Date.now()): number {

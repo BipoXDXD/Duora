@@ -14,15 +14,13 @@ import {
 import { LINK_DE_SAIDA, TITULO_DE_SECAO } from "../componentes/estilosDaCasca";
 import {
   apagarMaterialCasoAdmin,
-  classificacaoDoCaso,
   obterCasoAdmin,
   obterPacoteCasoAdmin,
   registrarReporteCasoAdmin,
-  rotuloOrigemCaso,
   urlImagemCasoAdmin,
 } from "./api";
 import { DialogoDeDecisao } from "./DialogoDeDecisao";
-import { formatarDataHora } from "./formatacao";
+import { classificacaoDoCaso, formatarDataHora, rotuloOrigemCaso } from "./formatacao";
 import { AdminLink, useAdminParametroId } from "./navegacao";
 import { EstadoDeCarregamento, EstadoDeErro, SeloDeSeveridade } from "./ui";
 import { useConsultaAdmin } from "./useConsultaAdmin";

@@ -11,13 +11,14 @@ import {
   TITULO_DA_CASCA,
 } from "../componentes/estilos";
 import { TITULO_DE_SECAO } from "../componentes/estilosDaCasca";
-import { abrirCasoAdmin, classificacaoDoCaso, listarCasosAdmin, rotuloOrigemCaso, type OrigemCasoAbuso } from "./api";
-import { formatarDataHora } from "./formatacao";
+import { abrirCasoAdmin, listarCasosAdmin, type OrigemCasoAbuso } from "./api";
+import { classificacaoDoCaso, formatarDataHora, rotuloOrigemCaso } from "./formatacao";
 import { AdminLink, useAdminNavegar } from "./navegacao";
 import { EstadoDeCarregamento, EstadoDeErro, EstadoVazio, PaginacaoDaFila, SeloDeSeveridade } from "./ui";
 import { useConsultaAdmin } from "./useConsultaAdmin";
 
 const TAMANHO_ESPERADO_PAGINA = 20;
+type OrigemManual = Exclude<OrigemCasoAbuso, "HASH_CSAM">;
 
 export function CasosTela(): ReactElement {
   const navegar = useAdminNavegar();
@@ -27,7 +28,7 @@ export function CasosTela(): ReactElement {
   const casos = dados ?? [];
 
   const [imagemId, definirImagemId] = useState("");
-  const [origem, definirOrigem] = useState<OrigemCasoAbuso>("ADMIN");
+  const [origem, definirOrigem] = useState<OrigemManual>("ADMIN");
   const [contaSuspeita, definirContaSuspeita] = useState("");
   const [abrindo, definirAbrindo] = useState(false);
   const [erroAbertura, definirErroAbertura] = useState<string | null>(null);
@@ -35,11 +36,15 @@ export function CasosTela(): ReactElement {
   const idImagem = useId();
   const idOrigem = useId();
   const idConta = useId();
+  const idErro = useId();
 
   async function abrirManualmente(evento: SubmitEvent<HTMLFormElement>): Promise<void> {
     evento.preventDefault();
+    if (abrindo) {
+      return;
+    }
     const img = imagemId.trim();
-    if (img === "" || abrindo) {
+    if (img === "") {
       definirErroAbertura("Informe o UUID da imagem.");
       return;
     }
@@ -147,10 +152,15 @@ export function CasosTela(): ReactElement {
             id={idImagem}
             type="text"
             value={imagemId}
+            aria-invalid={erroAbertura !== null ? true : undefined}
+            aria-describedby={erroAbertura !== null ? idErro : undefined}
             className={ENTRADA_DE_TEXTO}
             placeholder="UUID da imagem"
             onChange={(evento) => {
               definirImagemId(evento.target.value);
+              if (erroAbertura !== null) {
+                definirErroAbertura(null);
+              }
             }}
           />
         </div>
@@ -163,12 +173,12 @@ export function CasosTela(): ReactElement {
             value={origem}
             className={ENTRADA_DE_TEXTO}
             onChange={(evento) => {
-              definirOrigem(evento.target.value as OrigemCasoAbuso);
+              definirOrigem(evento.target.value as OrigemManual);
             }}
           >
-            <option value="ADMIN">ADMIN</option>
-            <option value="CLOUDFLARE">CLOUDFLARE</option>
-            <option value="DENUNCIA">DENUNCIA</option>
+            <option value="ADMIN">{rotuloOrigemCaso("ADMIN")}</option>
+            <option value="CLOUDFLARE">{rotuloOrigemCaso("CLOUDFLARE")}</option>
+            <option value="DENUNCIA">{rotuloOrigemCaso("DENUNCIA")}</option>
           </select>
         </div>
         <div className={CAMPO}>
@@ -187,7 +197,7 @@ export function CasosTela(): ReactElement {
           />
         </div>
         {erroAbertura !== null && (
-          <p role="alert" className={ERRO_DE_CAMPO}>
+          <p id={idErro} role="alert" className={ERRO_DE_CAMPO}>
             {erroAbertura}
           </p>
         )}

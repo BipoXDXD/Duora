@@ -146,7 +146,7 @@ public class ImagensDoEncontro {
         transacao,
         verificacaoDeCsam,
         contaIndisponivel,
-        supplierDireto(respostaACsam));
+        RespostaACsam.direto(respostaACsam));
   }
 
   @Autowired
@@ -183,7 +183,7 @@ public class ImagensDoEncontro {
         transacao,
         verificacaoDeCsam,
         contaIndisponivel,
-        supplierDe(respostaACsam));
+        RespostaACsam.resolvedor(respostaACsam));
   }
 
   private ImagensDoEncontro(
@@ -226,33 +226,16 @@ public class ImagensDoEncontro {
     this.transacaoAParte.setReadOnly(true);
   }
 
-  private static Supplier<RespostaACsam> supplierDireto(RespostaACsam respostaACsam) {
-    RespostaACsam validada = Objects.requireNonNull(respostaACsam, "respostaACsam");
-    return () -> validada;
-  }
-
-  private static Supplier<RespostaACsam> supplierDe(ObjectProvider<RespostaACsam> provedor) {
-    ObjectProvider<RespostaACsam> validado = Objects.requireNonNull(provedor, "respostaACsam");
-    // Resolvido sob demanda para evitar ciclo na construção de singletons (CasosDeAbusoInfantil
-    // -> ConteudoDenunciadoDoEncontro -> ImagensDoEncontro) e permitir boot isolado nos testes.
-    return () ->
-        validado
-            .orderedStream()
-            .findFirst()
-            .orElseThrow(() ->
-                new IllegalStateException(
-                    "RespostaACsam indisponível para registrar correspondência CSAM"));
-  }
-
   public MensagemVisao enviar(SessaoAtiva sessao, byte[] arquivo) {
     Objects.requireNonNull(sessao);
     Objects.requireNonNull(arquivo);
     exigirHabilitadasAntesDoProcessamento(sessao);
     limiteDeTaxa.consumir(REGRA_LIMITE, sessao.conta().valor().toString());
     try (ImagemProcessada processada = processador.processar(new ByteArrayInputStream(arquivo))) {
-      switch (avaliarCsam(processada)) {
+      switch (VerificacaoDeCsam.avaliarSeguro(verificacaoDeCsam, processada.paraModeracao())) {
         case VerificacaoDeCsam.Resultado.Correspondencia(String classificacao) -> {
-          respostaACsam.get().registrar(sessao.conta().valor(), processada, classificacao);
+          RespostaACsam.registrarOuSuspender(
+              respostaACsam, sessao.conta().valor(), processada, classificacao);
           throw contaIndisponivel.erro(sessao.conta(), EstadoConta.SUSPENSA);
         }
         case VerificacaoDeCsam.Resultado.Indisponivel _ ->
@@ -276,17 +259,6 @@ public class ImagensDoEncontro {
         LOG.error("O armazém de imagens não guardou a imagem do encontro", erro);
         throw new ErroDeNegocio(CodigoWeb.PROCESSAMENTO_INDISPONIVEL, MENSAGEM_INDISPONIVEL);
       }
-    }
-  }
-
-  private VerificacaoDeCsam.Resultado avaliarCsam(ImagemProcessada processada) {
-    try {
-      return verificacaoDeCsam.avaliar(processada.paraModeracao());
-    } catch (RuntimeException erro) {
-      LOG.warn(
-          "Verificação CSAM falhou ao avaliar imagem do encontro ({})",
-          erro.getClass().getSimpleName());
-      return new VerificacaoDeCsam.Resultado.Indisponivel();
     }
   }
 

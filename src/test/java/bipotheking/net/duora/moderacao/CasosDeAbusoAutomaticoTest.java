@@ -184,6 +184,20 @@ class CasosDeAbusoAutomaticoTest extends BancoDeTeste {
         .isEqualTo(EstadoConta.ATIVA.name());
   }
 
+  @Test
+  void aberturaManualRejeitaOrigemHashCsam() {
+    ContaDeTeste admin = contas.criarAdmin("Chefe+filtro@Real.Example", "Admin");
+
+    org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+            casos.abrir(
+                admin.id(),
+                UUID.randomUUID(),
+                OrigemCasoAbuso.HASH_CSAM,
+                Optional.empty(),
+                Optional.empty()))
+        .isInstanceOf(IllegalArgumentException.class);
+  }
+
   private ImagemProcessada processarRetrato() {
     return processador.processar(
         new ByteArrayInputStream(FotosDeTeste.fixture(FotosDeTeste.RETRATO)));

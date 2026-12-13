@@ -91,6 +91,11 @@ class GuardaCsamTest {
       strings = {
         "http://shield.projectarachnid.com",
         "http://192.168.1.10:8080",
+        "https://127.0.0.1:8080",
+        "https://169.254.169.254",
+        "https://shield.projectarachnid.com/outro",
+        "https://shield.projectarachnid.com?q=1",
+        "https://user:pass@shield.projectarachnid.com",
         "ftp://shield.projectarachnid.com",
         "https://",
         "nao-eh-url",
@@ -112,7 +117,8 @@ class GuardaCsamTest {
   }
 
   @ParameterizedTest
-  @ValueSource(strings = {"", "   ", "${CSAM_USUARIO_FALTANDO}", "user\n", "user\r", "user\0"})
+  @ValueSource(
+      strings = {"", "   ", "${CSAM_USUARIO_FALTANDO}", "user:pass", "user\n", "user\r", "user\0"})
   void rejeitaUsuarioInvalidoSemExporValor(String usuario) {
     ConfiguracaoCsam config =
         new ConfiguracaoCsam(
@@ -179,6 +185,55 @@ class GuardaCsamTest {
     if (!trecho.isEmpty()) {
       afirmacao.hasMessageNotContaining(trecho);
     }
+  }
+
+  @Test
+  void producaoExigeHostOficialHttpsEVetaFlagDeTeste() {
+    ConfiguracaoCsam oficial =
+        new ConfiguracaoCsam(
+            Provedor.ARACHNID,
+            "https://shield.projectarachnid.com",
+            "duora",
+            "segredo-valido",
+            Duration.ofSeconds(3),
+            Duration.ofSeconds(5),
+            false);
+    GuardaCsam.validar(oficial, true);
+
+    ConfiguracaoCsam httpLocal =
+        new ConfiguracaoCsam(
+            Provedor.ARACHNID,
+            "http://127.0.0.1:8080",
+            "duora",
+            "segredo-valido",
+            Duration.ofSeconds(3),
+            Duration.ofSeconds(5),
+            false);
+    ConfiguracaoCsam hostEstranho =
+        new ConfiguracaoCsam(
+            Provedor.ARACHNID,
+            "https://outro.exemplo",
+            "duora",
+            "segredo-valido",
+            Duration.ofSeconds(3),
+            Duration.ofSeconds(5),
+            false);
+    ConfiguracaoCsam comFlagTeste =
+        new ConfiguracaoCsam(
+            Provedor.ARACHNID,
+            "https://shield.projectarachnid.com",
+            "duora",
+            "segredo-valido",
+            Duration.ofSeconds(3),
+            Duration.ofSeconds(5),
+            true);
+
+    assertThatThrownBy(() -> GuardaCsam.validar(httpLocal, true))
+        .isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(() -> GuardaCsam.validar(hostEstranho, true))
+        .isInstanceOf(IllegalStateException.class);
+    assertThatThrownBy(() -> GuardaCsam.validar(comFlagTeste, true))
+        .isInstanceOf(IllegalStateException.class);
   }
 
   @Configuration(proxyBeanMethods = false)
