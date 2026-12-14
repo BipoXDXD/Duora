@@ -21,11 +21,13 @@ fi
 
 if command -v sha256sum > /dev/null; then
   impressao=$(sha256sum "$lock" | cut -d ' ' -f 1)
+  workspace_hash=$(printf '%s' "${GITHUB_WORKSPACE:-$PWD}" | sha256sum | cut -c 1-12)
 else
   impressao=$(shasum -a 256 "$lock" | cut -d ' ' -f 1)
+  workspace_hash=$(printf '%s' "${GITHUB_WORKSPACE:-$PWD}" | shasum -a 256 | cut -c 1-12)
 fi
 
 {
-  echo "chave-node=node-$node-pnpm-$pnpm"
+  echo "chave-node=node-$node-pnpm-$pnpm-$workspace_hash"
   echo "chave-store=pnpm-store-$impressao"
 } >> "$GITHUB_OUTPUT"
