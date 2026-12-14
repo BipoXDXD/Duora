@@ -136,4 +136,17 @@ class CriterioDeSucessoTest {
     assertThat(semDenominadores.resultado()).isEqualTo(Resultado.NAO_VALIDADO);
     assertThat(semDenominadores.alertas()).isEmpty();
   }
+
+  @Test
+  void alertasRefletemLimiaresCustomizados() {
+    LimiaresDoCriterio customizados = new LimiaresDoCriterio(4, 40, 30, 0.60, 0.30, 0.08, 0.85);
+    Totais acimaDosLimiares = new Totais(100, 10, 5, 21, 5, 4, 9, 100, 84);
+
+    Avaliacao avaliacao =
+        CriterioDeSucesso.avaliar(acimaDosLimiares, customizados, INICIO, QUATRO_SEMANAS);
+
+    assertThat(avaliacao.resultado()).isEqualTo(Resultado.VALIDADO);
+    assertThat(avaliacao.alertas())
+        .containsExactly("Denúncias confirmadas acima de 8% dos encontros", "SLA abaixo de 85%");
+  }
 }

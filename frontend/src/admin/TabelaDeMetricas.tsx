@@ -89,18 +89,18 @@ export function TabelaDeMetricas({
   });
 
   return (
-    <section aria-labelledby="titulo-tabela-metricas" className="grid gap-(--e-3)">
+    <section aria-labelledby="titulo-tabela-metricas" className="grid gap-(--e-3) min-w-0">
       <h2 id="titulo-tabela-metricas" className="m-0 font-titulo font-semibold text-[1.25rem] text-marfim">
         Detalhamento diário e taxas
       </h2>
       <div
         role="region"
-        aria-label="Detalhamento diário e taxas"
+        aria-label="Tabela rolável de detalhamento diário e taxas"
         tabIndex={0}
-        className="overflow-x-auto rounded-(--raio) border border-ceu-600 bg-noite-800 focus-visible:outline-none focus-visible:[box-shadow:var(--foco)]"
+        className="min-w-0 max-w-full overflow-x-auto rounded-(--raio) border border-ceu-600 bg-noite-800 focus-visible:[outline:2px_solid_transparent] focus-visible:[outline-offset:2px] focus-visible:[box-shadow:var(--foco)] forced-colors:border-[CanvasText] focus-visible:forced-colors:outline-[Highlight]"
       >
         <table className="w-full border-collapse text-left text-[0.875rem]">
-          <thead className="bg-noite-950 text-texto-3 border-b border-ceu-600">
+          <thead className="bg-noite-950 text-texto-3 border-b border-ceu-600 forced-colors:border-[CanvasText]">
             <tr>
               <th scope="col" className="p-(--e-3) font-semibold whitespace-nowrap">
                 Dia
@@ -142,8 +142,10 @@ export function TabelaDeMetricas({
               <tr
                 key={linha.chave}
                 className={[
-                  "border-b border-ceu-600/60",
-                  linha.destaque === "hoje" ? "bg-noite-700/60 text-marfim" : "text-texto-2",
+                  "border-b border-ceu-600/60 forced-colors:border-[CanvasText]",
+                  linha.destaque === "hoje"
+                    ? "bg-noite-700/60 text-marfim forced-colors:border-y-2 forced-colors:border-[Highlight] forced-colors:font-semibold"
+                    : "text-texto-2",
                 ].join(" ")}
               >
                 <th scope="row" className="p-(--e-3) font-semibold whitespace-nowrap text-marfim">
@@ -153,7 +155,7 @@ export function TabelaDeMetricas({
               </tr>
             ))}
           </tbody>
-          <tfoot className="bg-noite-950 border-t border-ceu-600 text-marfim font-semibold">
+          <tfoot className="bg-noite-950 border-t border-ceu-600 text-marfim font-semibold forced-colors:border-[CanvasText]">
             <tr>
               <th scope="row" className="p-(--e-3) whitespace-nowrap">
                 Totais

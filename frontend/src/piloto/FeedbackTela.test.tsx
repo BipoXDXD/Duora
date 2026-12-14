@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { enviarFeedback } from "../api/feedback";
@@ -86,5 +86,44 @@ describe("FeedbackTela", () => {
     await usuario.click(screen.getByRole("button", { name: "Enviar" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Você já respondeu sobre este encontro.");
+  });
+
+  it("contadorAnunciaApenasPertoDoLimite", async () => {
+    const usuario = userEvent.setup();
+
+    render(<FeedbackTela encontroId="enc-1" />);
+
+    const campo = screen.getByLabelText("Quer contar mais?");
+    const contadorInicial = screen.getByText("0/500");
+    expect(contadorInicial).not.toHaveAttribute("aria-live");
+
+    fireEvent.change(campo, { target: { value: "a".repeat(449) } });
+    expect(screen.getByText("449/500")).not.toHaveAttribute("aria-live");
+
+    await usuario.type(campo, "b");
+    expect(screen.getByText("450/500")).toHaveAttribute("aria-live", "polite");
+  });
+
+  it("radiogroupSelecionavelPorTecladoEAltoContraste", async () => {
+    const usuario = userEvent.setup();
+
+    render(<FeedbackTela encontroId="enc-1" />);
+
+    const radioSim = screen.getByRole("radio", { name: "Sim" });
+    const radioTalvez = screen.getByRole("radio", { name: "Talvez" });
+    const rotuloSim = radioSim.closest("label");
+    const rotuloTalvez = radioTalvez.closest("label");
+
+    expect(rotuloSim?.className).toContain("forced-colors:border-[ButtonText]");
+    expect(rotuloSim?.querySelector('[aria-hidden="true"]')).not.toBeNull();
+
+    radioSim.focus();
+    await usuario.keyboard("{ArrowRight}");
+
+    expect(radioTalvez).toBeChecked();
+    expect(radioSim).not.toBeChecked();
+    expect(rotuloTalvez?.className).toContain("forced-colors:border-[Highlight]");
+    expect(rotuloTalvez?.className).toContain("forced-colors:bg-[Highlight]");
+    expect(rotuloTalvez?.className).toContain("forced-colors:text-[HighlightText]");
   });
 });

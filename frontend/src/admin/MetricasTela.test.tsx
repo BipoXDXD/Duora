@@ -99,4 +99,27 @@ describe("MetricasTela", () => {
 
     expect(urls.length).toBeGreaterThanOrEqual(3);
   });
+
+  it("botoesDePeriodoESecaoSuportamAltoContrasteESemOverflow", async () => {
+    const fetchFalso = vi.fn(() =>
+      Promise.resolve(
+        new Response(JSON.stringify(respostaMetricas()), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        }),
+      ),
+    );
+    vi.stubGlobal("fetch", fetchFalso);
+
+    const { container } = render(<MetricasTela />);
+
+    const botao7 = await screen.findByRole("button", { name: "7 dias" });
+    const botao14 = screen.getByRole("button", { name: "14 dias" });
+    expect(botao7.className).toContain("forced-colors:bg-[Highlight]");
+    expect(botao7.className).toContain("forced-colors:text-[HighlightText]");
+    expect(botao14.className).toContain("forced-colors:border-[ButtonText]");
+
+    const secao = container.querySelector("section[aria-labelledby='titulo-metricas']");
+    expect(secao?.className).toContain("min-w-0");
+  });
 });

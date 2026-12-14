@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { LayoutAdmin } from "./LayoutAdmin";
 import { ProvedorDeNavegacaoAdmin } from "./navegacao";
@@ -108,5 +109,77 @@ describe("LayoutAdmin", () => {
 
     unmount();
     expect(document.documentElement.lang).toBe("en-US");
+  });
+
+  it("skipLinkFocaConteudoPrincipalEItemAtivoSuportaAltoContraste", async () => {
+    stubarFetchAdmin({
+      "/api/admin/eu": { corpo: { admin: true } },
+    });
+
+    render(
+      <ProvedorDeNavegacaoAdmin
+        valor={{
+          caminhoAtual: "/admin",
+          Link: ({ to, children, ...resto }) => (
+            <a href={to} {...resto}>
+              {children}
+            </a>
+          ),
+          Outlet: () => null,
+          navegar: vi.fn(),
+          parametroId: () => "",
+        }}
+      >
+        <LayoutAdmin>
+          <h1>Painel carregado</h1>
+        </LayoutAdmin>
+      </ProvedorDeNavegacaoAdmin>,
+    );
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Painel carregado" })).toBeInTheDocument();
+
+    const skipLink = screen.getByRole("link", { name: "Ir para o conteúdo principal" });
+    expect(skipLink).toHaveAttribute("href", "#conteudo-admin");
+    expect(skipLink.className).toContain("forced-colors:");
+
+    const main = document.getElementById("conteudo-admin");
+    expect(main).not.toBeNull();
+    expect(main).toHaveAttribute("tabindex", "-1");
+    expect(main?.className).toContain("focus:outline-none");
+
+    const linkResumo = screen.getByRole("link", { name: "Resumo" });
+    expect(linkResumo).toHaveAttribute("aria-current", "page");
+    expect(linkResumo.className).toContain("forced-colors:bg-[Highlight]");
+    expect(linkResumo.className).toContain("forced-colors:text-[HighlightText]");
+  });
+
+  it("menuMobileFechaComEscapeEDevolveFocoAoBotaoMenu", async () => {
+    const usuario = userEvent.setup();
+    stubarFetchAdmin({
+      "/api/admin/eu": { corpo: { admin: true } },
+    });
+
+    render(
+      <LayoutAdmin>
+        <h1>Painel carregado</h1>
+      </LayoutAdmin>,
+    );
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Painel carregado" })).toBeInTheDocument();
+
+    const botaoMenu = screen.getByRole("button", { name: "Menu" });
+    expect(botaoMenu).toHaveAttribute("aria-expanded", "false");
+    expect(botaoMenu).toHaveAttribute("aria-controls", "menu-admin-mobile");
+
+    await usuario.click(botaoMenu);
+
+    expect(botaoMenu).toHaveAttribute("aria-expanded", "true");
+    expect(document.getElementById("menu-admin-mobile")).not.toBeNull();
+
+    await usuario.keyboard("{Escape}");
+
+    expect(document.getElementById("menu-admin-mobile")).toBeNull();
+    expect(botaoMenu).toHaveAttribute("aria-expanded", "false");
+    expect(botaoMenu).toHaveFocus();
   });
 });

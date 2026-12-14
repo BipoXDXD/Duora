@@ -72,8 +72,9 @@ describe("DenunciaTela", () => {
     const chamadaPost = fetchFalso.mock.calls.find(([url]) => url === "/api/admin/denuncias/den-1/confirmar");
     expect(chamadaPost?.[1]).toMatchObject({
       method: "POST",
-      headers: expect.objectContaining({ "X-Duora": "1", "X-Duora-Origem": "1" }) as Record<string, string>,
+      headers: expect.objectContaining({ "X-Duora": "1" }) as Record<string, string>,
     });
+    expect(chamadaPost?.[1]?.headers).not.toHaveProperty("X-Duora-Origem");
   });
 
   it("conflitoMostraMensagemERecarrega", async () => {

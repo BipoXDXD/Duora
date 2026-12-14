@@ -59,7 +59,7 @@ export function MetricasTela(): ReactElement {
   const { dados, carregando, erro, recarregar } = useConsultaAdmin(buscar);
 
   return (
-    <section aria-labelledby="titulo-metricas" className="grid gap-(--e-5)">
+    <section aria-labelledby="titulo-metricas" className="grid gap-(--e-5) min-w-0">
       <title>Métricas · Moderação | Duora</title>
       <div className="flex flex-wrap items-center justify-between gap-(--e-3)">
         <div>
@@ -85,8 +85,8 @@ export function MetricasTela(): ReactElement {
                     "min-h-[44px] px-(--e-3) py-(--e-2) rounded-(--raio) border text-[0.875rem] font-semibold cursor-pointer tabular-nums",
                     "[transition:background_var(--transicao),border-color_var(--transicao),color_var(--transicao)]",
                     ativo
-                      ? "border-ambar bg-noite-700 text-ambar"
-                      : "border-ceu-600 bg-noite-950 text-texto-2 hover:border-ceu-400 hover:text-marfim",
+                      ? "border-ambar bg-noite-700 text-ambar forced-colors:border-2 forced-colors:border-[Highlight] forced-colors:bg-[Highlight] forced-colors:text-[HighlightText]"
+                      : "border-ceu-600 bg-noite-950 text-texto-2 hover:border-ceu-400 hover:text-marfim forced-colors:border-[ButtonText]",
                   ].join(" ")}
                 >
                   {String(dias)} dias
@@ -111,7 +111,7 @@ export function MetricasTela(): ReactElement {
             {construirKpis(dados.totais).map((kpi) => (
               <li
                 key={kpi.rotulo}
-                className="p-(--e-4) rounded-(--raio) border border-ceu-600 bg-noite-800 grid gap-(--e-1)"
+                className="p-(--e-4) rounded-(--raio) border border-ceu-600 bg-noite-800 grid gap-(--e-1) forced-colors:border-[CanvasText]"
               >
                 <span className="text-[0.875rem] text-texto-3">{kpi.rotulo}</span>
                 <span className="font-titulo text-[1.75rem] font-semibold tabular-nums text-marfim">{kpi.valor}</span>
@@ -124,7 +124,7 @@ export function MetricasTela(): ReactElement {
           {dados.recomendacaoDeCapacidade !== null && (
             <aside
               aria-label="Recomendação de capacidade"
-              className="p-(--e-4) rounded-(--raio) border border-ambar/60 bg-noite-950 flex flex-wrap items-center justify-between gap-(--e-3)"
+              className="p-(--e-4) rounded-(--raio) border border-ambar/60 bg-noite-950 flex flex-wrap items-center justify-between gap-(--e-3) forced-colors:border-2 forced-colors:border-[Highlight]"
             >
               <p className="m-0 text-marfim text-[0.9375rem]">
                 Recomendação: subir para{" "}

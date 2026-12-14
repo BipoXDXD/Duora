@@ -1,4 +1,4 @@
-import { type ReactElement, type SyntheticEvent, useId, useRef, useState } from "react";
+import { type ReactElement, type SyntheticEvent, useEffect, useId, useRef, useState } from "react";
 import { enviarFeedback, type RespostaDeFeedback } from "../api/feedback";
 import { ErroHttp, novaChaveDeIdempotencia } from "../api/http";
 import { BOTAO_PRIMARIO, BOTAO_TEXTO, ENTRADA_DE_TEXTO, ERRO_DE_CAMPO, ROTULO } from "../componentes/estilos";
@@ -23,6 +23,7 @@ const OPCOES: OpcaoDeResposta[] = [
 ];
 
 const LIMITE_COMENTARIO = 500;
+const LIMIAR_AVISO_CONTADOR = 450;
 
 /**
  * Cartão pós-encontro calmo e opcional: coleta se a pessoa gostaria de repetir a experiência,
@@ -36,11 +37,18 @@ export function FeedbackTela({ encontroId, aoPular, aoEnviar }: PropsFeedbackTel
   const [pulado, definirPulado] = useState(false);
   const [erro, definirErro] = useState("");
   const chaveRef = useRef<string | null>(null);
+  const agradecimentoRef = useRef<HTMLElement | null>(null);
 
   const idPergunta = useId();
   const idComentario = useId();
   const idContador = useId();
   const idErro = useId();
+
+  useEffect(() => {
+    if (enviado) {
+      agradecimentoRef.current?.focus();
+    }
+  }, [enviado]);
 
   if (pulado) {
     return null;
@@ -49,10 +57,12 @@ export function FeedbackTela({ encontroId, aoPular, aoEnviar }: PropsFeedbackTel
   if (enviado) {
     return (
       <section
+        ref={agradecimentoRef}
+        tabIndex={-1}
         aria-label={FEEDBACK.tituloDoAgradecimento}
         role="status"
         aria-live="polite"
-        className="p-(--e-5) rounded-(--raio) border border-ceu-600 bg-noite-800 grid gap-(--e-2)"
+        className="p-(--e-5) rounded-(--raio) border border-ceu-600 bg-noite-800 grid gap-(--e-2) focus:outline-none forced-colors:border-[CanvasText]"
       >
         <p className="m-0 font-titulo text-[1.125rem] font-semibold text-marfim">{FEEDBACK.agradecimento}</p>
       </section>
@@ -126,10 +136,10 @@ export function FeedbackTela({ encontroId, aoPular, aoEnviar }: PropsFeedbackTel
                     "relative flex items-center justify-center gap-(--e-2) min-h-[44px] px-(--e-4) py-(--e-2)",
                     "rounded-(--raio) border font-semibold cursor-pointer select-none",
                     "[transition:background_var(--transicao),border-color_var(--transicao),color_var(--transicao)]",
-                    "focus-within:[box-shadow:var(--foco)]",
+                    "focus-within:[box-shadow:var(--foco)] focus-within:[outline:2px_solid_transparent] focus-within:[outline-offset:2px] focus-within:forced-colors:outline-[Highlight]",
                     selecionada
-                      ? "border-ambar bg-noite-700 text-ambar"
-                      : "border-ceu-600 bg-noite-950 text-texto-2 hover:border-ceu-400 hover:text-marfim",
+                      ? "border-ambar bg-noite-700 text-ambar ring-1 ring-inset ring-ambar forced-colors:border-2 forced-colors:border-[Highlight] forced-colors:bg-[Highlight] forced-colors:text-[HighlightText]"
+                      : "border-ceu-600 bg-noite-950 text-texto-2 hover:border-ceu-400 hover:text-marfim forced-colors:border-[ButtonText]",
                   ].join(" ")}
                 >
                   <input
@@ -147,6 +157,27 @@ export function FeedbackTela({ encontroId, aoPular, aoEnviar }: PropsFeedbackTel
                       }
                     }}
                   />
+                  <span
+                    aria-hidden="true"
+                    className={[
+                      "pointer-events-none size-4 shrink-0 rounded-full border-2 flex items-center justify-center",
+                      selecionada
+                        ? "border-ambar bg-ambar text-ambar-tinta forced-colors:border-[HighlightText] forced-colors:bg-[HighlightText] forced-colors:text-[Highlight]"
+                        : "border-ceu-400 forced-colors:border-[ButtonText]",
+                    ].join(" ")}
+                  >
+                    {selecionada && (
+                      <svg
+                        viewBox="0 0 12 12"
+                        className="size-2.5 fill-none stroke-current"
+                        strokeWidth="2.2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <polyline points="2.5 6.5 5 9 9.5 3.5" />
+                      </svg>
+                    )}
+                  </span>
                   <span className="pointer-events-none">{opcao.rotulo}</span>
                 </label>
               );
@@ -159,7 +190,11 @@ export function FeedbackTela({ encontroId, aoPular, aoEnviar }: PropsFeedbackTel
             <label htmlFor={idComentario} className={`${ROTULO} text-[0.9375rem] text-texto-2`}>
               {FEEDBACK.rotuloDoComentario}
             </label>
-            <span id={idContador} className="text-[0.8125rem] text-texto-3 tabular-nums" aria-live="polite">
+            <span
+              id={idContador}
+              className="text-[0.8125rem] text-texto-3 tabular-nums"
+              aria-live={comentario.length >= LIMIAR_AVISO_CONTADOR ? "polite" : undefined}
+            >
               {String(comentario.length)}/{String(LIMITE_COMENTARIO)}
             </span>
           </div>

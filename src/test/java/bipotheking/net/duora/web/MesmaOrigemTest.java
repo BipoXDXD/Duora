@@ -66,6 +66,17 @@ class MesmaOrigemTest {
   }
 
   @Test
+  void apenasCabecalhoLegadoXDuoraOrigemSemXDuoraRecebe403() throws Exception {
+    mvc.perform(
+            post("/api/salas")
+                .header("X-Duora-Origem", "1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(CORPO))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.codigo").value("ORIGEM_RECUSADA"));
+  }
+
+  @Test
   void comCabecalhoCriaSala() throws Exception {
     mvc.perform(
             post("/api/salas")

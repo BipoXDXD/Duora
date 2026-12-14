@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Objects;
 
 /** Avalia se o piloto já tem amostra mínima e se validou desejo, retorno e guarda-corpos. */
@@ -15,8 +16,9 @@ public final class CriterioDeSucesso {
   static final String SUGESTAO_PARCIAL = "Ajustar o que ficou abaixo e medir de novo";
   static final String SUGESTAO_NAO_VALIDADO = "Ajustar a experiência ou testar novos cenários";
 
-  static final String ALERTA_DENUNCIAS = "Denúncias confirmadas acima de 5% dos encontros";
-  static final String ALERTA_SLA = "SLA abaixo de 90%";
+  private static final String ALERTA_DENUNCIAS_FORMATO =
+      "Denúncias confirmadas acima de %d%% dos encontros";
+  private static final String ALERTA_SLA_FORMATO = "SLA abaixo de %d%%";
 
   private CriterioDeSucesso() {}
 
@@ -82,14 +84,18 @@ public final class CriterioDeSucesso {
     List<String> lista = new ArrayList<>();
     if (totais.encontrosConcluidos() > 0
         && totais.denuncias() > limiares.denunciasMaximo() * totais.encontrosConcluidos()) {
-      lista.add(ALERTA_DENUNCIAS);
+      lista.add(formatarAlertaPercentual(ALERTA_DENUNCIAS_FORMATO, limiares.denunciasMaximo()));
     }
     if (totais.denunciasResolvidas() > 0
         && ((double) totais.denunciasNoPrazo() / totais.denunciasResolvidas())
             < limiares.slaMinimo()) {
-      lista.add(ALERTA_SLA);
+      lista.add(formatarAlertaPercentual(ALERTA_SLA_FORMATO, limiares.slaMinimo()));
     }
     return lista;
+  }
+
+  private static String formatarAlertaPercentual(String formato, double limiar) {
+    return String.format(Locale.ROOT, formato, Math.round(limiar * 100.0));
   }
 
   private static int saturado(long faltante) {

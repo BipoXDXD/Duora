@@ -28,3 +28,10 @@ if [[ "$teste" == "null" || -z "$teste" ]]; then
   exit 1
 fi
 echo "healthcheck ok: $teste"
+
+if ! docker run --rm --entrypoint sh "$imagem" -c \
+  'test -r /app/app.jar && test ! -w /app/app.jar && test ! -w /app && test -d /dados/imagens && test -w /dados/imagens'; then
+  echo "permissões inválidas em /app, /app/app.jar ou /dados/imagens" >&2
+  exit 1
+fi
+echo "permissões ok: /app e /app/app.jar somente leitura; /dados/imagens gravável"

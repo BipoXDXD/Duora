@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactElement, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { ErroHttp } from "../api/http";
 import { BOTAO_SECUNDARIO_SEM_MARGEM, LINK_DE_ACAO, TITULO_DA_CASCA } from "../componentes/estilos";
 import { verificarEuAdmin } from "./api";
@@ -109,8 +109,8 @@ function NavegacaoAgrupada({
                       "flex items-center min-h-[44px] px-(--e-3) rounded-(--raio) text-[0.9375rem] font-semibold no-underline",
                       "[transition:background_var(--transicao),color_var(--transicao)]",
                       ativo
-                        ? "bg-noite-700 text-ambar border border-ceu-600"
-                        : "text-texto-2 hover:bg-noite-800 hover:text-marfim",
+                        ? "bg-noite-700 text-ambar border border-ceu-600 forced-colors:border-2 forced-colors:border-[Highlight] forced-colors:bg-[Highlight] forced-colors:text-[HighlightText]"
+                        : "border border-transparent text-texto-2 hover:bg-noite-800 hover:text-marfim forced-colors:hover:border-[Highlight]",
                     ].join(" ")}
                   >
                     {item.rotulo}
@@ -134,6 +134,7 @@ export function LayoutAdmin({ children }: { children?: ReactNode } = {}): ReactE
   const caminhoAtual = useAdminCaminho();
   const navegar = useAdminNavegar();
   const [menuAberto, definirMenuAberto] = useState(false);
+  const botaoMenuRef = useRef<HTMLButtonElement>(null);
   const { dados, carregando, erro, recarregar } = useConsultaAdmin(verificarEuAdmin);
   const estado = resolverEstadoDeAcesso(carregando, dados, erro);
 
@@ -152,10 +153,27 @@ export function LayoutAdmin({ children }: { children?: ReactNode } = {}): ReactE
     }
   }, [estado.tipo, navegar]);
 
+  useEffect(() => {
+    if (!menuAberto) {
+      return;
+    }
+    function aoPressionarTecla(evento: KeyboardEvent): void {
+      if (evento.key === "Escape") {
+        evento.preventDefault();
+        definirMenuAberto(false);
+        botaoMenuRef.current?.focus();
+      }
+    }
+    document.addEventListener("keydown", aoPressionarTecla);
+    return () => {
+      document.removeEventListener("keydown", aoPressionarTecla);
+    };
+  }, [menuAberto]);
+
   if (estado.tipo !== "autorizado") {
     return (
       <div className="min-h-dvh bg-noite-900 text-marfim px-(--e-5) py-(--e-8)">
-        <main className="mx-auto max-w-[44ch] grid gap-(--e-4)">
+        <main id="conteudo-admin" tabIndex={-1} className="mx-auto max-w-[44ch] grid gap-(--e-4) focus:outline-none">
           <title>Moderação | Duora</title>
           {estado.tipo === "verificando" && (
             <>
@@ -207,7 +225,7 @@ export function LayoutAdmin({ children }: { children?: ReactNode } = {}): ReactE
     <div className="min-h-dvh bg-noite-900 text-marfim flex flex-col md:flex-row overflow-x-hidden">
       <a
         href="#conteudo-admin"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus:rounded-(--raio) focus:bg-ambar focus:text-ambar-tinta focus:font-semibold"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:inline-flex focus:items-center focus:min-h-[44px] focus:px-4 focus:py-2 focus:rounded-(--raio) focus:bg-ambar focus:text-ambar-tinta focus:font-semibold focus:forced-colors:border-2 focus:forced-colors:border-[Highlight] focus:forced-colors:bg-[Highlight] focus:forced-colors:text-[HighlightText]"
       >
         Ir para o conteúdo principal
       </a>
@@ -216,6 +234,7 @@ export function LayoutAdmin({ children }: { children?: ReactNode } = {}): ReactE
         <div className="flex items-center justify-between gap-(--e-3)">
           <span className="font-titulo font-semibold text-[1.125rem] text-marfim">Duora · Moderação</span>
           <button
+            ref={botaoMenuRef}
             type="button"
             className={BOTAO_SECUNDARIO_SEM_MARGEM}
             aria-expanded={menuAberto}
@@ -273,7 +292,8 @@ export function LayoutAdmin({ children }: { children?: ReactNode } = {}): ReactE
 
       <main
         id="conteudo-admin"
-        className="flex-1 min-w-0 w-full max-w-6xl px-(--e-4) py-(--e-5) md:px-(--e-6) md:py-(--e-6)"
+        tabIndex={-1}
+        className="flex-1 min-w-0 w-full max-w-6xl px-(--e-4) py-(--e-5) md:px-(--e-6) md:py-(--e-6) focus:outline-none"
       >
         {children ?? <AdminOutlet />}
       </main>

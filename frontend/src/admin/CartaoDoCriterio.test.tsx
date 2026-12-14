@@ -42,4 +42,31 @@ describe("CartaoDoCriterio", () => {
     expect(screen.getByText("Denúncias confirmadas acima de 5% dos encontros")).toBeInTheDocument();
     expect(screen.getByText("SLA abaixo de 90%")).toBeInTheDocument();
   });
+
+  it.each([
+    ["VALIDADO", "Validado", "forced-colors:bg-[Highlight]"],
+    ["PARCIAL", "Parcial", "forced-colors:border-dashed"],
+    ["NAO_VALIDADO", "Não validado", "forced-colors:border-double"],
+    ["AMOSTRA_INSUFICIENTE", "Amostra insuficiente", "forced-colors:border-dotted"],
+  ] as const)(
+    "selo %s possuiDistincaoEmAltoContrasteEIndicadorNaoDependenteDeCor",
+    (resultado, rotulo, classeEsperada) => {
+      render(
+        <CartaoDoCriterio
+          avaliacao={{
+            resultado,
+            sugestao: "Acompanhar evolução",
+            alertas: [],
+            encontrosFaltantes: 0,
+            respostasFaltantes: 0,
+            semanasDecorridas: 2,
+          }}
+        />,
+      );
+
+      const selo = screen.getByText(rotulo);
+      expect(selo.className).toContain(classeEsperada);
+      expect(selo.querySelector('[aria-hidden="true"]')).not.toBeNull();
+    },
+  );
 });
