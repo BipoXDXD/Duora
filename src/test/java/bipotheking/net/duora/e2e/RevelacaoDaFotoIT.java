@@ -168,14 +168,18 @@ class RevelacaoDaFotoIT extends ContaE2eBase {
 
       // Ana coloca 1 peça: ainda falta Bruno.
       PecaDoCenario pecaAna = terracoAna.pecaObrigatoriaDoInventario();
-      terracoAna.colocar(pecaAna, TerracoPagina.lugarPadraoPara(pecaAna), "Ana");
+      TerracoPagina.Lugar lugarAna = TerracoPagina.lugarPadraoPara(pecaAna);
+      terracoAna.colocar(pecaAna, lugarAna, "Ana");
+      assertThat(terracoBruno.pecaNaCena(pecaAna, "Ana", lugarAna)).isVisible();
       assertThat(fotoBrunoParaAna).hasAttribute("src", Pattern.compile("/borrada$"));
       assertThat(fotoAnaParaBruno).hasAttribute("src", Pattern.compile("/borrada$"));
       assertStatusGet(ana.page(), urlSuaveBruno, 404);
 
       // Bruno coloca 1 peça: ambos passam para /suave; /nitida segue 404.
       PecaDoCenario pecaBruno = terracoBruno.pecaObrigatoriaDoInventario();
-      terracoBruno.colocar(pecaBruno, TerracoPagina.lugarPadraoPara(pecaBruno), "Bruno");
+      TerracoPagina.Lugar lugarBruno = TerracoPagina.lugarPadraoPara(pecaBruno);
+      terracoBruno.colocar(pecaBruno, lugarBruno, "Bruno");
+      assertThat(terracoAna.pecaNaCena(pecaBruno, "Bruno", lugarBruno)).isVisible();
 
       assertThat(ana.page().getByText("Foto suavizada pelos dois")).isVisible();
       assertThat(bruno.page().getByText("Foto suavizada pelos dois")).isVisible();
