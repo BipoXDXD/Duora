@@ -1,9 +1,13 @@
 package bipotheking.net.duora.web;
 
-/** As duas versões guardadas de cada imagem: a nítida e a borrada, que não guarda detalhe. */
+/**
+ * As variantes guardadas de cada imagem: a nítida, a borrada (sem detalhe) e a suave (intermediária
+ * para revelação gradual no encontro sob consentimento mútuo).
+ */
 public enum Variante {
   NITIDA("nitida"),
-  BORRADA("borrada");
+  BORRADA("borrada"),
+  SUAVE("suave");
 
   private final String sufixo;
 

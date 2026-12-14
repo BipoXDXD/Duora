@@ -17,6 +17,8 @@ export interface Voce {
 export interface Parceiro {
   /** URL eleita pelo servidor ao vincular a pessoa ao encontro; ausente no legado. */
   fotoBorradaUrl?: string | null;
+  /** URL da variante intermediária suave, enviada só com experimento + consentimento mútuo + marco. */
+  fotoSuaveUrl?: string | null;
   assento: Assento;
   nome: string;
   conectado: boolean;
@@ -84,6 +86,14 @@ export interface VisaoImagens {
   habilitadas: boolean;
 }
 
+export interface VisaoRevelacaoFoto {
+  disponivel: boolean;
+  voce: boolean;
+  parceiro: boolean;
+  ativa: boolean;
+  marcoAtingido: boolean;
+}
+
 export interface Visao {
   cenario?: string;
   fase: Fase;
@@ -107,6 +117,8 @@ export interface Visao {
   encontro?: VisaoEncontro | null;
   /** Consentimento mútuo de envio de imagens; ausente no terraço anônimo. */
   imagens?: VisaoImagens | null;
+  /** Experimento de revelação gradual da foto sob consentimento mútuo; ausente no terraço anônimo. */
+  revelacaoFoto?: VisaoRevelacaoFoto | null;
 }
 
 /** A abertura ainda espera os dois: sem instrução, sem peças no painel, só as lanternas na cena. */

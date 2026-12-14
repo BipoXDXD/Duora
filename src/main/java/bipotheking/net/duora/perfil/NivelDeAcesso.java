@@ -6,12 +6,14 @@ import bipotheking.net.duora.web.Variante;
 public enum NivelDeAcesso {
   NENHUM,
   BORRADA,
+  SUAVE,
   NITIDA;
 
-  /** A borrada pede ao menos {@code BORRADA}; a nítida, {@code NITIDA}. */
+  /** A borrada pede ao menos {@code BORRADA}; a suave, {@code SUAVE}; a nítida, {@code NITIDA}. */
   public boolean permite(Variante variante) {
     return switch (variante) {
       case BORRADA -> compareTo(BORRADA) >= 0;
+      case SUAVE -> compareTo(SUAVE) >= 0;
       case NITIDA -> this == NITIDA;
     };
   }
