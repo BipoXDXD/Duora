@@ -1,7 +1,6 @@
 package bipotheking.net.duora.sala;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.hamcrest.Matchers.hasKey;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -122,9 +121,8 @@ class FilaApiTest extends BancoDeTeste {
     assertThat(estado.get("cenario").isNull()).isTrue();
   }
 
-  /** A página aberta antes do campo recusa a chave que não conhece. */
   @Test
-  void aPaginaAntigaNaoRecebeOCampoNovo() throws Exception {
+  void filaSempreIncluiSemGenteDoIdiomaMesmoSemCabecalhoDeIdioma() throws Exception {
     ContaDeTeste lia = pronta("Lia");
 
     mvc.perform(
@@ -135,10 +133,11 @@ class FilaApiTest extends BancoDeTeste {
                 .cookie(cookieDe(lia)))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.situacao").value("AGUARDANDO_COMPATIVEL"))
-        .andExpect(jsonPath("$", hasKey("posicao")))
-        .andExpect(jsonPath("$.semGenteDoIdioma").doesNotExist());
+        .andExpect(jsonPath("$.semGenteDoIdioma").value(true));
     mvc.perform(get("/api/fila").cookie(cookieDe(lia)))
-        .andExpect(jsonPath("$.semGenteDoIdioma").doesNotExist());
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.situacao").value("AGUARDANDO_COMPATIVEL"))
+        .andExpect(jsonPath("$.semGenteDoIdioma").value(true));
   }
 
   @Test
