@@ -122,6 +122,24 @@ class IsolamentoDeMidiaTest {
         .isTrue();
   }
 
+  @Test
+  void documentacaoDeMidiaExisteSemCaminhosPessoais() throws IOException {
+    for (String arquivo :
+        List.of("AGENTS.md", "docs/MEDIA_PIPELINE.md", "media-studio/README.md")) {
+      Path caminho = Path.of(arquivo);
+      assertThat(caminho).as("Documentação %s deve existir", arquivo).isRegularFile();
+      String conteudo = Files.readString(caminho, StandardCharsets.UTF_8);
+      assertThat(conteudo)
+          .as("Documentação %s não deve conter caminhos pessoais absolutos", arquivo)
+          .doesNotContain("/Users/");
+    }
+
+    String agents = Files.readString(Path.of("AGENTS.md"), StandardCharsets.UTF_8);
+    assertThat(agents)
+        .contains("docs/MEDIA_PIPELINE.md")
+        .contains("~/.claude/knowledge/media-video-pipeline.md");
+  }
+
   private static ResultadoGit checkIgnore(String caminho) throws IOException, InterruptedException {
     Process git;
     try {

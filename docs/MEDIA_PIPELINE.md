@@ -131,7 +131,7 @@ Regras de isolamento:
       "id": "keyframe-terraco-16x9",
       "etapa": "imagem",
       "modelo": "gemini-nano-banana-3",
-      "modo": "batch",
+      "modo": "standard",
       "duracao_ou_resolucao": "2K (16:9)",
       "status": "planejado",
       "custo_estimado_usd": 0.0504,
@@ -416,7 +416,7 @@ ffmpeg -nostdin -y -i media-studio/raw/fala.wav \
 1. **Concorrência de RAM (Mac 16 GB):** execute **apenas 1 processo pesado por vez** (`hyperframes render`, Blender, `./mvnw verify`, `./mvnw -Pe2e verify`). Feche abas e previews pesados durante o render e, quando houver risco de concorrência com builds/testes do repositório na raiz, respeite o lock `.claude/locks/duora-pesado.lock` descrito em [`docs/gates-de-merge.md`](gates-de-merge.md).
 2. **Limpeza obrigatória de `.hyperframes/` antes de `gitleaks` ou commit:** o comando `hyperframes check` / `render` cria `.hyperframes/cache/check.json`, que grava hashes hexadecimais longos (`{"key": "..."}`) capazes de disparar falso positivo `generic-api-key` no `gitleaks dir .` (inclusive em pastas ignoradas pelo Git). **Apague `.hyperframes/`** assim que concluir e validar o render:
    ```bash
-   rm -rf media-studio/.hyperframes .hyperframes
+   find . -maxdepth 4 -name '.hyperframes' -type d -prune -exec rm -rf {} +
    ```
 3. **Zero vazamentos e higiene de Git:**
    - **Nunca** commite chaves de API, arquivos `.env`, tokens, credenciais ou caminhos pessoais absolutos (como prefixo de diretório home de usuário).
