@@ -1,7 +1,6 @@
 package bipotheking.net.duora.pwa;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.fail;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -26,17 +25,27 @@ class IsolamentoDeMidiaTest {
   private static final List<String> CAMINHOS_IGNORADOS_PELO_GIT =
       List.of(
           "media-studio/raw/cena.png",
+          "media-studio/compositions/demo/raw/cena.png",
           "media-studio/out/video.mp4",
+          "media-studio/compositions/demo/out/video.mp4",
           "media-studio/renders/final.mp4",
+          "media-studio/compositions/demo/renders/final.mp4",
+          "media-studio/solto.mp4",
+          "media-studio/compositions/demo/frame.png",
           "media-studio/node_modules/pkg/index.js",
           "media-studio/sub/node_modules/pkg/index.js",
           "media-studio/.env",
           "media-studio/.env.local",
+          "media-studio/sub/.env",
+          "media-studio/compositions/demo/.env.local",
+          ".env",
+          ".env.local",
           ".hyperframes/cache/check.json",
           "media-studio/demo/.hyperframes/cache/check.json");
 
   private static final List<String> ARQUIVOS_VERSIONAVEIS =
       List.of(
+          ".env.exemplo",
           "media-studio/README.md",
           "media-studio/scripts/.gitkeep",
           "media-studio/manifests/manifesto-exemplo.json");
@@ -79,8 +88,19 @@ class IsolamentoDeMidiaTest {
             .collect(Collectors.toSet());
 
     assertThat(regras)
-        .as(".dockerignore deve isolar media-studio/, caches .hyperframes/ e .agents/")
-        .contains("media-studio/", ".hyperframes/", "**/.hyperframes/", ".agents/");
+        .as(".dockerignore deve isolar media-studio/, caches .hyperframes/, .env* e dirs locais")
+        .contains(
+            "media-studio/",
+            ".hyperframes/",
+            "**/.hyperframes/",
+            ".agents/",
+            "skills/",
+            "CONTINUACAO.md",
+            "**/.env*");
+
+    assertThat(regras)
+        .as(".dockerignore não pode reabrir media-studio/ com regra de negação")
+        .noneMatch(regra -> regra.startsWith("!media-studio"));
   }
 
   @Test
@@ -89,15 +109,30 @@ class IsolamentoDeMidiaTest {
     assertThat(manifesto).as("Manifesto exemplo deve existir").isRegularFile();
 
     String conteudo = Files.readString(manifesto, StandardCharsets.UTF_8);
-    assertThat(conteudo)
-        .as("Manifesto não deve conter caminhos pessoais de usuário")
-        .doesNotContain("/Users/");
+    assertSemCaminhoPessoal(conteudo, manifesto.toString());
 
     JsonNode raiz = JSON.readTree(conteudo);
-    assertThat(raiz.hasNonNull("orcamento_teto_usd"))
-        .as("Manifesto deve conter orcamento_teto_usd")
-        .isTrue();
-    assertThat(raiz.hasNonNull("aprovado_por")).as("Manifesto deve conter aprovado_por").isTrue();
+    for (String campo :
+        List.of(
+            "campanha",
+            "cenario",
+            "aprovado_por",
+            "orcamento_teto_usd",
+            "gasto_acumulado_usd",
+            "hard_stop_ativo",
+            "spike_ab")) {
+      assertCampoObrigatorio(raiz, campo, "Manifesto");
+    }
+    assertThat(raiz.get("aprovado_por").asString())
+        .as("Manifesto de exemplo não deve vir pré-aprovado")
+        .isEqualTo("pendente_aprovacao_dono");
+    assertThat(raiz.get("hard_stop_ativo").asBoolean()).isTrue();
+
+    JsonNode spike = raiz.get("spike_ab");
+    for (String campo : List.of("amostras_planejadas", "custo_estimado_usd", "aprovado")) {
+      assertCampoObrigatorio(spike, campo, "spike_ab");
+    }
+    assertThat(spike.get("aprovado").asBoolean()).isFalse();
 
     JsonNode execucoes = raiz.get("execucoes");
     assertThat(execucoes).as("Manifesto deve conter lista não vazia 'execucoes'").isNotNull();
@@ -105,56 +140,78 @@ class IsolamentoDeMidiaTest {
     assertThat(execucoes.size()).as("'execucoes' deve ter ao menos um item").isPositive();
 
     JsonNode primeiraExecucao = execucoes.get(0);
-    assertThat(primeiraExecucao.hasNonNull("response_id"))
-        .as("Item de execucoes deve conter response_id")
-        .isTrue();
-    assertThat(primeiraExecucao.hasNonNull("modelo"))
-        .as("Item de execucoes deve conter modelo")
-        .isTrue();
-    assertThat(primeiraExecucao.hasNonNull("duracao_ou_resolucao"))
-        .as("Item de execucoes deve conter duracao_ou_resolucao")
-        .isTrue();
-    assertThat(primeiraExecucao.hasNonNull("custo_estimado_usd"))
-        .as("Item de execucoes deve conter custo_estimado_usd")
-        .isTrue();
-    assertThat(primeiraExecucao.hasNonNull("custo_real_usd"))
-        .as("Item de execucoes deve conter custo_real_usd")
-        .isTrue();
+    for (String campo :
+        List.of(
+            "id",
+            "etapa",
+            "modelo",
+            "modo",
+            "duracao_ou_resolucao",
+            "status",
+            "custo_estimado_usd",
+            "custo_real_usd",
+            "response_id",
+            "arquivo_bruto",
+            "arquivo_entrega",
+            "revisao_visual")) {
+      assertCampoObrigatorio(primeiraExecucao, campo, "execucoes[0]");
+    }
   }
 
   @Test
   void documentacaoDeMidiaExisteSemCaminhosPessoais() throws IOException {
-    for (String arquivo :
-        List.of("AGENTS.md", "docs/MEDIA_PIPELINE.md", "media-studio/README.md")) {
-      Path caminho = Path.of(arquivo);
-      assertThat(caminho).as("Documentação %s deve existir", arquivo).isRegularFile();
-      String conteudo = Files.readString(caminho, StandardCharsets.UTF_8);
-      assertThat(conteudo)
-          .as("Documentação %s não deve conter caminhos pessoais absolutos", arquivo)
-          .doesNotContain("/Users/");
-    }
-
     String agents = Files.readString(Path.of("AGENTS.md"), StandardCharsets.UTF_8);
+    assertSemCaminhoPessoal(agents, "AGENTS.md");
     assertThat(agents)
         .contains("docs/MEDIA_PIPELINE.md")
         .contains("~/.claude/knowledge/media-video-pipeline.md");
+
+    for (String arquivo : List.of("docs/MEDIA_PIPELINE.md", "media-studio/README.md")) {
+      Path caminho = Path.of(arquivo);
+      assertThat(caminho).as("Documentação %s deve existir", arquivo).isRegularFile();
+      assertSemCaminhoPessoal(Files.readString(caminho, StandardCharsets.UTF_8), arquivo);
+    }
+  }
+
+  private static void assertCampoObrigatorio(JsonNode no, String campo, String contexto) {
+    assertThat(no.hasNonNull(campo))
+        .as("%s deve conter campo não nulo '%s'", contexto, campo)
+        .isTrue();
+  }
+
+  private static void assertSemCaminhoPessoal(String conteudo, String origem) {
+    assertThat(conteudo)
+        .as("%s não deve conter caminhos pessoais absolutos", origem)
+        .doesNotContain("/Users/")
+        .doesNotContain("/home/");
   }
 
   private static ResultadoGit checkIgnore(String caminho) throws IOException, InterruptedException {
-    Process git;
+    Path arquivoSaida = Files.createTempFile("duora-check-ignore-", ".txt");
     try {
-      git =
-          new ProcessBuilder("git", "check-ignore", "--no-index", "--", caminho)
+      Process git =
+          new ProcessBuilder(
+                  "git",
+                  "-c",
+                  "core.excludesFile=/dev/null",
+                  "check-ignore",
+                  "--no-index",
+                  "--",
+                  caminho)
               .redirectErrorStream(true)
+              .redirectOutput(arquivoSaida.toFile())
               .start();
-    } catch (IOException semGit) {
-      fail("git não encontrado no PATH: " + semGit.getMessage());
-      throw semGit;
+      boolean terminou = git.waitFor(30, TimeUnit.SECONDS);
+      if (!terminou) {
+        git.destroyForcibly();
+        git.waitFor(5, TimeUnit.SECONDS);
+      }
+      assertThat(terminou).as("git check-ignore não terminou em 30s para %s", caminho).isTrue();
+      String saida = Files.readString(arquivoSaida, StandardCharsets.UTF_8).trim();
+      return new ResultadoGit(git.exitValue(), saida);
+    } finally {
+      Files.deleteIfExists(arquivoSaida);
     }
-    String saida = new String(git.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim();
-    boolean terminou = git.waitFor(30, TimeUnit.SECONDS);
-    assertThat(terminou).as("git check-ignore não terminou em 30s para %s", caminho).isTrue();
-    return new ResultadoGit(git.exitValue(), saida);
   }
 
   private record ResultadoGit(int codigoSaida, String saida) {}

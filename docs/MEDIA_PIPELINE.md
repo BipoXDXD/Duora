@@ -48,17 +48,17 @@ Em animações e gradientes no HyperFrames, declare interpolação perceptual em
 }
 
 .fundo-terraco {
-  background: linear-gradient(in oklch 180deg, var(--noite-950) 0%, var(--noite-800) 60%, var(--ceu-600) 100%);
+  background: linear-gradient(180deg in oklch, var(--ceu-grad-inicio) 0%, var(--noite-800) 60%, var(--ceu-600) 100%);
 }
 ```
-Sobre fundos escuros (`--noite-950` / `--noite-900`), prefira acentos com **luminância alta e croma moderado** (`--marfim`, `--ambar-claro`, `--verde-agua`) em vez de saturação estourada.
+Sobre fundos escuros (`--noite-950` / `--noite-900`), prefira acentos com **luminância alta e croma moderado** (`--marfim`, `--ambar-claro`, `--verde-agua`) em vez de saturação estourada. Ao espelhar controles ou cartões da UI real no HyperFrames, preserve os tokens estruturais de `frontend/src/estilos/tokens.css`: `--raio: 10px`, escala espacial `--e-1`..`--e-8` (`4px`, `8px`, `12px`, `16px`, `24px`, `32px`, `48px`, `64px`), anel `--foco: 0 0 0 3px var(--noite-900), 0 0 0 6px var(--ambar)` e `--transicao: 180ms ease-out`.
 
 ### 0.3 Tipografia oficial
 As fontes oficiais são servidas localmente e têm licença `SIL OFL 1.1` em `src/main/resources/static/assets/fonts/`:
 - **Corpo e UI:** `Atkinson Hyperlegible Next` — pesos `400` e `600` (`atkinson-next-400.woff2`, `atkinson-next-600.woff2`).
 - **Títulos:** `Fraunces` — peso `600` (`fraunces-600.woff2`).
 
-Em composições HyperFrames, copie os `.woff2` necessários para `media-studio/<projeto>/assets/fonts/` e declare `@font-face` explícito (sem CDN externo).
+Em composições HyperFrames, copie os `.woff2` necessários para `media-studio/compositions/<projeto>/assets/fonts/` e declare `@font-face` explícito (sem CDN externo).
 
 ### 0.4 Acessibilidade e som no Duora
 - **`prefers-reduced-motion`:** toda animação no app respeita redução de movimento com equivalente estático (ex.: meteoros/revelação); no motion promocional, evite flicker, strobe e câmera frenética.
@@ -75,7 +75,7 @@ Em composições HyperFrames, copie os `.woff2` necessários para `media-studio/
 | **Isolamento de build** | **`0 B` de `media-studio/` no Vite, JAR ou Docker** | Escopo fora de `frontend/` e `src/` |
 | **Imagens promo/web SDR (`.webp`)** | **`<= 204.800 B` (`200 KB`)**, zero `EXIF`/`XMP`/`ICC` | `cwebp -q 84 -m 6 -sharp_yuv -metadata none` |
 | **Miniaturas 3D do app** | `256×256` WebP q92, **`<= 25 KB`** | [`assets/manifest.md`](../assets/manifest.md) |
-| **Posters de cenário do app** | `1920×1080` WebP q90, **`<= 650 KB`** | [`assets/manifest.md`](../assets/manifest.md) |
+| **Posters de cenário do app** | `1920×1080` WebP q90, **`<= 665.600 B` (`650 KiB`)** | [`assets/manifest.md`](../assets/manifest.md) |
 | **Texturas / Céus / `.glb` 3D** | Texturas 2K WebP q92, céus `2560×1440` WebP q92, `.glb` com `KHR_mesh_quantization` + `EXT_texture_webp` (**zero Draco/Meshopt WASM**) | [`assets/manifest.md`](../assets/manifest.md) |
 | **Áudio estático in-app (fala / SFX UI)** | MP3 **mono**, `44.1 kHz`, CBR `64 kbps`, `-18 LUFS` (voz) / `-20 LUFS` (SFX UI), `<= -1.5 dBTP`, zero tags/Xing; **`<= 64 KB` fala / `<= 20 KB` SFX UI** | FFmpeg (`-map_metadata -1 -id3v2_version 0 -write_xing 0`) |
 | **Áudio de cenário 3D (ambiente / evento)** | MP3 `48 kHz`, `192 kbps`, `-20 LUFS`, eventos `<= 2,9 s` (WCAG 1.4.2) | [`assets/manifest.md`](../assets/manifest.md) |
@@ -230,7 +230,7 @@ Output de vídeo: `$12.00 / 1M` tokens · Texto: `$9.00 / 1M` · Input: `$1.50 /
 > **Entrega obrigatória para `1080p` (`> 4 MB`):** configure `delivery: "uri"` em `response_format` e `store=true` na Interactions API (em Vertex AI, exige `gcs_uri`).
 
 ### 4.2 Durações, modularidade e extensão
-- **Geração nova** (T2V, I2V first-frame, R2V) e **edição**: **`3s` a `15s`** por chamada (`response_format.duration` como string `"5s"`..`"15s"`).
+- **Geração nova** (T2V, I2V first-frame, R2V) e **edição**: **`3s` a `15s`** por chamada (`response_format.duration` como string `"3s"`..`"15s"`).
 - **Interpolação entre dois quadros** (`first_frame` + `last_frame`): **`3s` a `10s`** (acima de `10s` retorna `INVALID_ARGUMENT`). Usar o mesmo quadro em ambas as pontas gera loop contínuo (útil para brisa de lanternas ou ondas sutis).
 - **Extensão de vídeo:** **`3s` a `10s` por turno**, usando os últimos `10s` como contexto, até **`30s` acumulados** (apenas *append* ao final).
 - **Por que preferir clipes modulares de `4–6 s` no HyperFrames em vez de estender até `30 s`:**

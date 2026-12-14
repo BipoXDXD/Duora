@@ -1,20 +1,29 @@
 {
-  "projeto": "duora-media-studio",
+  "campanha": "lancamento-terraco-teaser",
   "cenario": "terraco",
-  "observacao": "Manifesto ilustrativo de portão financeiro — nenhuma chamada real foi executada.",
+  "aprovado_por": "pendente_aprovacao_dono",
   "orcamento_teto_usd": 5.0,
   "gasto_acumulado_usd": 0.0,
   "hard_stop_ativo": true,
-  "aprovado_por": "planejamento-local",
+  "spike_ab": {
+    "amostras_planejadas": 2,
+    "custo_estimado_usd": 0.15,
+    "aprovado": false
+  },
   "execucoes": [
     {
-      "response_id": "exemplo-nao-executado",
+      "id": "keyframe-terraco-16x9",
+      "etapa": "imagem",
       "modelo": "gemini-nano-banana-3",
       "modo": "standard",
       "duracao_ou_resolucao": "2K (16:9)",
       "status": "planejado",
       "custo_estimado_usd": 0.0504,
-      "custo_real_usd": 0.0
+      "custo_real_usd": 0.0,
+      "response_id": "exemplo-nao-executado",
+      "arquivo_bruto": "media-studio/raw/keyframe-terraco-16x9.png",
+      "arquivo_entrega": "media-studio/out/keyframe-terraco-16x9.webp",
+      "revisao_visual": "pendente"
     }
   ]
 }

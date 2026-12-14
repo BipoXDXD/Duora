@@ -8,7 +8,7 @@ frontend/node
 dados/
 .idea
 *.log
-.env*
+**/.env*
 media-studio/
 .hyperframes/
 **/.hyperframes/

@@ -41,7 +41,7 @@ Todo detalhamento, comandos, schemas e tabelas estão em [`docs/MEDIA_PIPELINE.m
    - **Inspeção visual obrigatória** de toda imagem antes de usá-la em vídeo.
 
 5. **Vídeo — Gemini Omni 1.2 Flash (`gemini-omni-1.2-flash`):**
-   - Paid Tier only (sem Batch API). Padrão `1080p`, `delivery: "uri"` + `store=true`, `duration` como string (`"5s"`..`"15s"`) em `response_format`.
+   - Paid Tier only (sem Batch API). Padrão `1080p`, `delivery: "uri"` + `store=true`, `duration` como string (`"3s"`..`"15s"`) em `response_format`.
    - Prefira **clipes modulares de 4–6 s** montados no HyperFrames em vez de estender um único vídeo até 30 s.
    - Referências: até **6 `--image`** (geração nova, edição e extensão por prompt); até **3 `--video-reference`** (~`3 s`) em clipes `3–10 s` ou no máx. **1** em `11–15 s` (**apenas em geração nova**).
    - Em extensões via `--previous-interaction-id`, **omita `generation_config.video_config.task`** para manter suporte a `--image`.
