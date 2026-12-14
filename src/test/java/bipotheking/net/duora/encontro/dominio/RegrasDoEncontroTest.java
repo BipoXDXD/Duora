@@ -463,6 +463,96 @@ class RegrasDoEncontroTest {
     assertThat(bDesliga.consentimentoDeImagens()).containsExactly(Assento.A);
   }
 
+  @Test
+  void consentirRevelacaoFotoExigeEmAndamentoEAtualizaDeFormaImutavelEIdempotente() {
+    RetratoDoEncontro aguardando =
+        new RetratoDoEncontro(
+            new AguardandoPresenca(INICIO, Set.of(Assento.A)),
+            Estado.inicial(),
+            Map.of(Assento.A, ANA, Assento.B, BIA),
+            Set.of());
+    assertThat(RegrasDoEncontro.consentirRevelacaoFoto(aguardando, Assento.A, true))
+        .isEqualTo(new Recusada(RecusaDoEncontro.ACAO_INVALIDA));
+
+    RetratoDoEncontro encerrado =
+        new RetratoDoEncontro(
+            new Encerrado(MotivoEncerramento.ACORDO, INICIO.plusSeconds(10), Optional.empty()),
+            Estado.inicial(),
+            Map.of(Assento.A, ANA, Assento.B, BIA),
+            Set.of());
+    assertThat(RegrasDoEncontro.consentirRevelacaoFoto(encerrado, Assento.A, true))
+        .isEqualTo(new Recusada(RecusaDoEncontro.ACAO_INVALIDA));
+
+    RetratoDoEncontro soA =
+        new RetratoDoEncontro(
+            new AguardandoConvidado(INICIO), Estado.inicial(), Map.of(Assento.A, ANA), Set.of());
+    assertThat(RegrasDoEncontro.consentirRevelacaoFoto(soA, Assento.B, true))
+        .isEqualTo(new Recusada(RecusaDoEncontro.ACAO_INVALIDA));
+
+    assertThatThrownBy(() ->
+            new RetratoDoEncontro(
+                new AguardandoConvidado(INICIO),
+                Estado.inicial(),
+                Map.of(Assento.A, ANA),
+                Set.of(),
+                Set.of(Assento.B)))
+        .isInstanceOf(IllegalArgumentException.class);
+
+    RetratoDoEncontro andamento = emAndamento(Optional.empty());
+    RetratoDoEncontro aAceita =
+        aceito(RegrasDoEncontro.consentirRevelacaoFoto(andamento, Assento.A, true));
+    assertThat(andamento.consentimentoDeRevelacaoFoto()).isEmpty();
+    assertThat(aAceita.consentimentoDeRevelacaoFoto()).containsExactly(Assento.A);
+
+    RetratoDoEncontro aRepetido =
+        aceito(RegrasDoEncontro.consentirRevelacaoFoto(aAceita, Assento.A, true));
+    assertThat(aRepetido.consentimentoDeRevelacaoFoto()).containsExactly(Assento.A);
+
+    RetratoDoEncontro osDois =
+        aceito(RegrasDoEncontro.consentirRevelacaoFoto(aRepetido, Assento.B, true));
+    assertThat(osDois.consentimentoDeRevelacaoFoto())
+        .containsExactlyInAnyOrder(Assento.A, Assento.B);
+
+    RetratoDoEncontro bRevoga =
+        aceito(RegrasDoEncontro.consentirRevelacaoFoto(osDois, Assento.B, false));
+    assertThat(bRevoga.consentimentoDeRevelacaoFoto()).containsExactly(Assento.A);
+
+    RetratoDoEncontro bRevogaDeNovo =
+        aceito(RegrasDoEncontro.consentirRevelacaoFoto(bRevoga, Assento.B, false));
+    assertThat(bRevogaDeNovo.consentimentoDeRevelacaoFoto()).containsExactly(Assento.A);
+  }
+
+  @Test
+  void marcoDeRevelacaoFotoExigeAoMenosUmaPecaDeCadaAssento() {
+    Estado vazio = Estado.inicial();
+    Estado soA =
+        new Estado(
+            new Fase.Montando(),
+            1,
+            new Composicao(Map.of(Terraco.TELESCOPIO, Terraco.C1)),
+            Set.of(),
+            Optional.empty());
+    Estado soB =
+        new Estado(
+            new Fase.Montando(),
+            1,
+            new Composicao(Map.of(Terraco.BANCO, Terraco.C2)),
+            Set.of(),
+            Optional.empty());
+    Estado ambos =
+        new Estado(
+            new Fase.Montando(),
+            2,
+            new Composicao(Map.of(Terraco.TELESCOPIO, Terraco.C1, Terraco.BANCO, Terraco.C2)),
+            Set.of(),
+            Optional.empty());
+
+    assertThat(RegrasDoEncontro.marcoDeRevelacaoFotoAtingido(vazio)).isFalse();
+    assertThat(RegrasDoEncontro.marcoDeRevelacaoFotoAtingido(soA)).isFalse();
+    assertThat(RegrasDoEncontro.marcoDeRevelacaoFotoAtingido(soB)).isFalse();
+    assertThat(RegrasDoEncontro.marcoDeRevelacaoFotoAtingido(ambos)).isTrue();
+  }
+
   private static RetratoDoEncontro emAndamento(Optional<PedidoDeEncerrar> pedido) {
     return new RetratoDoEncontro(
         new EmAndamento(INICIO, pedido),

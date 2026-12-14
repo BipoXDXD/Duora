@@ -344,6 +344,33 @@ public class RepositorioDeEncontrosJdbc implements RepositorioDeEncontros {
   }
 
   @Override
+  public Optional<EncontroGravado> ativoEntre(ContaId uma, ContaId outra) {
+    Objects.requireNonNull(uma);
+    Objects.requireNonNull(outra);
+    if (uma.equals(outra)) {
+      return Optional.empty();
+    }
+    return jdbc.sql(
+            """
+            select e.id, e.origem, e.cenario_id, e.convite_resumo, e.convite_valor, e.versao,
+                   e.estado::text as estado, e.aberto_em, e.termina_em, e.encerrado_em, e.motivo
+            from encontro e
+            join participante_encontro p1 on p1.encontro_id = e.id
+            join participante_encontro p2 on p2.encontro_id = e.id
+            where p1.conta_id = :uma
+              and p1.ativo
+              and p2.conta_id = :outra
+              and p2.ativo
+              and p2.conta_id <> p1.conta_id
+              and e.encerrado_em is null
+            """)
+        .param("uma", uma.valor())
+        .param("outra", outra.valor())
+        .query(this::ler)
+        .optional();
+  }
+
+  @Override
   public Optional<EncontroGravado> ativoDeParaLeituraCompartilhada(ContaId conta) {
     exigirTransacao();
     Objects.requireNonNull(conta);

@@ -25,4 +25,6 @@ final class Pedidos {
   record RespostaDeEncerramento(@Nullable Boolean aceito) {}
 
   record ConsentimentoDeImagens(@Nullable Boolean aceito) {}
+
+  record ConsentimentoDeRevelacaoFoto(@Nullable Boolean aceito) {}
 }

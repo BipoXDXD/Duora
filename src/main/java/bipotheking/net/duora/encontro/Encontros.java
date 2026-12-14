@@ -44,6 +44,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.function.BiFunction;
 import java.util.function.Function;
+import java.util.function.Supplier;
 import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -72,10 +73,37 @@ class Encontros {
   private final GeradorDeIds geradorDeIds;
   private final @Nullable CanalDeEventos canal;
   private final @Nullable ApplicationEventPublisher eventos;
+  private final Supplier<ExperimentoDeRevelacaoFoto> experimento;
   private final ConcurrentMap<String, Map<Assento, Boolean>> presencaObservada =
       new ConcurrentHashMap<>();
 
   @Autowired
+  Encontros(
+      RepositorioDeSalas repositorio,
+      RepositorioDeEncontros encontrosRepo,
+      TempoDasSalas tempo,
+      LimitesSala limites,
+      LimitesDoEncontro limitesDoEncontro,
+      CatalogoDeCenarios catalogo,
+      TransactionTemplate transacao,
+      GeradorDeIds geradorDeIds,
+      ObjectProvider<CanalDeEventos> canal,
+      ApplicationEventPublisher eventos,
+      ObjectProvider<ExperimentoDeRevelacaoFoto> experimento) {
+    this(
+        repositorio,
+        encontrosRepo,
+        tempo,
+        limites,
+        limitesDoEncontro,
+        catalogo,
+        transacao,
+        geradorDeIds,
+        canal.getIfAvailable(),
+        eventos,
+        () -> experimento.getIfAvailable(() -> () -> false));
+  }
+
   Encontros(
       RepositorioDeSalas repositorio,
       RepositorioDeEncontros encontrosRepo,
@@ -97,7 +125,8 @@ class Encontros {
         transacao,
         geradorDeIds,
         canal.getIfAvailable(),
-        eventos);
+        eventos,
+        () -> () -> false);
   }
 
   Encontros(
@@ -119,7 +148,8 @@ class Encontros {
         transacao,
         geradorDeIds,
         (CanalDeEventos) null,
-        null);
+        null,
+        () -> () -> false);
   }
 
   private Encontros(
@@ -132,7 +162,8 @@ class Encontros {
       TransactionTemplate transacao,
       GeradorDeIds geradorDeIds,
       @Nullable CanalDeEventos canal,
-      @Nullable ApplicationEventPublisher eventos) {
+      @Nullable ApplicationEventPublisher eventos,
+      Supplier<ExperimentoDeRevelacaoFoto> experimento) {
     this.repositorio = repositorio;
     this.encontrosRepo = encontrosRepo;
     this.tempo = tempo;
@@ -151,6 +182,7 @@ class Encontros {
     this.geradorDeIds = geradorDeIds;
     this.canal = canal;
     this.eventos = eventos;
+    this.experimento = Objects.requireNonNull(experimento);
   }
 
   private record AvisoDeTempo(int restanteSegundos) {}
@@ -385,7 +417,8 @@ class Encontros {
             gravado.retrato().pedidoDeEncerrar(),
             gravado.retrato().consentimentoDeImagens(),
             Optional.of(new AguardandoPresenca(agora, presentes)),
-            false);
+            false,
+            gravado.retrato().consentimentoDeRevelacaoFoto());
     encontrosRepo.aceitarConvidado(
         gravado.id(),
         gravado.versao(),
@@ -663,6 +696,12 @@ class Encontros {
     boolean aceitou = obrigatorio(aceito);
     return comConta(
         conta, cenario -> (encontro, assento) -> encontro.consentirImagens(assento, aceitou));
+  }
+
+  Visao consentirRevelacaoFoto(ContaId conta, @Nullable Boolean aceito) {
+    boolean aceitou = obrigatorio(aceito);
+    return comConta(
+        conta, cenario -> (encontro, assento) -> encontro.consentirRevelacaoFoto(assento, aceitou));
   }
 
   void sair(ContaId conta) {
@@ -1324,7 +1363,8 @@ class Encontros {
         limitesDoEncontro,
         gravado.conviteValor().map(Convite::new),
         presencas,
-        persistidor);
+        persistidor,
+        experimento.get());
   }
 
   private void publicarParaParticipantes(
@@ -1393,7 +1433,8 @@ class Encontros {
             retrato.pedidoDeEncerrar(),
             retrato.consentimentoDeImagens(),
             retrato.faseNativa(),
-            retrato.avisoFinalEnviado()));
+            retrato.avisoFinalEnviado(),
+            retrato.consentimentoDeRevelacaoFoto()));
   }
 
   private Visao comAssento(

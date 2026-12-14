@@ -301,6 +301,31 @@ class RetratoJsonTest {
     assertInvalido(carga);
   }
 
+  @Test
+  void consentimentoDeRevelacaoFotoSobreviveIdaEVoltaEOmiteQuandoVazio() {
+    RetratoGravado semConsentimento = montando();
+    assertThat(semConsentimento.consentimentoDeRevelacaoFoto()).isEmpty();
+    assertThat(codec.escrever(semConsentimento)).doesNotContain("consentimentoDeRevelacaoFoto");
+    assertThat(codec.ler(documento(), "terraco").consentimentoDeRevelacaoFoto()).isEmpty();
+
+    RetratoGravado comConsentimento =
+        new RetratoGravado(
+            semConsentimento.faseDoEncontro(),
+            semConsentimento.jogo(),
+            semConsentimento.participantes(),
+            semConsentimento.pedidoDeEncerrar(),
+            semConsentimento.consentimentoDeImagens(),
+            Optional.of(new EmAndamento(INICIO, Optional.empty())),
+            false,
+            Set.of(Assento.A, Assento.B));
+
+    String escrito = codec.escrever(comConsentimento);
+    assertThat(escrito).contains("\"consentimentoDeRevelacaoFoto\":");
+    RetratoGravado lido = codec.ler(escrito, "terraco");
+    assertThat(lido).isEqualTo(comConsentimento);
+    assertThat(lido.consentimentoDeRevelacaoFoto()).containsExactlyInAnyOrder(Assento.A, Assento.B);
+  }
+
   private static Stream<Arguments> fasesNativasValidas() {
     ParticipanteGravado a =
         new ParticipanteGravado(
@@ -468,6 +493,18 @@ class RetratoJsonTest {
             "consentimento ordinal não é assento",
             documento()
                 .replace("\"consentimentoDeImagens\":[\"A\"]", "\"consentimentoDeImagens\":[0]")),
+        Arguments.of(
+            "consentimento de revelação sem assento",
+            documento()
+                .replace(
+                    "\"consentimentoDeImagens\":[\"A\"]",
+                    "\"consentimentoDeImagens\":[\"A\"],\"consentimentoDeRevelacaoFoto\":[\"C\"]")),
+        Arguments.of(
+            "consentimento de revelação não é array",
+            documento()
+                .replace(
+                    "\"consentimentoDeImagens\":[\"A\"]",
+                    "\"consentimentoDeImagens\":[\"A\"],\"consentimentoDeRevelacaoFoto\":\"A\"")),
         Arguments.of(
             "participante ordinal não é assento",
             documento().replace("\"assento\":\"A\"", "\"assento\":0")),

@@ -98,6 +98,18 @@ public interface RepositorioDeEncontros {
   /** Encontro aberto em que a conta participa ativamente; leitura sem gravação. */
   Optional<EncontroGravado> ativoDe(ContaId conta);
 
+  /** Encontro ativo em que ambas as contas participam ativamente; leitura sem gravação. */
+  default Optional<EncontroGravado> ativoEntre(ContaId uma, ContaId outra) {
+    Objects.requireNonNull(uma);
+    Objects.requireNonNull(outra);
+    if (uma.equals(outra)) {
+      return Optional.empty();
+    }
+    return ativoDe(uma)
+        .filter(encontro ->
+            ativoDe(outra).map(EncontroGravado::id).filter(encontro.id()::equals).isPresent());
+  }
+
   /**
    * Mesmo encontro que {@link #ativoDe(ContaId)}, com trava compartilhada {@code FOR SHARE} na
    * linha de {@code encontro} dentro da transação chamadora.

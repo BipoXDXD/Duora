@@ -79,12 +79,15 @@ final class Encontro {
   private final Map<ContaId, Optional<FotoId>> fotosEleitas;
   private final Map<ContaId, IdiomasFalados> idiomasFalados;
   private final Set<Assento> consentimentoDeImagens;
+  private final Set<Assento> consentimentoDeRevelacaoFoto;
+  private final ExperimentoDeRevelacaoFoto experimento;
   private FaseDoEncontro faseNativa;
   private boolean avisoFinalEnviado;
   private @Nullable String ultimaFasePersistida;
   private @Nullable Estado ultimoEstadoPersistido;
   private @Nullable FaseDoEncontro ultimaFaseNativaPersistida;
   private Set<Assento> ultimoConsentimentoPersistido = Set.of();
+  private Set<Assento> ultimoConsentimentoRevelacaoPersistido = Set.of();
   private boolean ultimoAvisoPersistido;
   private @Nullable ContaId contaRedigida;
 
@@ -148,6 +151,8 @@ final class Encontro {
     this.fotosEleitas = Map.of();
     this.idiomasFalados = Map.of();
     this.consentimentoDeImagens = Set.of();
+    this.consentimentoDeRevelacaoFoto = Set.of();
+    this.experimento = () -> false;
     this.faseNativa =
         tipo == Tipo.PAREADA || reservado != null
             ? new AguardandoPresenca(this.abertaEm, Set.of())
@@ -175,6 +180,8 @@ final class Encontro {
     this.fotosEleitas = Map.of();
     this.idiomasFalados = Map.of();
     this.consentimentoDeImagens = Set.of();
+    this.consentimentoDeRevelacaoFoto = Set.of();
+    this.experimento = () -> false;
     this.avisoFinalEnviado = false;
     this.reservado = conteudo.reservado() == null ? null : participante(conteudo.reservado());
     this.ocupaVagaDesde = registro.ocupaVagaDesde();
@@ -209,7 +216,8 @@ final class Encontro {
       LimitesDoEncontro limitesDoEncontro,
       Optional<Convite> conviteAberto,
       Map<Assento, RepositorioDeEncontros.Presenca> presencas,
-      @Nullable Persistidor persistidor) {
+      @Nullable Persistidor persistidor,
+      ExperimentoDeRevelacaoFoto experimento) {
     this.id = registro.id();
     this.resumoConvite = registro.conviteResumo().orElseGet(() -> Segredos.resumo(registro.id()));
     this.cenario = cenario;
@@ -221,6 +229,7 @@ final class Encontro {
         registro.origem() == RepositorioDeEncontros.Origem.PUBLICO ? Tipo.PAREADA : Tipo.PRIVADA;
     this.terminaEm = registro.terminaEm().orElse(null);
     this.persistidor = persistidor;
+    this.experimento = Objects.requireNonNull(experimento);
     RetratoGravado gravado = registro.retrato();
     Map<ContaId, Optional<FotoId>> fotos = new HashMap<>();
     gravado.participantes().values().forEach(p -> fotos.put(p.conta(), p.fotoEleita()));
@@ -233,10 +242,14 @@ final class Encontro {
     this.idiomasFalados = Map.copyOf(idiomas);
     this.consentimentoDeImagens = EnumSet.noneOf(Assento.class);
     this.consentimentoDeImagens.addAll(gravado.consentimentoDeImagens());
+    this.consentimentoDeRevelacaoFoto = EnumSet.noneOf(Assento.class);
+    this.consentimentoDeRevelacaoFoto.addAll(gravado.consentimentoDeRevelacaoFoto());
     this.ultimaFasePersistida = gravado.faseDoEncontro();
     this.ultimoEstadoPersistido = gravado.jogo();
     this.ultimaFaseNativaPersistida = gravado.faseNativa().orElse(null);
     this.ultimoConsentimentoPersistido = Set.copyOf(gravado.consentimentoDeImagens());
+    this.ultimoConsentimentoRevelacaoPersistido =
+        Set.copyOf(gravado.consentimentoDeRevelacaoFoto());
     this.avisoFinalEnviado = gravado.avisoFinalEnviado();
     this.ultimoAvisoPersistido = gravado.avisoFinalEnviado();
     this.ocupaVagaDesde =
@@ -417,7 +430,8 @@ final class Encontro {
         derivarFase(registro, presencas, limitesDoEncontro, agora),
         gravado.jogo(),
         gravado.participantes(),
-        gravado.consentimentoDeImagens());
+        gravado.consentimentoDeImagens(),
+        gravado.consentimentoDeRevelacaoFoto());
   }
 
   static RetratoDoEncontro vencerSePreciso(
@@ -460,6 +474,28 @@ final class Encontro {
       Optional<Convite> conviteAberto,
       Map<Assento, RepositorioDeEncontros.Presenca> presencas,
       @Nullable Persistidor persistidor) {
+    return gravado(
+        registro,
+        cenario,
+        relogio,
+        limites,
+        limitesDoEncontro,
+        conviteAberto,
+        presencas,
+        persistidor,
+        () -> false);
+  }
+
+  static Encontro gravado(
+      EncontroGravado registro,
+      Cenario cenario,
+      Clock relogio,
+      LimitesSala limites,
+      LimitesDoEncontro limitesDoEncontro,
+      Optional<Convite> conviteAberto,
+      Map<Assento, RepositorioDeEncontros.Presenca> presencas,
+      @Nullable Persistidor persistidor,
+      ExperimentoDeRevelacaoFoto experimento) {
     return new Encontro(
         registro,
         cenario,
@@ -468,7 +504,8 @@ final class Encontro {
         limitesDoEncontro,
         conviteAberto,
         presencas,
-        persistidor);
+        persistidor,
+        experimento);
   }
 
   /** Exporta o aggregate inteiro, redigindo conteúdo e contas assim que houver encerramento. */
@@ -941,6 +978,35 @@ final class Encontro {
     };
   }
 
+  Visao consentirRevelacaoFoto(Assento quem, boolean aceito) {
+    trava.lock();
+    try {
+      return aplicarConsentimentoDeRevelacaoFoto(quem, aceito);
+    } finally {
+      trava.unlock();
+    }
+  }
+
+  private Visao aplicarConsentimentoDeRevelacaoFoto(Assento quem, boolean aceito) {
+    Instant agora = relogio.instant();
+    Retrato base = comAberturaAvancada(exigirAberta(agora), agora).comContato(quem, agora);
+    if (aceito && !experimento.ativo()) {
+      throw CodigoEncontro.ACAO_DE_ENCONTRO_INVALIDA.erro();
+    }
+    return switch (RegrasDoEncontro.consentirRevelacaoFoto(
+        retratoDoEncontro(base), quem, aceito, agora, limitesDoEncontro)) {
+      case DecisaoDoEncontro.Aceita(RetratoDoEncontro novo) -> {
+        if (!consentimentoDeRevelacaoFoto.equals(novo.consentimentoDeRevelacaoFoto())) {
+          consentimentoDeRevelacaoFoto.clear();
+          consentimentoDeRevelacaoFoto.addAll(novo.consentimentoDeRevelacaoFoto());
+          publicar(base, true, agora, true);
+        }
+        yield visao(base, quem, agora);
+      }
+      case DecisaoDoEncontro.Recusada _ -> throw CodigoEncontro.ACAO_DE_ENCONTRO_INVALIDA.erro();
+    };
+  }
+
   /** Encerra a sala para as duas pessoas. Sair de sala já encerrada não muda nada. */
   void sair() {
     encerrar(MotivoEncerramento.SAIU);
@@ -1145,6 +1211,7 @@ final class Encontro {
     this.ultimoEstadoPersistido = gravado.jogo();
     this.ultimaFaseNativaPersistida = gravado.faseNativa().orElse(null);
     this.ultimoConsentimentoPersistido = gravado.consentimentoDeImagens();
+    this.ultimoConsentimentoRevelacaoPersistido = gravado.consentimentoDeRevelacaoFoto();
     this.ultimoAvisoPersistido = gravado.avisoFinalEnviado();
     if (avisoNovo) {
       alvo.avisar(gravado, (int) limitesDoEncontro.aviso().toSeconds());
@@ -1163,6 +1230,7 @@ final class Encontro {
         || !novo.estado().equals(ultimoEstadoPersistido)
         || !Objects.equals(faseNativa, ultimaFaseNativaPersistida)
         || !Objects.equals(consentimentoDeImagens, ultimoConsentimentoPersistido)
+        || !Objects.equals(consentimentoDeRevelacaoFoto, ultimoConsentimentoRevelacaoPersistido)
         || avisoFinalEnviado != ultimoAvisoPersistido;
   }
 
@@ -1253,7 +1321,8 @@ final class Encontro {
         pedido,
         consentimentoDeImagens,
         deContas() ? Optional.of(faseNativa) : Optional.empty(),
-        deContas() && avisoFinalEnviado);
+        deContas() && avisoFinalEnviado,
+        deContas() ? consentimentoDeRevelacaoFoto : Set.of());
   }
 
   private Map<Assento, RetratoGravado.ParticipanteGravado> participantesGravados(Retrato r) {
@@ -1268,7 +1337,11 @@ final class Encontro {
 
   private RetratoDoEncontro retratoDoEncontro(Retrato atual) {
     return new RetratoDoEncontro(
-        faseNativa, atual.estado(), participantesGravados(atual), consentimentoDeImagens);
+        faseNativa,
+        atual.estado(),
+        participantesGravados(atual),
+        consentimentoDeImagens,
+        consentimentoDeRevelacaoFoto);
   }
 
   private void registrarPresencaNaFase(Retrato atual, Assento assento, Instant agora) {
@@ -1281,6 +1354,7 @@ final class Encontro {
   }
 
   private Visao visao(Retrato atual, Assento quem, Instant agora) {
+    Visao.VisaoRevelacaoFoto revelacaoFoto = visaoRevelacaoFoto(atual, quem);
     return Visao.de(
         cenario,
         atual,
@@ -1291,7 +1365,9 @@ final class Encontro {
         encontroId(),
         visaoEncontro(quem, agora),
         fotoBorradaDoParceiro(atual, quem.parceiro()),
+        fotoSuaveDoParceiro(atual, quem.parceiro(), revelacaoFoto),
         visaoImagens(quem),
+        revelacaoFoto,
         idiomasDoParceiro(atual, quem).orElse(null));
   }
 
@@ -1304,17 +1380,39 @@ final class Encontro {
     return new Visao.VisaoImagens(voce, parceiro, voce && parceiro);
   }
 
-  private @Nullable String fotoBorradaDoParceiro(Retrato atual, Assento outro) {
+  private Visao.@Nullable VisaoRevelacaoFoto visaoRevelacaoFoto(Retrato atual, Assento quem) {
     if (!deContas()) {
       return null;
+    }
+    boolean disponivel = experimento.ativo();
+    boolean voce = consentimentoDeRevelacaoFoto.contains(quem);
+    boolean parceiro = consentimentoDeRevelacaoFoto.contains(quem.parceiro());
+    boolean ativa = disponivel && voce && parceiro;
+    boolean marcoAtingido = RegrasDoEncontro.marcoDeRevelacaoFotoAtingido(atual.estado());
+    return new Visao.VisaoRevelacaoFoto(disponivel, voce, parceiro, ativa, marcoAtingido);
+  }
+
+  private @Nullable String fotoBorradaDoParceiro(Retrato atual, Assento outro) {
+    return fotoEleitaDoParceiro(atual, outro).map(UrlDaFoto::borrada).orElse(null);
+  }
+
+  private @Nullable String fotoSuaveDoParceiro(
+      Retrato atual, Assento outro, Visao.@Nullable VisaoRevelacaoFoto revelacao) {
+    if (revelacao == null || !revelacao.ativa() || !revelacao.marcoAtingido()) {
+      return null;
+    }
+    return fotoEleitaDoParceiro(atual, outro).map(UrlDaFoto::suave).orElse(null);
+  }
+
+  private Optional<FotoId> fotoEleitaDoParceiro(Retrato atual, Assento outro) {
+    if (!deContas()) {
+      return Optional.empty();
     }
     return atual
         .participante(outro)
         .map(Participante::conta)
         .filter(conta -> !conta.equals(contaRedigida))
-        .flatMap(conta -> fotosEleitas.getOrDefault(conta, Optional.empty()))
-        .map(UrlDaFoto::borrada)
-        .orElse(null);
+        .flatMap(conta -> fotosEleitas.getOrDefault(conta, Optional.empty()));
   }
 
   /** Vazio quando falta o idioma de um dos dois: a versão anterior abriu o encontro sem eles. */
