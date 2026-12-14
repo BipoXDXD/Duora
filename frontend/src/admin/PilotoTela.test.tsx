@@ -202,4 +202,84 @@ describe("PilotoTela", () => {
     expect(selo.className).toContain("forced-colors:text-[HighlightText]");
     expect(selo.querySelector('[aria-hidden="true"]')).not.toBeNull();
   });
+
+  it("alternaRevelacaoGradualComFeedbackAcessivelEAltoContraste", async () => {
+    const usuario = userEvent.setup();
+    let revelacaoAtiva = false;
+    const fetchFalso = stubarFetchAdmin({
+      "/api/admin/piloto": () =>
+        new Response(
+          JSON.stringify({
+            cadastroAberto: false,
+            maximoSimultaneos: 5,
+            encontrosAtivos: 1,
+            aguardandoVaga: 0,
+            esperaMaisLonga: null,
+            revelacaoGradualAtiva: revelacaoAtiva,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      "/api/admin/piloto/revelacao-gradual": (_url, init) => {
+        const bruto = typeof init?.body === "string" ? init.body : "{}";
+        const corpo = JSON.parse(bruto) as { ativa: boolean };
+        revelacaoAtiva = corpo.ativa;
+        return new Response(null, { status: 204 });
+      },
+    });
+
+    render(<PilotoTela />);
+
+    expect(await screen.findByRole("heading", { name: "Revelação gradual da foto no encontro" })).toBeVisible();
+    expect(screen.getByText("Desligado")).toBeInTheDocument();
+    expect(screen.getByText(/libvips/i)).toBeVisible();
+    expect(screen.getByText(/Cache-Control: no-store/i)).toBeVisible();
+
+    const ligar = screen.getByRole("button", { name: "Ligar revelação gradual" });
+    expect(ligar.className).toContain("focus-visible:forced-colors:outline-[Highlight]");
+    expect(ligar.className).not.toContain("focus-visible:outline-none");
+    await usuario.click(ligar);
+
+    const seloLigado = await screen.findByText("Ligado");
+    expect(seloLigado.className).toContain("forced-colors:bg-[Highlight]");
+    expect(seloLigado.className).toContain("forced-colors:text-[HighlightText]");
+    expect(screen.getByRole("status")).toHaveAttribute("aria-live", "polite");
+    expect(fetchFalso.mock.calls.find(([url]) => url === "/api/admin/piloto/revelacao-gradual")?.[1]).toMatchObject({
+      method: "PUT",
+      body: JSON.stringify({ ativa: true }),
+    });
+
+    await usuario.click(screen.getByRole("button", { name: "Desligar revelação gradual" }));
+    expect(await screen.findByText("Desligado")).toBeInTheDocument();
+    expect(
+      fetchFalso.mock.calls.filter(([url]) => url === "/api/admin/piloto/revelacao-gradual").at(-1)?.[1],
+    ).toMatchObject({
+      method: "PUT",
+      body: JSON.stringify({ ativa: false }),
+    });
+  });
+
+  it("exibeErroAcessivelQuandoFalharAoAlternarRevelacaoGradual", async () => {
+    const usuario = userEvent.setup();
+    stubarFetchAdmin({
+      "/api/admin/piloto": {
+        corpo: {
+          cadastroAberto: false,
+          maximoSimultaneos: 5,
+          encontrosAtivos: 0,
+          aguardandoVaga: 0,
+          esperaMaisLonga: null,
+        },
+      },
+      "/api/admin/piloto/revelacao-gradual": { status: 500, corpo: { mensagem: "Falha ao salvar experimento." } },
+    });
+
+    render(<PilotoTela />);
+
+    expect(await screen.findByText("Desligado")).toBeInTheDocument();
+    await usuario.click(screen.getByRole("button", { name: "Ligar revelação gradual" }));
+
+    const alerta = await screen.findByText("Falha ao salvar experimento.");
+    expect(alerta).toHaveAttribute("role", "alert");
+    expect(screen.getByText("Desligado")).toBeInTheDocument();
+  });
 });

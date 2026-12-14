@@ -19,13 +19,23 @@ public record RetratoDoEncontro(
     FaseDoEncontro fase,
     Estado jogo,
     Map<Assento, ParticipanteGravado> participantes,
-    Set<Assento> consentimentoDeImagens) {
+    Set<Assento> consentimentoDeImagens,
+    Set<Assento> consentimentoDeRevelacaoFoto) {
+
+  public RetratoDoEncontro(
+      FaseDoEncontro fase,
+      Estado jogo,
+      Map<Assento, ParticipanteGravado> participantes,
+      Set<Assento> consentimentoDeImagens) {
+    this(fase, jogo, participantes, consentimentoDeImagens, Set.of());
+  }
 
   public RetratoDoEncontro {
     Objects.requireNonNull(fase);
     Objects.requireNonNull(jogo);
     participantes = Map.copyOf(participantes);
     consentimentoDeImagens = Set.copyOf(consentimentoDeImagens);
+    consentimentoDeRevelacaoFoto = Set.copyOf(consentimentoDeRevelacaoFoto);
     Map<Assento, ParticipanteGravado> mapa = participantes;
     if (!mapa.containsKey(Assento.A)) {
       throw new IllegalArgumentException("Encontro sem criador no assento A");
@@ -38,7 +48,8 @@ public record RetratoDoEncontro(
         throw new IllegalArgumentException("Participante inconsistente no retrato");
       }
     });
-    if (!mapa.keySet().containsAll(consentimentoDeImagens)) {
+    if (!mapa.keySet().containsAll(consentimentoDeImagens)
+        || !mapa.keySet().containsAll(consentimentoDeRevelacaoFoto)) {
       throw new IllegalArgumentException("Consentimento fora dos participantes");
     }
     if (!(jogo.fase() instanceof Fase.AguardandoPar)
@@ -79,10 +90,17 @@ public record RetratoDoEncontro(
   }
 
   public RetratoDoEncontro comFase(FaseDoEncontro novaFase) {
-    return new RetratoDoEncontro(novaFase, jogo, participantes, consentimentoDeImagens);
+    return new RetratoDoEncontro(
+        novaFase, jogo, participantes, consentimentoDeImagens, consentimentoDeRevelacaoFoto);
   }
 
   public RetratoDoEncontro comConsentimentoDeImagens(Set<Assento> novoConsentimento) {
-    return new RetratoDoEncontro(fase, jogo, participantes, novoConsentimento);
+    return new RetratoDoEncontro(
+        fase, jogo, participantes, novoConsentimento, consentimentoDeRevelacaoFoto);
+  }
+
+  public RetratoDoEncontro comConsentimentoDeRevelacaoFoto(Set<Assento> novoConsentimento) {
+    return new RetratoDoEncontro(
+        fase, jogo, participantes, consentimentoDeImagens, novoConsentimento);
   }
 }

@@ -63,11 +63,17 @@ final class ProcessadorDeImagemVips implements ProcessadorDeImagem {
   /** Maior lado da borrada, em pixels. */
   static final int LADO_DA_BORRADA = 400;
 
-  /** A ampliação da miniatura até a borrada (400 / 32 = 12,5). */
-  private static final double ESCALA_DA_BORRADA = (double) LADO_DA_BORRADA / LADO_DA_MINIATURA;
-
   /** Desvio padrão do desfoque gaussiano da borrada, em pixels. */
   private static final int DESVIO_DO_DESFOQUE = 6;
+
+  /** Lado da miniatura de que a variante suave deriva: 80 px ampliado para 400 px (× 5,0). */
+  static final int LADO_DA_MINIATURA_SUAVE = 80;
+
+  /** Maior lado da variante suave, em pixels. */
+  static final int LADO_DA_SUAVE = 400;
+
+  /** Desvio padrão do desfoque gaussiano da variante suave, em pixels. */
+  private static final double DESVIO_DO_DESFOQUE_SUAVE = 2.5;
 
   /** Abaixo disso, a falha de escrita do vips é tratada como disco cheio (503), não imagem ruim. */
   private static final long ESPACO_MINIMO = 64L * 1024 * 1024;
@@ -116,7 +122,50 @@ final class ProcessadorDeImagemVips implements ProcessadorDeImagem {
     }
   }
 
+  @Override
+  public Path gerarSuave(Path origemNitida) {
+    java.util.Objects.requireNonNull(origemNitida, "origemNitida");
+    adquirirVaga();
+    try {
+      long prazoFinal = System.nanoTime() + config.prazo().toNanos();
+      String id = UUID.randomUUID().toString();
+      Path suave = tmp.resolve(id + "-suave.webp");
+      boolean pronta = false;
+      try {
+        Files.createDirectories(tmp);
+        gerarVarianteDesfocada(
+            origemNitida,
+            suave,
+            LADO_DA_MINIATURA_SUAVE,
+            LADO_DA_SUAVE,
+            DESVIO_DO_DESFOQUE_SUAVE,
+            id + "-s",
+            prazoFinal);
+        pronta = true;
+        return suave;
+      } catch (IOException e) {
+        LOG.warn("Falha de E/S ao gerar variante suave", e);
+        throw indisponivel();
+      } finally {
+        if (!pronta) {
+          apagar(suave);
+        }
+      }
+    } finally {
+      vagas.release();
+    }
+  }
+
   private ImagemProcessada processarNaVaga(InputStream arquivo) {
+    adquirirVaga();
+    try {
+      return processarAte(arquivo, System.nanoTime() + config.prazo().toNanos());
+    } finally {
+      vagas.release();
+    }
+  }
+
+  private void adquirirVaga() {
     try {
       if (!vagas.tryAcquire(config.espera().toNanos(), TimeUnit.NANOSECONDS)) {
         throw indisponivel();
@@ -125,11 +174,6 @@ final class ProcessadorDeImagemVips implements ProcessadorDeImagem {
       Thread.currentThread().interrupt();
       throw indisponivel();
     }
-    try {
-      return processarAte(arquivo, System.nanoTime() + config.prazo().toNanos());
-    } finally {
-      vagas.release();
-    }
   }
 
   private ImagemProcessada processarAte(InputStream arquivo, long prazoFinal) {
@@ -137,10 +181,8 @@ final class ProcessadorDeImagemVips implements ProcessadorDeImagem {
     Path entrada = tmp.resolve(id + ".entrada");
     Path nitida = tmp.resolve(id + "-n.webp");
     Path borrada = tmp.resolve(id + "-b.webp");
+    Path suave = tmp.resolve(id + "-s.webp");
     Path paraModeracao = tmp.resolve(id + "-m.jpg");
-    // PNG e não .v: o VIPS_BLOCK_UNTRUSTED bloqueia o vipsload.
-    Path miniatura = tmp.resolve(id + "-" + LADO_DA_MINIATURA + ".png");
-    Path ampliada = tmp.resolve(id + "-" + LADO_DA_BORRADA + ".png");
     boolean pronta = false;
     try {
       Files.createDirectories(tmp);
@@ -148,12 +190,28 @@ final class ProcessadorDeImagemVips implements ProcessadorDeImagem {
       exigirFormatoAceito(entrada);
       exigirDimensoesAceitas(entrada, prazoFinal);
       gerarNitida(entrada, nitida, prazoFinal);
-      gerarBorrada(nitida, miniatura, ampliada, borrada, prazoFinal);
+      gerarVarianteDesfocada(
+          nitida,
+          borrada,
+          LADO_DA_MINIATURA,
+          LADO_DA_BORRADA,
+          DESVIO_DO_DESFOQUE,
+          id + "-b",
+          prazoFinal);
+      gerarVarianteDesfocada(
+          nitida,
+          suave,
+          LADO_DA_MINIATURA_SUAVE,
+          LADO_DA_SUAVE,
+          DESVIO_DO_DESFOQUE_SUAVE,
+          id + "-s",
+          prazoFinal);
       derivar(prazoFinal, "copy", nitida.toString(), paraModeracao + SAIDA_JPEG);
       ImagemProcessada imagem =
           new ImagemProcessada(
               nitida,
               borrada,
+              suave,
               paraModeracao,
               ladoGerado(nitida, LARGURA, prazoFinal),
               ladoGerado(nitida, ALTURA, prazoFinal));
@@ -163,9 +221,9 @@ final class ProcessadorDeImagemVips implements ProcessadorDeImagem {
       LOG.warn("Falha de E/S ao processar uma imagem", e);
       throw indisponivel();
     } finally {
-      apagar(entrada, miniatura, ampliada);
+      apagar(entrada);
       if (!pronta) {
-        apagar(nitida, borrada, paraModeracao);
+        apagar(nitida, borrada, suave, paraModeracao);
       }
     }
   }
@@ -202,29 +260,45 @@ final class ProcessadorDeImagemVips implements ProcessadorDeImagem {
     throw invalida();
   }
 
-  /** Miniatura de 32 px, ampliada a 400 sem interpolar detalhe e desfocada. */
-  private void gerarBorrada(
-      Path nitida, Path miniatura, Path ampliada, Path borrada, long prazoFinal) {
-    derivar(
-        prazoFinal,
-        "thumbnail",
-        nitida.toString(),
-        miniatura.toString(),
-        String.valueOf(LADO_DA_MINIATURA));
-    derivar(
-        prazoFinal,
-        "resize",
-        miniatura.toString(),
-        ampliada.toString(),
-        String.valueOf(ESCALA_DA_BORRADA),
-        "--kernel",
-        "linear");
-    derivar(
-        prazoFinal,
-        "gaussblur",
-        ampliada.toString(),
-        borrada + SAIDA_WEBP,
-        String.valueOf(DESVIO_DO_DESFOQUE));
+  /**
+   * Miniatura intermediária em PNG (não {@code .v}, pois {@code VIPS_BLOCK_UNTRUSTED} bloqueia
+   * {@code vipsload}), ampliada até {@code ladoDestino} sem interpolar detalhe e desfocada.
+   */
+  private void gerarVarianteDesfocada(
+      Path nitida,
+      Path destinoWebp,
+      int ladoMiniatura,
+      int ladoDestino,
+      double desvioDesfoque,
+      String prefixoTmp,
+      long prazoFinal) {
+    Path miniatura = tmp.resolve(prefixoTmp + "-" + ladoMiniatura + ".png");
+    Path ampliada = tmp.resolve(prefixoTmp + "-" + ladoDestino + ".png");
+    double escala = (double) ladoDestino / ladoMiniatura;
+    try {
+      derivar(
+          prazoFinal,
+          "thumbnail",
+          nitida.toString(),
+          miniatura.toString(),
+          String.valueOf(ladoMiniatura));
+      derivar(
+          prazoFinal,
+          "resize",
+          miniatura.toString(),
+          ampliada.toString(),
+          String.valueOf(escala),
+          "--kernel",
+          "linear");
+      derivar(
+          prazoFinal,
+          "gaussblur",
+          ampliada.toString(),
+          destinoWebp + SAIDA_WEBP,
+          String.valueOf(desvioDesfoque));
+    } finally {
+      apagar(miniatura, ampliada);
+    }
   }
 
   private boolean semEspacoNoTmp() {

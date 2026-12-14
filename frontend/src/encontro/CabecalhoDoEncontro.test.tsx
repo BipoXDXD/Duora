@@ -52,4 +52,13 @@ describe("CabecalhoDoEncontro", () => {
     expect(screen.getByText("Bia")).toBeInTheDocument();
     expect(screen.queryByText(/fala/i)).not.toBeInTheDocument();
   });
+
+  it("exibe foto suavemente revelada sem remover nome nem cronometro", () => {
+    const suave = "/api/fotos/0193f1c2-7a4b-7c3d-8e5f-0a1b2c3d4e5f/suave";
+    const borrada = "/api/fotos/0193f1c2-7a4b-7c3d-8e5f-0a1b2c3d4e5f/borrada";
+    renderizar({ ...BIA, fotoBorradaUrl: borrada, fotoSuaveUrl: suave });
+
+    expect(screen.getByRole("img", { name: "Foto suavemente revelada de Bia" })).toHaveAttribute("src", suave);
+    expect(screen.getByText("Bia")).toBeInTheDocument();
+  });
 });

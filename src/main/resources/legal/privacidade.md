@@ -15,17 +15,17 @@ O controlador dos dados é o responsável pelo Duora. Para dúvidas e pedidos so
 - **E-mail e nascimento:** acesso, avisos e confirmação de idade mínima de 18 anos. Nascimento não é público.
 - **Aceites:** versão e data dos termos, desta política e do consentimento biométrico.
 - **Idioma do site:** guardado na conta para seus e-mails e avisos.
-- **Apelido, intenção, bio e pronomes opcionais:** apresentação nos encontros.
-- **Idiomas que você fala:** para o pareamento; a outra pessoa vê no seu cartão.
-- **Busca:** idade e raio escolhidos, para selecionar pessoas compatíveis.
-- **Foto:** reprocessada sem metadados e moderada pela Amazon Web Services (EUA), sem armazená-la; sinalização ou falha exige revisão humana. Conexões veem a versão nítida; demais pessoas, borrada.
-- **Gênero e quem quer conhecer:** dados sensíveis, com consentimento, só para pareamento, nunca exibidos. Desligar namoro ou apagar esses dados remove-os.
-- **Orientação:** opcional e sensível, com consentimento; não participa do pareamento e só conexões veem, se você permitir.
-- **Localização:** com consentimento, guardamos área de cerca de 5 km, descartando coordenadas exatas; exibimos faixas de distância.
+- **Apelido, intenção, bio e pronomes:** apresentação nos encontros.
+- **Idiomas que fala:** para o pareamento; a outra pessoa vê no cartão.
+- **Busca:** idade e raio para selecionar pessoas compatíveis.
+- **Foto:** reprocessada sem metadados e moderada pela Amazon Web Services (EUA), sem armazená-la; sinalização ou falha exige revisão humana. Conexões veem a versão nítida; demais pessoas, borrada (revelação gradual opcional e reversível para versão suave no encontro sob consentimento mútuo).
+- **Gênero e quem quer conhecer:** sensíveis, com consentimento, só para pareamento, nunca exibidos. Desligar namoro ou apagar remove-os.
+- **Orientação:** opcional e sensível, com consentimento; fora do pareamento e restrita a conexões, se permitir.
+- **Localização:** com consentimento, guardamos área de cerca de 5 km, sem coordenadas exatas; exibimos faixas de distância.
 - **Fila e pareamento:** usamos idade, idiomas, intenções, ajustes de busca, dados de namoro (com seu consentimento) e a área de cerca de 5 km para achar alguém compatível. Nada disso é copiado para a fila.
-- **Sala e conexões:** apelidos, assentos, reservas, contatos, sessões e chaves de repetição mantêm a continuidade com segurança. Convite reapresentável fica em claro; credencial de assento, só como resumo criptográfico.
+- **Sala e conexões:** apelidos, assentos, reservas, contatos, sessões e chaves de repetição mantêm a continuidade com segurança. Convite reapresentável fica em claro; credencial, só como resumo criptográfico.
 - **Chat, denúncias e bloqueios:** encontro e proteção. Em conexões, texto persistente; avisos trazem só referências atuais.
-- **Avisos no navegador:** opcionais; guardamos só endereço de entrega e fuso (para não avisar de madrugada), sem nome, foto ou texto.
+- **Avisos no navegador:** opcionais; guardamos endereço de entrega e fuso (sem avisar de madrugada), sem nome, foto ou texto.
 
 ## Verificação de idade
 

@@ -23,9 +23,10 @@ import org.springframework.web.bind.annotation.RestController;
  * não existe, a sem permissão, o id malformado e a variante desconhecida (por isso os dois chegam
  * como texto: a conversão do Spring daria 400).
  *
- * <p>A nítida explicita {@code Cache-Control: private, no-store}. A borrada troca o valor por cache
- * privado curto, separado por sessão. Os dois cabeçalhos entram por {@code setHeader}, que
- * substitui: a resposta sai com um só {@code Cache-Control}.
+ * <p>A nítida e a suave explicitam {@code Cache-Control: private, no-store} para revogação
+ * imediata. A borrada troca o valor por cache privado curto, separado por sessão. Os dois
+ * cabeçalhos entram por {@code setHeader}, que substitui: a resposta sai com um só {@code
+ * Cache-Control}.
  */
 @RestController
 class FotosController {

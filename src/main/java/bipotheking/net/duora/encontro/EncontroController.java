@@ -118,6 +118,13 @@ class EncontroController {
         sessao, () -> encontros.consentirImagens(sessao.conta(), pedido.aceito()));
   }
 
+  @PostMapping("/revelacao-foto/consentimento")
+  Visao consentirRevelacaoFoto(
+      @ContaAtual SessaoAtiva sessao, @RequestBody Pedidos.ConsentimentoDeRevelacaoFoto pedido) {
+    return acesso.executar(
+        sessao, () -> encontros.consentirRevelacaoFoto(sessao.conta(), pedido.aceito()));
+  }
+
   private String etag(Visao visao) {
     byte[] resumo = Segredos.sha256(json.writeValueAsBytes(visao));
     return "\"" + HexFormat.of().formatHex(resumo, 0, BYTES_ETAG) + "\"";

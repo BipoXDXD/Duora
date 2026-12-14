@@ -20,7 +20,8 @@ public record RetratoGravado(
     Optional<PedidoDeEncerrarGravado> pedidoDeEncerrar,
     Set<Assento> consentimentoDeImagens,
     Optional<FaseDoEncontro> faseNativa,
-    boolean avisoFinalEnviado) {
+    boolean avisoFinalEnviado,
+    Set<Assento> consentimentoDeRevelacaoFoto) {
 
   public RetratoGravado {
     Objects.requireNonNull(faseDoEncontro);
@@ -29,6 +30,26 @@ public record RetratoGravado(
     Objects.requireNonNull(pedidoDeEncerrar);
     consentimentoDeImagens = Set.copyOf(consentimentoDeImagens);
     Objects.requireNonNull(faseNativa);
+    consentimentoDeRevelacaoFoto = Set.copyOf(consentimentoDeRevelacaoFoto);
+  }
+
+  public RetratoGravado(
+      String faseDoEncontro,
+      Estado jogo,
+      Map<Assento, ParticipanteGravado> participantes,
+      Optional<PedidoDeEncerrarGravado> pedidoDeEncerrar,
+      Set<Assento> consentimentoDeImagens,
+      Optional<FaseDoEncontro> faseNativa,
+      boolean avisoFinalEnviado) {
+    this(
+        faseDoEncontro,
+        jogo,
+        participantes,
+        pedidoDeEncerrar,
+        consentimentoDeImagens,
+        faseNativa,
+        avisoFinalEnviado,
+        Set.of());
   }
 
   public RetratoGravado(
@@ -44,7 +65,8 @@ public record RetratoGravado(
         pedidoDeEncerrar,
         consentimentoDeImagens,
         Optional.empty(),
-        false);
+        false,
+        Set.of());
   }
 
   @Override

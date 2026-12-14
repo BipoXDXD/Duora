@@ -24,24 +24,30 @@ class ConfiguracaoDoPilotoJdbc implements RepositorioDeConfiguracao {
   public Optional<ValoresDaConfiguracao> ler() {
     return jdbc.sql(
             """
-            select cadastro_aberto, maximo_simultaneos
+            select cadastro_aberto, maximo_simultaneos, revelacao_gradual_ativa
             from configuracao_piloto
             where id = 1
             """)
         .query((rs, _) ->
             new ValoresDaConfiguracao(
-                rs.getBoolean("cadastro_aberto"), rs.getInt("maximo_simultaneos")))
+                rs.getBoolean("cadastro_aberto"),
+                rs.getInt("maximo_simultaneos"),
+                rs.getBoolean("revelacao_gradual_ativa")))
         .optional();
   }
 
   @Override
   public void salvarCadastro(
-      boolean cadastroAberto, int maximoPadrao, Instant alteradaEm, ContaId alteradaPor) {
+      boolean cadastroAberto,
+      int maximoPadrao,
+      boolean revelacaoGradualPadrao,
+      Instant alteradaEm,
+      ContaId alteradaPor) {
     jdbc.sql(
             """
             insert into configuracao_piloto
-              (id, cadastro_aberto, maximo_simultaneos, alterada_em, alterada_por)
-            values (1, :aberto, :maximoPadrao, :em, :por)
+              (id, cadastro_aberto, maximo_simultaneos, revelacao_gradual_ativa, alterada_em, alterada_por)
+            values (1, :aberto, :maximoPadrao, :revelacaoPadrao, :em, :por)
             on conflict (id) do update
               set cadastro_aberto = excluded.cadastro_aberto,
                   alterada_em = excluded.alterada_em,
@@ -49,6 +55,7 @@ class ConfiguracaoDoPilotoJdbc implements RepositorioDeConfiguracao {
             """)
         .param("aberto", cadastroAberto)
         .param("maximoPadrao", maximoPadrao)
+        .param("revelacaoPadrao", revelacaoGradualPadrao)
         .param("em", OffsetDateTime.ofInstant(alteradaEm, ZoneOffset.UTC))
         .param("por", alteradaPor.valor())
         .update();
@@ -58,13 +65,14 @@ class ConfiguracaoDoPilotoJdbc implements RepositorioDeConfiguracao {
   public void salvarCapacidade(
       int maximoSimultaneos,
       boolean cadastroAbertoPadrao,
+      boolean revelacaoGradualPadrao,
       Instant alteradaEm,
       ContaId alteradaPor) {
     jdbc.sql(
             """
             insert into configuracao_piloto
-              (id, cadastro_aberto, maximo_simultaneos, alterada_em, alterada_por)
-            values (1, :abertoPadrao, :maximo, :em, :por)
+              (id, cadastro_aberto, maximo_simultaneos, revelacao_gradual_ativa, alterada_em, alterada_por)
+            values (1, :abertoPadrao, :maximo, :revelacaoPadrao, :em, :por)
             on conflict (id) do update
               set maximo_simultaneos = excluded.maximo_simultaneos,
                   alterada_em = excluded.alterada_em,
@@ -72,6 +80,32 @@ class ConfiguracaoDoPilotoJdbc implements RepositorioDeConfiguracao {
             """)
         .param("abertoPadrao", cadastroAbertoPadrao)
         .param("maximo", maximoSimultaneos)
+        .param("revelacaoPadrao", revelacaoGradualPadrao)
+        .param("em", OffsetDateTime.ofInstant(alteradaEm, ZoneOffset.UTC))
+        .param("por", alteradaPor.valor())
+        .update();
+  }
+
+  @Override
+  public void salvarRevelacaoGradual(
+      boolean revelacaoGradualAtiva,
+      boolean cadastroAbertoPadrao,
+      int maximoPadrao,
+      Instant alteradaEm,
+      ContaId alteradaPor) {
+    jdbc.sql(
+            """
+            insert into configuracao_piloto
+              (id, cadastro_aberto, maximo_simultaneos, revelacao_gradual_ativa, alterada_em, alterada_por)
+            values (1, :abertoPadrao, :maximoPadrao, :revelacaoAtiva, :em, :por)
+            on conflict (id) do update
+              set revelacao_gradual_ativa = excluded.revelacao_gradual_ativa,
+                  alterada_em = excluded.alterada_em,
+                  alterada_por = excluded.alterada_por
+            """)
+        .param("abertoPadrao", cadastroAbertoPadrao)
+        .param("maximoPadrao", maximoPadrao)
+        .param("revelacaoAtiva", revelacaoGradualAtiva)
         .param("em", OffsetDateTime.ofInstant(alteradaEm, ZoneOffset.UTC))
         .param("por", alteradaPor.valor())
         .update();

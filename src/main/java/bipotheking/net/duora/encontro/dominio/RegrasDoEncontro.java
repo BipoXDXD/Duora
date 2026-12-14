@@ -8,6 +8,8 @@ import bipotheking.net.duora.encontro.dominio.FaseDoEncontro.AguardandoPresenca;
 import bipotheking.net.duora.encontro.dominio.FaseDoEncontro.EmAndamento;
 import bipotheking.net.duora.encontro.dominio.FaseDoEncontro.Encerrado;
 import bipotheking.net.duora.game.Assento;
+import bipotheking.net.duora.game.Composicao;
+import bipotheking.net.duora.game.Estado;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.EnumSet;
@@ -176,19 +178,69 @@ public final class RegrasDoEncontro {
         if (!agora.isBefore(terminoDe(andamento, limites))) {
           yield recusar();
         }
-        EnumSet<Assento> atualizado =
-            retrato.consentimentoDeImagens().isEmpty()
-                ? EnumSet.noneOf(Assento.class)
-                : EnumSet.copyOf(retrato.consentimentoDeImagens());
-        if (aceito) {
-          atualizado.add(quem);
-        } else {
-          atualizado.remove(quem);
-        }
-        yield aceitar(retrato.comConsentimentoDeImagens(atualizado));
+        yield aceitar(
+            retrato.comConsentimentoDeImagens(
+                atualizarConsentimento(retrato.consentimentoDeImagens(), quem, aceito)));
       }
       case AguardandoConvidado _, AguardandoPresenca _, Encerrado _ -> recusar();
     };
+  }
+
+  /**
+   * Registra ou retira o consentimento para revelação gradual da foto no encontro em andamento.
+   * Qualquer participante pode revogar a qualquer momento enquanto o encontro estiver ativo.
+   */
+  public static DecisaoDoEncontro consentirRevelacaoFoto(
+      RetratoDoEncontro retrato, Assento quem, boolean aceito) {
+    Objects.requireNonNull(retrato);
+    Objects.requireNonNull(quem);
+    if (!retrato.participantes().containsKey(quem) || !(retrato.fase() instanceof EmAndamento)) {
+      return recusar();
+    }
+    return aceitar(
+        retrato.comConsentimentoDeRevelacaoFoto(
+            atualizarConsentimento(retrato.consentimentoDeRevelacaoFoto(), quem, aceito)));
+  }
+
+  /**
+   * Versão determinística com relógio explícito para impedir consentimento após o término do
+   * encontro antes da varredura persistir o encerramento.
+   */
+  public static DecisaoDoEncontro consentirRevelacaoFoto(
+      RetratoDoEncontro retrato,
+      Assento quem,
+      boolean aceito,
+      Instant agora,
+      LimitesDoEncontro limites) {
+    Objects.requireNonNull(agora);
+    Objects.requireNonNull(limites);
+    if (retrato.fase() instanceof EmAndamento andamento
+        && !agora.isBefore(terminoDe(andamento, limites))) {
+      return recusar();
+    }
+    return consentirRevelacaoFoto(retrato, quem, aceito);
+  }
+
+  /**
+   * O marco de cooperação da revelação gradual exige ao menos uma peça colocada por cada assento na
+   * composição atual.
+   */
+  public static boolean marcoDeRevelacaoFotoAtingido(Estado estado) {
+    Objects.requireNonNull(estado);
+    Composicao composicao = estado.composicao();
+    return composicao.colocadas(Assento.A) >= 1 && composicao.colocadas(Assento.B) >= 1;
+  }
+
+  private static Set<Assento> atualizarConsentimento(
+      Set<Assento> atual, Assento quem, boolean aceito) {
+    EnumSet<Assento> atualizado =
+        atual.isEmpty() ? EnumSet.noneOf(Assento.class) : EnumSet.copyOf(atual);
+    if (aceito) {
+      atualizado.add(quem);
+    } else {
+      atualizado.remove(quem);
+    }
+    return atualizado;
   }
 
   /** Saída unilateral de qualquer participante válido antes do encerramento. */

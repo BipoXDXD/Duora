@@ -31,6 +31,8 @@ class PilotoAdminController {
 
   record CapacidadeRequisicao(@Nullable Integer maximo) {}
 
+  record RevelacaoGradualRequisicao(@Nullable Boolean ativa) {}
+
   @GetMapping
   EstadoDoPiloto estado(@ContaAtual ContaId admin) {
     return configuracao.estado();
@@ -53,6 +55,16 @@ class PilotoAdminController {
       throw CodigoWeb.corpoInvalido();
     }
     configuracao.definirCapacidade(admin, corpo.maximo());
+    return ResponseEntity.noContent().build();
+  }
+
+  @PutMapping("/revelacao-gradual")
+  ResponseEntity<Void> definirRevelacaoGradual(
+      @ContaAtual ContaId admin, @RequestBody RevelacaoGradualRequisicao corpo) {
+    if (corpo.ativa() == null) {
+      throw CodigoWeb.corpoInvalido();
+    }
+    configuracao.definirRevelacaoGradual(admin, corpo.ativa());
     return ResponseEntity.noContent().build();
   }
 }

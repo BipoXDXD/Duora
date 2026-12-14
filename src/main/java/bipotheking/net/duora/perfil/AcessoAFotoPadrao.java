@@ -45,7 +45,7 @@ public class AcessoAFotoPadrao implements AcessoAFoto {
         () -> conexao.getIfAvailable(() -> SEM_CONEXAO));
   }
 
-  private AcessoAFotoPadrao(
+  AcessoAFotoPadrao(
       ConsultaDeContas contas,
       RelacaoParaFoto relacao,
       Supplier<BloqueioParaFoto> bloqueio,
@@ -70,6 +70,9 @@ public class AcessoAFotoPadrao implements AcessoAFoto {
     }
     if (conexao.get().ativaEntre(quemVe, titular)) {
       return NivelDeAcesso.NITIDA;
+    }
+    if (relacao.revelacaoGradualAtivaEntre(quemVe, titular)) {
+      return NivelDeAcesso.SUAVE;
     }
     return relacao.compartilhamEncontroAtivoOuRecente(quemVe, titular, JANELA_DO_PAR)
         ? NivelDeAcesso.BORRADA

@@ -1,16 +1,19 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it } from "vitest";
 import type { Parceiro } from "../dominio/visao";
+import { importarEmIngles } from "../teste/emIngles";
 import { FotoDoPar } from "./FotoDoPar";
 
 const FOTO = "/api/fotos/0193f1c2-7a4b-7c3d-8e5f-0a1b2c3d4e5f/borrada";
+const FOTO_SUAVE = "/api/fotos/0193f1c2-7a4b-7c3d-8e5f-0a1b2c3d4e5f/suave";
 const OUTRA_FOTO = "/api/fotos/0193f1c2-7a4b-7c3d-8e5f-0a1b2c3d4e50/borrada";
-const parceiro = (foto: unknown): Parceiro => ({
+const parceiro = (foto: unknown, suave?: unknown): Parceiro => ({
   assento: "B",
   nome: "Bruno",
   conectado: true,
   // O transporte recebe JSON: valores desconhecidos precisam ser recusados também em runtime.
   fotoBorradaUrl: foto as string | null | undefined,
+  ...(suave !== undefined ? { fotoSuaveUrl: suave as string | null | undefined } : {}),
 });
 
 it.each([
@@ -72,4 +75,41 @@ it("erro mantém foco e silhueta até receber outra URL eleita, sem recriar a im
   );
   expect(screen.getByRole("img", { name: "Foto de Bruno" })).toHaveAttribute("src", OUTRA_FOTO);
   expect(screen.getByRole("button", { name: "Sair" })).toHaveFocus();
+});
+
+it("fotoSuaveUrl valida substitui a borrada com alt distinto e volta ao desfoque na revogacao", () => {
+  const { rerender } = render(<FotoDoPar parceiro={parceiro(FOTO, FOTO_SUAVE)} />);
+  const suave = screen.getByRole("img", { name: "Foto suavemente revelada de Bruno" });
+  expect(suave).toHaveAttribute("src", FOTO_SUAVE);
+  expect(suave).toHaveAttribute("loading", "eager");
+
+  rerender(<FotoDoPar parceiro={parceiro(FOTO, null)} />);
+  const borrada = screen.getByRole("img", { name: "Foto de Bruno" });
+  expect(borrada).toHaveAttribute("src", FOTO);
+});
+
+it.each([
+  { caso: "suave null", valor: null },
+  { caso: "suave objeto", valor: { url: FOTO_SUAVE } },
+  { caso: "suave numero", valor: 1 },
+  { caso: "suave nítida", valor: "/api/fotos/0193f1c2-7a4b-7c3d-8e5f-0a1b2c3d4e5f/nitida" },
+  { caso: "suave externa", valor: "https://externo.invalid" + FOTO_SUAVE },
+  { caso: "suave absoluta", valor: "http://localhost" + FOTO_SUAVE },
+  { caso: "suave query", valor: FOTO_SUAVE + "?variante=nitida" },
+  { caso: "suave fragmento", valor: FOTO_SUAVE + "#nitida" },
+  { caso: "suave espaço", valor: " " + FOTO_SUAVE },
+  { caso: "suave quebra de linha", valor: FOTO_SUAVE + "\n" },
+  { caso: "suave UUID malformado", valor: "/api/fotos/abc/suave" },
+  { caso: "suave escape", valor: "/api/fotos/%2e%2e/suave" },
+])("$caso cai automaticamente para fotoBorradaUrl", ({ valor }) => {
+  render(<FotoDoPar parceiro={parceiro(FOTO, valor)} />);
+  const foto = screen.getByRole("img", { name: "Foto de Bruno" });
+  expect(foto).toHaveAttribute("src", FOTO);
+});
+
+it("fotoSuaveUrl usa alt distinto em ingles", async () => {
+  const { FotoDoPar: FotoDoParEn } = await importarEmIngles(() => import("./FotoDoPar"));
+  render(<FotoDoParEn parceiro={parceiro(FOTO, FOTO_SUAVE)} />);
+  const suave = screen.getByRole("img", { name: "Softly revealed photo of Bruno" });
+  expect(suave).toHaveAttribute("src", FOTO_SUAVE);
 });

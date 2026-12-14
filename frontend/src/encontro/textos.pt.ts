@@ -2,6 +2,7 @@
 export const encontro = {
   ENCONTRO: {
     fotoDe: (nome: string) => `Foto de ${nome}`,
+    fotoSuaveDe: (nome: string) => `Foto suavemente revelada de ${nome}`,
     restante: (minutos: string) => `Faltam ${minutos} min`,
     faltam5: "Faltam 5 minutos.",
     tentarDeNovo: "Tentar de novo",

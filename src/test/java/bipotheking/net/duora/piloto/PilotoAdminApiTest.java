@@ -78,6 +78,21 @@ class PilotoAdminApiTest extends BancoDeTeste {
                 .content("{\"maximo\":5}"))
         .andExpect(status().isForbidden())
         .andExpect(jsonPath("$.codigo").value("ACESSO_NEGADO"));
+
+    mvc.perform(
+            put("/api/admin/piloto/revelacao-gradual")
+                .header(MesmaOrigem.CABECALHO, "1")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"ativa\":true}"))
+        .andExpect(status().isUnauthorized());
+    mvc.perform(
+            put("/api/admin/piloto/revelacao-gradual")
+                .header(MesmaOrigem.CABECALHO, "1")
+                .cookie(cookie(comum))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"ativa\":true}"))
+        .andExpect(status().isForbidden())
+        .andExpect(jsonPath("$.codigo").value("ACESSO_NEGADO"));
   }
 
   @Test
@@ -99,6 +114,18 @@ class PilotoAdminApiTest extends BancoDeTeste {
     for (String invalido : new String[] {"{}", "{\"maximo\":null}", "{\"maximo\":5,\"extra\":1}"}) {
       mvc.perform(
               put("/api/admin/piloto/capacidade")
+                  .header(MesmaOrigem.CABECALHO, "1")
+                  .cookie(cookie(admin))
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(invalido))
+          .andExpect(status().isBadRequest())
+          .andExpect(jsonPath("$.codigo").value("CORPO_INVALIDO"));
+    }
+
+    for (String invalido :
+        new String[] {"{}", "{\"ativa\":null}", "{\"ativa\":true,\"extra\":1}"}) {
+      mvc.perform(
+              put("/api/admin/piloto/revelacao-gradual")
                   .header(MesmaOrigem.CABECALHO, "1")
                   .cookie(cookie(admin))
                   .contentType(MediaType.APPLICATION_JSON)
@@ -146,6 +173,14 @@ class PilotoAdminApiTest extends BancoDeTeste {
                 .content("{\"maximo\":5}"))
         .andExpect(status().isNoContent());
 
+    mvc.perform(
+            put("/api/admin/piloto/revelacao-gradual")
+                .header(MesmaOrigem.CABECALHO, "1")
+                .cookie(cookie(admin))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"ativa\":true}"))
+        .andExpect(status().isNoContent());
+
     String corpo =
         mvc.perform(get("/api/admin/piloto").cookie(cookie(admin)))
             .andExpect(status().isOk())
@@ -158,20 +193,43 @@ class PilotoAdminApiTest extends BancoDeTeste {
         .containsExactlyInAnyOrder(
             "cadastroAberto",
             "maximoSimultaneos",
+            "revelacaoGradualAtiva",
             "encontrosAtivos",
             "aguardandoVaga",
             "esperaMaisLonga");
     assertThat(raiz.get("cadastroAberto").asBoolean()).isFalse();
     assertThat(raiz.get("maximoSimultaneos").asInt()).isEqualTo(5);
+    assertThat(raiz.get("revelacaoGradualAtiva").asBoolean()).isTrue();
     assertThat(raiz.get("encontrosAtivos").asInt()).isZero();
     assertThat(raiz.get("aguardandoVaga").asInt()).isZero();
     assertThat(raiz.get("esperaMaisLonga").isNull()).isTrue();
+
+    mvc.perform(
+            put("/api/admin/piloto/revelacao-gradual")
+                .header(MesmaOrigem.CABECALHO, "1")
+                .cookie(cookie(admin))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"ativa\":false}"))
+        .andExpect(status().isNoContent());
+
+    String corpoDesligado =
+        mvc.perform(get("/api/admin/piloto").cookie(cookie(admin)))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    assertThat(json.readTree(corpoDesligado).get("revelacaoGradualAtiva").asBoolean()).isFalse();
 
     var acoes =
         jdbc.sql("select tipo, alvo_ref from acao_admin order by seq")
             .query((rs, _) -> rs.getString("tipo") + ":" + rs.getString("alvo_ref"))
             .list();
-    assertThat(acoes).containsExactly("CADASTRO_ALTERADO:fechado", "CAPACIDADE_ALTERADA:5");
+    assertThat(acoes)
+        .containsExactly(
+            "CADASTRO_ALTERADO:fechado",
+            "CAPACIDADE_ALTERADA:5",
+            "REVELACAO_GRADUAL_ALTERADA:ativa",
+            "REVELACAO_GRADUAL_ALTERADA:desativada");
   }
 
   private static Set<String> chaves(JsonNode node) {

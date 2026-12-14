@@ -166,6 +166,7 @@ export interface EstadoDoPiloto {
   encontrosAtivos: number;
   aguardandoVaga: number;
   esperaMaisLonga: string | null;
+  revelacaoGradualAtiva?: boolean;
 }
 
 export type ResultadoDoCriterio = "AMOSTRA_INSUFICIENTE" | "VALIDADO" | "PARCIAL" | "NAO_VALIDADO";
@@ -331,6 +332,10 @@ export function alterarCadastroPilotoAdmin(aberto: boolean): Promise<void> {
 
 export function alterarCapacidadePilotoAdmin(maximo: number): Promise<void> {
   return putAdmin("/admin/piloto/capacidade", { maximo });
+}
+
+export function alterarRevelacaoGradualPilotoAdmin(ativa: boolean): Promise<void> {
+  return putAdmin("/admin/piloto/revelacao-gradual", { ativa });
 }
 
 export function obterMetricasAdmin(de: string, ate: string): Promise<MetricasDoPilotoResposta> {

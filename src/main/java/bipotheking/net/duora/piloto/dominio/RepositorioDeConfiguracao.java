@@ -8,13 +8,29 @@ import java.util.Optional;
 public interface RepositorioDeConfiguracao {
 
   /** Valores gravados na tabela de configuração do piloto. */
-  record ValoresDaConfiguracao(boolean cadastroAberto, int maximoSimultaneos) {}
+  record ValoresDaConfiguracao(
+      boolean cadastroAberto, int maximoSimultaneos, boolean revelacaoGradualAtiva) {}
 
   Optional<ValoresDaConfiguracao> ler();
 
   void salvarCadastro(
-      boolean cadastroAberto, int maximoPadrao, Instant alteradaEm, ContaId alteradaPor);
+      boolean cadastroAberto,
+      int maximoPadrao,
+      boolean revelacaoGradualPadrao,
+      Instant alteradaEm,
+      ContaId alteradaPor);
 
   void salvarCapacidade(
-      int maximoSimultaneos, boolean cadastroAbertoPadrao, Instant alteradaEm, ContaId alteradaPor);
+      int maximoSimultaneos,
+      boolean cadastroAbertoPadrao,
+      boolean revelacaoGradualPadrao,
+      Instant alteradaEm,
+      ContaId alteradaPor);
+
+  void salvarRevelacaoGradual(
+      boolean revelacaoGradualAtiva,
+      boolean cadastroAbertoPadrao,
+      int maximoPadrao,
+      Instant alteradaEm,
+      ContaId alteradaPor);
 }

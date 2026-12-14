@@ -8,6 +8,7 @@ import java.util.Optional;
 public record EstadoDoPiloto(
     boolean cadastroAberto,
     int maximoSimultaneos,
+    boolean revelacaoGradualAtiva,
     int encontrosAtivos,
     int aguardandoVaga,
     Optional<Instant> esperaMaisLonga) {

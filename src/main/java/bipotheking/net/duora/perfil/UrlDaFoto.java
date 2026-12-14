@@ -21,6 +21,11 @@ public final class UrlDaFoto {
     return de(foto, Variante.BORRADA);
   }
 
+  /** {@code /api/fotos/<uuid>/suave}. */
+  public static String suave(FotoId foto) {
+    return de(foto, Variante.SUAVE);
+  }
+
   /** Extrai o {@link FotoId} quando a URL segue o contrato da variante borrada. */
   public static Optional<FotoId> idDeBorrada(String url) {
     String sufixo = "/" + Variante.BORRADA.sufixo();

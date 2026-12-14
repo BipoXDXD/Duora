@@ -26,6 +26,9 @@ class AcessoAFotoPadraoTest {
 
   private final Map<ContaId, ContaResumo> contas = new HashMap<>();
   private final Set<Set<ContaId>> encontrosRecentes = new HashSet<>();
+  private final Set<Set<ContaId>> revelacaoGradualAtiva = new HashSet<>();
+  private final Set<Set<ContaId>> bloqueios = new HashSet<>();
+  private final Set<Set<ContaId>> conexoes = new HashSet<>();
   private @org.jspecify.annotations.Nullable Duration ultimaJanela;
   private final AcessoAFoto acesso =
       new AcessoAFotoPadrao(
@@ -40,10 +43,21 @@ class AcessoAFotoPadraoTest {
               throw new UnsupportedOperationException("o acesso à foto lê uma conta por vez");
             }
           },
-          (quemVe, titular, janela) -> {
-            ultimaJanela = janela;
-            return encontrosRecentes.contains(Set.of(quemVe, titular));
-          });
+          new RelacaoParaFoto() {
+            @Override
+            public boolean compartilhamEncontroAtivoOuRecente(
+                ContaId quemVe, ContaId titular, Duration janela) {
+              ultimaJanela = janela;
+              return encontrosRecentes.contains(Set.of(quemVe, titular));
+            }
+
+            @Override
+            public boolean revelacaoGradualAtivaEntre(ContaId quemVe, ContaId titular) {
+              return revelacaoGradualAtiva.contains(Set.of(quemVe, titular));
+            }
+          },
+          () -> (a, b) -> bloqueios.contains(Set.of(a, b)),
+          () -> (a, b) -> conexoes.contains(Set.of(a, b)));
 
   @Test
   void titularVeNitida() {
@@ -88,6 +102,34 @@ class AcessoAFotoPadraoTest {
 
     assertThat(acesso.nivel(par, titular)).isEqualTo(NivelDeAcesso.NENHUM);
     assertThat(acesso.nivel(titular, titular)).isEqualTo(NivelDeAcesso.NENHUM);
+  }
+
+  @Test
+  void revelacaoGradualAtivaLiberaNivelSuaveSemLiberarNitida() {
+    ContaId titular = conta(EstadoConta.ATIVA);
+    ContaId par = conta(EstadoConta.ATIVA);
+    encontrosRecentes.add(Set.of(titular, par));
+    revelacaoGradualAtiva.add(Set.of(titular, par));
+
+    NivelDeAcesso nivel = acesso.nivel(par, titular);
+    assertThat(nivel).isEqualTo(NivelDeAcesso.SUAVE);
+    assertThat(nivel.permite(bipotheking.net.duora.web.Variante.BORRADA)).isTrue();
+    assertThat(nivel.permite(bipotheking.net.duora.web.Variante.SUAVE)).isTrue();
+    assertThat(nivel.permite(bipotheking.net.duora.web.Variante.NITIDA)).isFalse();
+  }
+
+  @Test
+  void bloqueioOuInatividadeBarraRevelacaoGradualEConexaoSobrepoeParaNitida() {
+    ContaId titular = conta(EstadoConta.ATIVA);
+    ContaId par = conta(EstadoConta.ATIVA);
+    revelacaoGradualAtiva.add(Set.of(titular, par));
+
+    bloqueios.add(Set.of(titular, par));
+    assertThat(acesso.nivel(par, titular)).isEqualTo(NivelDeAcesso.NENHUM);
+
+    bloqueios.clear();
+    conexoes.add(Set.of(titular, par));
+    assertThat(acesso.nivel(par, titular)).isEqualTo(NivelDeAcesso.NITIDA);
   }
 
   private ContaId conta(EstadoConta estado) {

@@ -10,4 +10,12 @@ import java.time.Duration;
 public interface RelacaoParaFoto {
 
   boolean compartilhamEncontroAtivoOuRecente(ContaId quemVe, ContaId titular, Duration janela);
+
+  /**
+   * Verdadeiro somente quando há encontro ativo entre as duas contas com o experimento ligado,
+   * consentimento mútuo vigente e marco de cooperação atingido (ao menos 1 peça cada).
+   */
+  default boolean revelacaoGradualAtivaEntre(ContaId quemVe, ContaId titular) {
+    return false;
+  }
 }

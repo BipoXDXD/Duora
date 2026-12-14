@@ -45,11 +45,15 @@ record Visao(
     String conviteDaSala,
     @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable String encontroId,
     @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable VisaoEncontro encontro,
-    @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable VisaoImagens imagens) {
+    @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable VisaoImagens imagens,
+    @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable VisaoRevelacaoFoto revelacaoFoto) {
 
   private static final String BLOQUEIO_PORTAO = "ESPERE_PRIMEIRA_PECA";
 
   record VisaoImagens(boolean voce, boolean parceiro, boolean habilitadas) {}
+
+  record VisaoRevelacaoFoto(
+      boolean disponivel, boolean voce, boolean parceiro, boolean ativa, boolean marcoAtingido) {}
 
   record VisaoPedidoDeEncerrar(boolean deVoce) {}
 
@@ -66,6 +70,7 @@ record Visao(
       String nome,
       boolean conectado,
       @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable String fotoBorradaUrl,
+      @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable String fotoSuaveUrl,
       @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Set<Idioma> idiomasFalados,
       @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Set<Idioma> idiomasEmComum) {}
 
@@ -168,6 +173,36 @@ record Visao(
       @Nullable String fotoBorradaParceiro,
       @Nullable VisaoImagens imagens,
       @Nullable IdiomasDoParceiro idiomas) {
+    return de(
+        cenario,
+        retrato,
+        resumoConvite,
+        quem,
+        agora,
+        limites,
+        encontroId,
+        encontro,
+        fotoBorradaParceiro,
+        null,
+        imagens,
+        null,
+        idiomas);
+  }
+
+  static Visao de(
+      Cenario cenario,
+      Retrato retrato,
+      String resumoConvite,
+      Assento quem,
+      Instant agora,
+      LimitesSala limites,
+      @Nullable String encontroId,
+      @Nullable VisaoEncontro encontro,
+      @Nullable String fotoBorradaParceiro,
+      @Nullable String fotoSuaveParceiro,
+      @Nullable VisaoImagens imagens,
+      @Nullable VisaoRevelacaoFoto revelacaoFoto,
+      @Nullable IdiomasDoParceiro idiomas) {
     Estado estado = retrato.estado();
     Assento outro = quem.parceiro();
     return new Visao(
@@ -183,6 +218,7 @@ record Visao(
                     p.apelido().valor(),
                     retrato.conectado(outro, agora, limites),
                     fotoBorradaParceiro,
+                    fotoSuaveParceiro,
                     idiomas == null ? null : idiomas.falados(),
                     idiomas == null ? null : idiomas.emComum()))
             .orElse(null),
@@ -203,7 +239,8 @@ record Visao(
         resumoConvite,
         encontroId,
         encontro,
-        imagens);
+        imagens,
+        revelacaoFoto);
   }
 
   private static @Nullable VisaoAbertura abertura(

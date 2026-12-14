@@ -120,3 +120,36 @@ export const AVISO_DE_SAIDA = emIdioma({
     abrir: (dominio: string) => `Open ${dominio}`,
   },
 });
+
+export const REVELACAO_FOTO = emIdioma({
+  pt: {
+    regiao: "Revelação gradual da foto",
+    suavizar: "Suavizar foto",
+    cancelar: "Cancelar",
+    aceitar: "Aceitar",
+    voltarAoDesfoque: "Voltar ao desfoque",
+    outraPessoaInicio: "A outra pessoa",
+    outraPessoaMeio: "outra pessoa",
+    explicacao: "Só muda se os dois aceitarem e colocarem uma peça cada; a foto nítida só aparece após a conexão.",
+    aguardando: (par: string) => `Aguardando ${par} aceitar`,
+    parPropos: (par: string) => `${par} propôs suavizar a foto`,
+    aguardandoMarco: "Coloquem ao menos uma peça cada para suavizar a foto",
+    suavizada: "Foto suavizada pelos dois",
+    falha: "Não foi possível atualizar a revelação gradual da foto.",
+  },
+  en: {
+    regiao: "Gradual photo reveal",
+    suavizar: "Soften photo",
+    cancelar: "Cancel",
+    aceitar: "Accept",
+    voltarAoDesfoque: "Return to blur",
+    outraPessoaInicio: "The other person",
+    outraPessoaMeio: "the other person",
+    explicacao: "Only changes if you both agree and place a piece each. The clear photo only appears after connecting.",
+    aguardando: (par: string) => `Waiting for ${par} to accept`,
+    parPropos: (par: string) => `${par} offered to soften the photo`,
+    aguardandoMarco: "Place at least one piece each to soften the photo",
+    suavizada: "Photo softened by both",
+    falha: "We couldn't update the photo reveal preference.",
+  },
+});

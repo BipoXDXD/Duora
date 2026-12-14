@@ -96,6 +96,10 @@ public final class RetratoJson {
                 Optional.ofNullable(pessoa.idiomas()).map(IdiomasFalados::de));
         exigir(participantes.putIfAbsent(participante.assento(), participante) == null);
       }
+      Set<Assento> consentimentoRevelacao =
+          doc.consentimentoDeRevelacaoFoto() == null
+              ? Set.of()
+              : doc.consentimentoDeRevelacaoFoto();
       RetratoGravado retrato =
           new RetratoGravado(
               doc.faseDoEncontro(),
@@ -105,7 +109,8 @@ public final class RetratoJson {
                   .map(pedido -> new PedidoDeEncerrarGravado(pedido.de(), pedido.em())),
               doc.consentimentoDeImagens(),
               Optional.ofNullable(doc.faseNativa()).map(RetratoJson::lerFaseNativa),
-              Boolean.TRUE.equals(doc.avisoFinalEnviado()));
+              Boolean.TRUE.equals(doc.avisoFinalEnviado()),
+              consentimentoRevelacao);
       conferir(retrato);
       return retrato;
     } catch (RuntimeException erro) {
@@ -146,6 +151,10 @@ public final class RetratoJson {
     Pedido pedido = retrato.pedidoDeEncerrar().map(p -> new Pedido(p.de(), p.em())).orElse(null);
     FaseNativa faseNativa = retrato.faseNativa().map(RetratoJson::gravarFaseNativa).orElse(null);
     Boolean avisoFinalEnviado = retrato.avisoFinalEnviado() ? Boolean.TRUE : null;
+    Set<Assento> consentimentoRevelacao =
+        retrato.consentimentoDeRevelacaoFoto().isEmpty()
+            ? null
+            : retrato.consentimentoDeRevelacaoFoto();
     return new Documento(
         FORMATO,
         retrato.faseDoEncontro(),
@@ -161,7 +170,8 @@ public final class RetratoJson {
         pedido,
         retrato.consentimentoDeImagens(),
         faseNativa,
-        avisoFinalEnviado);
+        avisoFinalEnviado,
+        consentimentoRevelacao);
   }
 
   private static void conferirEstrutura(JsonNode raiz) {
@@ -242,6 +252,10 @@ public final class RetratoJson {
     JsonNode avisoFinal = raiz.get("avisoFinalEnviado");
     if (avisoFinal != null && !avisoFinal.isNull()) {
       exigir(avisoFinal.isBoolean());
+    }
+    JsonNode consentimentoRevelacao = raiz.get("consentimentoDeRevelacaoFoto");
+    if (consentimentoRevelacao != null && !consentimentoRevelacao.isNull()) {
+      assentos(consentimentoRevelacao);
     }
   }
 
@@ -350,6 +364,7 @@ public final class RetratoJson {
         });
     Set<Assento> assentos = retrato.participantes().keySet();
     exigir(assentos.containsAll(retrato.consentimentoDeImagens()));
+    exigir(assentos.containsAll(retrato.consentimentoDeRevelacaoFoto()));
     exigir(assentos.containsAll(retrato.jogo().prontos()));
     retrato.pedidoDeEncerrar().ifPresent(pedido -> exigir(assentos.contains(pedido.de())));
     retrato
@@ -378,7 +393,11 @@ public final class RetratoJson {
         .faseNativa()
         .ifPresent(fase ->
             new RetratoDoEncontro(
-                fase, retrato.jogo(), retrato.participantes(), retrato.consentimentoDeImagens()));
+                fase,
+                retrato.jogo(),
+                retrato.participantes(),
+                retrato.consentimentoDeImagens(),
+                retrato.consentimentoDeRevelacaoFoto()));
   }
 
   private static FaseNativa gravarFaseNativa(FaseDoEncontro fase) {
@@ -470,7 +489,9 @@ public final class RetratoJson {
       @Nullable Pedido pedidoDeEncerrar,
       Set<Assento> consentimentoDeImagens,
       @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable FaseNativa faseNativa,
-      @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Boolean avisoFinalEnviado) {}
+      @JsonInclude(JsonInclude.Include.NON_NULL) @Nullable Boolean avisoFinalEnviado,
+      @JsonInclude(JsonInclude.Include.NON_NULL)
+          @Nullable Set<Assento> consentimentoDeRevelacaoFoto) {}
 
   @JsonInclude(JsonInclude.Include.NON_NULL)
   private record FaseNativa(

@@ -311,3 +311,30 @@ it("TelaDoEncontro em inglês, com a contagem de mensagens não lidas", async ()
   // O painel de voz é da pasta voz, traduzida e testada lá.
   esperarSemPortugues();
 });
+
+it("TelaDoEncontro em inglês com revelação gradual da foto disponível", async () => {
+  vi.spyOn(globalThis, "fetch").mockImplementation(() => Promise.resolve(respostaJson({ mensagens: [] })));
+  const { TelaDoEncontro, terracoEmIngles } = await importarEmIngles(async () => ({
+    ...(await import("./TelaDoEncontro")),
+    ...(await import("../teste/cenariosEmIngles")),
+  }));
+  const { canal } = canalFalso();
+  const visaoComRevelacao: Visao = {
+    ...VISAO,
+    revelacaoFoto: { disponivel: true, voce: false, parceiro: false, ativa: false, marcoAtingido: false },
+  };
+  const api: ApiDoCenario = {
+    obterSala: vi.fn().mockResolvedValue({ naoMudou: false, visao: visaoComRevelacao, etag: '"e1"' }),
+    moverPeca: vi.fn(),
+    sinalizar: vi.fn(),
+    marcarPronto: vi.fn(),
+    pedirAjuste: vi.fn(),
+    recusarAjuste: vi.fn(),
+    tocarAbertura: vi.fn(),
+    sair: vi.fn(),
+  };
+  render(<TelaDoEncontro cenario={terracoEmIngles()} api={api} canalEventos={canal} aoNavegar={vi.fn()} />);
+
+  expect(await screen.findByRole("button", { name: "Soften photo" })).toBeVisible();
+  esperarSemPortugues();
+});

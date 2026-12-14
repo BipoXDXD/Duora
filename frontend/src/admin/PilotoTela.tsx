@@ -11,7 +11,13 @@ import {
   seDisponivel,
 } from "../componentes/estilos";
 import { TITULO_DE_SECAO } from "../componentes/estilosDaCasca";
-import { alterarCadastroPilotoAdmin, alterarCapacidadePilotoAdmin, obterMetricasAdmin, obterPilotoAdmin } from "./api";
+import {
+  alterarCadastroPilotoAdmin,
+  alterarCapacidadePilotoAdmin,
+  alterarRevelacaoGradualPilotoAdmin,
+  obterMetricasAdmin,
+  obterPilotoAdmin,
+} from "./api";
 import { DialogoDeDecisao } from "./DialogoDeDecisao";
 import { intervaloParaPeriodo } from "./metricasUtil";
 import { EstadoDeCarregamento, EstadoDeErro } from "./ui";
@@ -59,6 +65,8 @@ export function PilotoTela(): ReactElement {
   const [dialogoCadastro, definirDialogoCadastro] = useState<"abrir" | "fechar" | null>(null);
   const [alterandoCadastro, definirAlterandoCadastro] = useState(false);
   const [erroCadastro, definirErroCadastro] = useState("");
+  const [alterandoRevelacao, definirAlterandoRevelacao] = useState(false);
+  const [erroRevelacao, definirErroRevelacao] = useState("");
   const [avisoSucesso, definirAvisoSucesso] = useState("");
   const campoCapacidade = useRef<HTMLInputElement>(null);
 
@@ -142,6 +150,35 @@ export function PilotoTela(): ReactElement {
     }
     void salvarCapacidadeValor(valor);
   }
+
+  async function alternarRevelacaoGradual(ativa: boolean): Promise<void> {
+    if (alterandoRevelacao) {
+      return;
+    }
+    definirAlterandoRevelacao(true);
+    definirErroRevelacao("");
+    definirAvisoSucesso("");
+    try {
+      await alterarRevelacaoGradualPilotoAdmin(ativa);
+      definirAvisoSucesso(
+        ativa ? "Revelação gradual da foto ligada para novos encontros." : "Revelação gradual da foto desligada.",
+      );
+      atualizarTudo();
+    } catch (causa) {
+      definirErroRevelacao(
+        mensagemDeErro(
+          causa,
+          ativa
+            ? "Não foi possível ligar a revelação gradual da foto."
+            : "Não foi possível desligar a revelação gradual da foto.",
+        ),
+      );
+    } finally {
+      definirAlterandoRevelacao(false);
+    }
+  }
+
+  const revelacaoGradualAtiva = piloto?.revelacaoGradualAtiva ?? false;
 
   return (
     <section aria-labelledby="titulo-piloto" className="grid gap-(--e-5) min-w-0">
@@ -342,6 +379,72 @@ export function PilotoTela(): ReactElement {
               </form>
             </section>
           </div>
+
+          <section
+            aria-labelledby="titulo-revelacao-gradual-piloto"
+            className="p-(--e-5) rounded-(--raio) border border-ceu-600 bg-noite-800 grid gap-(--e-4) min-w-0 forced-colors:border-[CanvasText]"
+          >
+            <div className="grid gap-(--e-2)">
+              <div className="flex flex-wrap items-center justify-between gap-(--e-2)">
+                <h2 id="titulo-revelacao-gradual-piloto" className={TITULO_DE_SECAO}>
+                  Revelação gradual da foto no encontro
+                </h2>
+                <span
+                  className={[
+                    "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[0.75rem] font-semibold",
+                    revelacaoGradualAtiva
+                      ? "border border-verde-agua/60 bg-noite-950 text-verde-agua forced-colors:border-2 forced-colors:border-[Highlight] forced-colors:bg-[Highlight] forced-colors:text-[HighlightText]"
+                      : "border border-dashed border-ceu-600 bg-noite-950 text-texto-2 forced-colors:border-[CanvasText] forced-colors:text-[CanvasText]",
+                  ].join(" ")}
+                >
+                  {revelacaoGradualAtiva ? (
+                    <svg viewBox="0 0 8 8" className="size-2 shrink-0 fill-current" aria-hidden="true">
+                      <circle cx="4" cy="4" r="3" />
+                    </svg>
+                  ) : (
+                    <svg
+                      viewBox="0 0 8 8"
+                      className="size-2 shrink-0 fill-none stroke-current"
+                      strokeWidth="1.5"
+                      aria-hidden="true"
+                    >
+                      <circle cx="4" cy="4" r="2.75" />
+                    </svg>
+                  )}
+                  {revelacaoGradualAtiva ? "Ligado" : "Desligado"}
+                </span>
+              </div>
+              <p className="m-0 text-texto-2 text-[0.9375rem] leading-[1.5]">
+                Experimento opcional e revogável em 1 clique: quando ligado, quem está no encontro pode concordar em
+                revelar uma variante suave gerada no servidor via libvips (com{" "}
+                <code className="text-marfim">Cache-Control: no-store</code>) após colocar peças. A foto nítida continua
+                exclusiva da conexão.
+              </p>
+              {erroRevelacao !== "" && (
+                <p role="alert" className={ERRO_DE_CAMPO}>
+                  {erroRevelacao}
+                </p>
+              )}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-(--e-3)">
+              <button
+                type="button"
+                className={[
+                  BOTAO_SECUNDARIO_SEM_MARGEM,
+                  "text-marfim transition-colors duration-[180ms] ease-out motion-reduce:transition-none",
+                  "focus-visible:[outline:2px_solid_transparent] focus-visible:[outline-offset:2px] focus-visible:[box-shadow:var(--foco)] focus-visible:forced-colors:outline-[Highlight]",
+                  "forced-colors:border-[ButtonText] forced-colors:text-[ButtonText]",
+                ].join(" ")}
+                aria-disabled={alterandoRevelacao ? true : undefined}
+                onClick={seDisponivel(alterandoRevelacao, () => {
+                  void alternarRevelacaoGradual(!revelacaoGradualAtiva);
+                })}
+              >
+                {revelacaoGradualAtiva ? "Desligar revelação gradual" : "Ligar revelação gradual"}
+              </button>
+            </div>
+          </section>
 
           {recomendacao !== null && (
             <aside

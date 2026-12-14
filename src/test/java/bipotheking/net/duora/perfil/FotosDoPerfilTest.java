@@ -86,6 +86,7 @@ class FotosDoPerfilTest extends BancoDeTeste {
             new FotoEnviada(EstadoDaFoto.PENDENTE, UrlDaFoto.de(foto.id(), Variante.NITIDA)));
     assertThat(variante(foto.id(), Variante.NITIDA)).isPresent();
     assertThat(variante(foto.id(), Variante.BORRADA)).isPresent();
+    assertThat(variante(foto.id(), Variante.SUAVE)).isPresent();
   }
 
   @Test
@@ -151,6 +152,7 @@ class FotosDoPerfilTest extends BancoDeTeste {
     assertThat(repositorio.daConta(conta)).extracting(FotoDePerfil::id).containsExactly(segunda);
     assertThat(variante(primeira, Variante.NITIDA)).isEmpty();
     assertThat(variante(primeira, Variante.BORRADA)).isEmpty();
+    assertThat(variante(primeira, Variante.SUAVE)).isEmpty();
   }
 
   @Test
@@ -276,6 +278,64 @@ class FotosDoPerfilTest extends BancoDeTeste {
             erro -> assertThat(erro.codigo()).isEqualTo(CodigoSessao.CONTA_INDISPONIVEL));
   }
 
+  @Test
+  void abrirSuaveDerivaLazyDeNitidaQuandoFotoEhAntiga() throws Exception {
+    ContaId titular = contas.criarAtiva().id();
+    ContaId par = contas.criarAtiva().id();
+    FotoId foto = fotosDeTeste.enviarAprovada(titular);
+    java.nio.file.Path suaveNoDisco =
+        variante(foto, Variante.SUAVE).orElseThrow().getFile().toPath();
+    java.nio.file.Files.delete(suaveNoDisco);
+    assertThat(variante(foto, Variante.SUAVE)).isEmpty();
+
+    FotosDoPerfil servicoComSuave =
+        fotosCom(armazem, _ -> Veredito.INDISPONIVEL, (_, _) -> NivelDeAcesso.SUAVE, processador);
+
+    Resource aberta = servicoComSuave.abrir(par, foto, Variante.SUAVE).orElseThrow();
+    byte[] bytesSuave = aberta.getInputStream().readAllBytes();
+    byte[] bytesBorrada =
+        variante(foto, Variante.BORRADA).orElseThrow().getInputStream().readAllBytes();
+    byte[] bytesNitida =
+        variante(foto, Variante.NITIDA).orElseThrow().getInputStream().readAllBytes();
+
+    assertThat(variante(foto, Variante.SUAVE)).isPresent();
+    assertThat(bytesSuave).isNotEqualTo(bytesBorrada).isNotEqualTo(bytesNitida);
+  }
+
+  @Test
+  void abrirSuaveFazFallbackParaBorradaQuandoVipsFalhaNuncaNitida() throws Exception {
+    ContaId titular = contas.criarAtiva().id();
+    ContaId par = contas.criarAtiva().id();
+    FotoId foto = fotosDeTeste.enviarAprovada(titular);
+    java.nio.file.Path suaveNoDisco =
+        variante(foto, Variante.SUAVE).orElseThrow().getFile().toPath();
+    java.nio.file.Files.delete(suaveNoDisco);
+
+    ProcessadorDeImagem quebrado =
+        new ProcessadorDeImagem() {
+          @Override
+          public ImagemProcessada processar(java.io.InputStream arquivo) {
+            return processador.processar(arquivo);
+          }
+
+          @Override
+          public java.nio.file.Path gerarSuave(java.nio.file.Path origemNitida) {
+            throw new IllegalStateException("libvips indisponível");
+          }
+        };
+    FotosDoPerfil servicoComFalha =
+        fotosCom(armazem, _ -> Veredito.INDISPONIVEL, (_, _) -> NivelDeAcesso.SUAVE, quebrado);
+
+    Resource aberta = servicoComFalha.abrir(par, foto, Variante.SUAVE).orElseThrow();
+    byte[] bytesRetornados = aberta.getInputStream().readAllBytes();
+    byte[] bytesBorrada =
+        variante(foto, Variante.BORRADA).orElseThrow().getInputStream().readAllBytes();
+    byte[] bytesNitida =
+        variante(foto, Variante.NITIDA).orElseThrow().getInputStream().readAllBytes();
+
+    assertThat(bytesRetornados).isEqualTo(bytesBorrada).isNotEqualTo(bytesNitida);
+  }
+
   private FotoDePerfil unicaDa(ContaId conta) {
     List<FotoDePerfil> daConta = repositorio.daConta(conta);
     assertThat(daConta).hasSize(1);
@@ -306,7 +366,15 @@ class FotosDoPerfilTest extends BancoDeTeste {
   }
 
   private FotosDoPerfil fotosCom(ArmazemDeImagens outroArmazem, ModeracaoDeImagem moderacao) {
-    TriagemDeFoto triagem = new TriagemDeFoto(processador, moderacao, metricas);
+    return fotosCom(outroArmazem, moderacao, acesso, processador);
+  }
+
+  private FotosDoPerfil fotosCom(
+      ArmazemDeImagens outroArmazem,
+      ModeracaoDeImagem moderacao,
+      AcessoAFoto outroAcesso,
+      ProcessadorDeImagem outroProcessador) {
+    TriagemDeFoto triagem = new TriagemDeFoto(outroProcessador, moderacao, metricas);
     EnvioDeFoto envio =
         new EnvioDeFoto(
             repositorio,
@@ -317,7 +385,14 @@ class FotosDoPerfilTest extends BancoDeTeste {
             transacao,
             relogioDoSistema);
     return new FotosDoPerfil(
-        repositorio, outroArmazem, transacao, acesso, limiteDeTaxa, idempotencia, envio);
+        repositorio,
+        outroArmazem,
+        transacao,
+        outroAcesso,
+        limiteDeTaxa,
+        idempotencia,
+        envio,
+        outroProcessador);
   }
 
   private FotosDoPerfil fotosCom(ModeracaoDeImagem moderacao) {
@@ -329,6 +404,12 @@ class FotosDoPerfilTest extends BancoDeTeste {
 
     @Override
     public void guardar(String categoria, UUID id, ImagemProcessada imagem) {
+      throw new UncheckedIOException(new IOException("No space left on device"));
+    }
+
+    @Override
+    public void guardarVariante(
+        String categoria, UUID id, Variante variante, java.nio.file.Path origem) {
       throw new UncheckedIOException(new IOException("No space left on device"));
     }
 
