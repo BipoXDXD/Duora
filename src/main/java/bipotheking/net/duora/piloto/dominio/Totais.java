@@ -33,15 +33,15 @@ public record Totais(
   public Totais somar(Totais outro) {
     Objects.requireNonNull(outro, "outro");
     return new Totais(
-        encontrosConcluidos + outro.encontrosConcluidos,
-        estreantes + outro.estreantes,
-        retornaram14d + outro.retornaram14d,
-        feedbackSim + outro.feedbackSim,
-        feedbackTalvez + outro.feedbackTalvez,
-        feedbackNao + outro.feedbackNao,
-        denuncias + outro.denuncias,
-        denunciasResolvidas + outro.denunciasResolvidas,
-        denunciasNoPrazo + outro.denunciasNoPrazo);
+        Math.addExact(encontrosConcluidos, outro.encontrosConcluidos),
+        Math.addExact(estreantes, outro.estreantes),
+        Math.addExact(retornaram14d, outro.retornaram14d),
+        Math.addExact(feedbackSim, outro.feedbackSim),
+        Math.addExact(feedbackTalvez, outro.feedbackTalvez),
+        Math.addExact(feedbackNao, outro.feedbackNao),
+        Math.addExact(denuncias, outro.denuncias),
+        Math.addExact(denunciasResolvidas, outro.denunciasResolvidas),
+        Math.addExact(denunciasNoPrazo, outro.denunciasNoPrazo));
   }
 
   private static void naoNegativo(long valor, String nome) {

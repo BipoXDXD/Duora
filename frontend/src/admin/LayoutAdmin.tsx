@@ -110,7 +110,7 @@ function NavegacaoAgrupada({
                       "[transition:background_var(--transicao),color_var(--transicao)]",
                       ativo
                         ? "bg-noite-700 text-ambar border border-ceu-600 forced-colors:border-2 forced-colors:border-[Highlight] forced-colors:bg-[Highlight] forced-colors:text-[HighlightText]"
-                        : "text-texto-2 hover:bg-noite-800 hover:text-marfim forced-colors:hover:border forced-colors:hover:border-[Highlight]",
+                        : "border border-transparent text-texto-2 hover:bg-noite-800 hover:text-marfim forced-colors:hover:border-[Highlight]",
                     ].join(" ")}
                   >
                     {item.rotulo}
@@ -225,7 +225,7 @@ export function LayoutAdmin({ children }: { children?: ReactNode } = {}): ReactE
     <div className="min-h-dvh bg-noite-900 text-marfim flex flex-col md:flex-row overflow-x-hidden">
       <a
         href="#conteudo-admin"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-4 focus:py-2 focus:rounded-(--raio) focus:bg-ambar focus:text-ambar-tinta focus:font-semibold focus:forced-colors:border-2 focus:forced-colors:border-[Highlight] focus:forced-colors:bg-[Highlight] focus:forced-colors:text-[HighlightText]"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:inline-flex focus:items-center focus:min-h-[44px] focus:px-4 focus:py-2 focus:rounded-(--raio) focus:bg-ambar focus:text-ambar-tinta focus:font-semibold focus:forced-colors:border-2 focus:forced-colors:border-[Highlight] focus:forced-colors:bg-[Highlight] focus:forced-colors:text-[HighlightText]"
       >
         Ir para o conteúdo principal
       </a>

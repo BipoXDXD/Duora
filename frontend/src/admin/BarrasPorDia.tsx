@@ -27,7 +27,7 @@ export function BarrasPorDia({ linhas, diaHoje }: { linhas: LinhaDeMetricas[]; d
   return (
     <section
       aria-labelledby="titulo-grafico-metricas"
-      className="p-(--e-5) rounded-(--raio) border border-ceu-600 bg-noite-800 grid gap-(--e-4)"
+      className="min-w-0 p-(--e-5) rounded-(--raio) border border-ceu-600 bg-noite-800 grid gap-(--e-4) forced-colors:border-[CanvasText]"
     >
       <div className="flex flex-wrap items-center justify-between gap-(--e-3)">
         <h2 id="titulo-grafico-metricas" className="m-0 font-titulo font-semibold text-[1.25rem] text-marfim">
@@ -48,8 +48,8 @@ export function BarrasPorDia({ linhas, diaHoje }: { linhas: LinhaDeMetricas[]; d
                   "min-h-[44px] px-(--e-3) py-(--e-1) rounded-(--raio) border text-[0.8125rem] font-semibold cursor-pointer",
                   "[transition:background_var(--transicao),border-color_var(--transicao),color_var(--transicao)]",
                   ativa
-                    ? "border-ambar bg-noite-700 text-ambar"
-                    : "border-ceu-600 bg-noite-950 text-texto-2 hover:border-ceu-400 hover:text-marfim",
+                    ? "border-ambar bg-noite-700 text-ambar forced-colors:border-2 forced-colors:border-[Highlight] forced-colors:bg-[Highlight] forced-colors:text-[HighlightText]"
+                    : "border-ceu-600 bg-noite-950 text-texto-2 hover:border-ceu-400 hover:text-marfim forced-colors:border-[ButtonText]",
                 ].join(" ")}
               >
                 {serie.rotulo}
@@ -66,7 +66,7 @@ export function BarrasPorDia({ linhas, diaHoje }: { linhas: LinhaDeMetricas[]; d
           role="region"
           tabIndex={0}
           aria-label={`Gráfico de barras de ${config?.rotulo ?? "Encontros concluídos"} por dia`}
-          className="overflow-x-auto pb-(--e-1) rounded-(--raio) focus-visible:outline-none focus-visible:[box-shadow:var(--foco)]"
+          className="overflow-x-auto pb-(--e-1) rounded-(--raio) focus-visible:[outline:2px_solid_transparent] focus-visible:[outline-offset:2px] focus-visible:[box-shadow:var(--foco)] focus-visible:forced-colors:outline-[Highlight]"
         >
           <ul
             role="list"
@@ -87,7 +87,11 @@ export function BarrasPorDia({ linhas, diaHoje }: { linhas: LinhaDeMetricas[]; d
                     <div
                       className={[
                         "w-full max-w-[32px] rounded-t-sm [transition:height_var(--transicao)]",
-                        valor === 0 ? "h-[2px] bg-ceu-600/50" : ehHoje ? "bg-verde-agua" : "bg-ambar",
+                        valor === 0
+                          ? "h-[2px] bg-ceu-600/50 forced-colors:bg-[GrayText]"
+                          : ehHoje
+                            ? "bg-verde-agua forced-colors:bg-[Highlight] forced-colors:border forced-colors:border-[Highlight]"
+                            : "bg-ambar forced-colors:bg-[CanvasText] forced-colors:border forced-colors:border-[CanvasText]",
                       ].join(" ")}
                       style={valor === 0 ? undefined : { height: `${String(altura)}%` }}
                     />

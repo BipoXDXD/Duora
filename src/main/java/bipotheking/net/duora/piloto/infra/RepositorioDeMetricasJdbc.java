@@ -33,14 +33,14 @@ class RepositorioDeMetricasJdbc implements RepositorioDeMetricas {
     if (valores.isEmpty()) {
       return;
     }
-    int quantidade = valores.size();
+    var entradas = java.util.List.copyOf(valores.entrySet());
+    int quantidade = entradas.size();
     String[] nomes = new String[quantidade];
     Long[] numeros = new Long[quantidade];
-    int indice = 0;
-    for (Map.Entry<String, Long> entrada : valores.entrySet()) {
+    for (int indice = 0; indice < quantidade; indice++) {
+      Map.Entry<String, Long> entrada = entradas.get(indice);
       nomes[indice] = Objects.requireNonNull(entrada.getKey(), "nome");
       numeros[indice] = Objects.requireNonNull(entrada.getValue(), "valor");
-      indice++;
     }
     OffsetDateTime quando = OffsetDateTime.ofInstant(calculadaEm, ZoneOffset.UTC);
     jdbc.sql(
@@ -48,6 +48,7 @@ class RepositorioDeMetricasJdbc implements RepositorioDeMetricas {
             insert into metrica_diaria (dia, nome, valor, calculada_em)
             select :dia, u.nome, u.valor, :calculadaEm
             from unnest(:nomes::text[], :valores::bigint[]) as u(nome, valor)
+            order by u.nome asc
             on conflict (dia, nome) do update
               set valor = excluded.valor,
                   calculada_em = excluded.calculada_em

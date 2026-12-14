@@ -32,4 +32,12 @@ class TotaisTest {
 
     assertThatThrownBy(() -> base.somar(null)).isInstanceOf(NullPointerException.class);
   }
+
+  @Test
+  void somarComOverflowLancaArithmeticException() {
+    Totais limite = new Totais(Long.MAX_VALUE, 0, 0, 0, 0, 0, 0, 0, 0);
+    Totais incremento = new Totais(1, 0, 0, 0, 0, 0, 0, 0, 0);
+
+    assertThatThrownBy(() -> limite.somar(incremento)).isInstanceOf(ArithmeticException.class);
+  }
 }

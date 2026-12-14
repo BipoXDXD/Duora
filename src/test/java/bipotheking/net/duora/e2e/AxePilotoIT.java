@@ -11,6 +11,7 @@ import bipotheking.net.duora.perfil.PerfisDeTeste;
 import bipotheking.net.duora.sala.EncontrosDeTeste;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.options.AriaRole;
+import com.microsoft.playwright.options.ForcedColors;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -68,6 +69,7 @@ class AxePilotoIT extends ContaE2eBase {
     assertSkipLinkFocaConteudoPrincipal(desktop.page());
     assertSemOverflowHorizontal(desktop.page(), "desktop-admin/metricas");
     assertSemViolacoes(desktop.page(), "admin-metricas");
+    assertFocoEmForcedColorsNaTabela(desktop.page());
 
     AdminPagina celular =
         AdminPagina.de(Contas.comConta(participantes.novoCelular(), admin, raiz()));
@@ -115,6 +117,10 @@ class AxePilotoIT extends ContaE2eBase {
         .isVisible();
     assertSemViolacoes(ana.page(), "decisao-feedback-formulario");
 
+    ana.cenario().botao("Enviar").click();
+    assertThat(ana.page().getByRole(AriaRole.ALERT)).isVisible();
+    assertSemViolacoes(ana.page(), "decisao-feedback-erro");
+
     ana.page()
         .getByRole(AriaRole.RADIO, new Page.GetByRoleOptions().setName("Sim").setExact(true))
         .check();
@@ -153,6 +159,27 @@ class AxePilotoIT extends ContaE2eBase {
     skipLink.focus();
     page.keyboard().press("Enter");
     assertThat(page.locator("#conteudo-admin")).isFocused();
+  }
+
+  private static void assertFocoEmForcedColorsNaTabela(Page page) {
+    page.emulateMedia(new Page.EmulateMediaOptions().setForcedColors(ForcedColors.ACTIVE));
+    try {
+      for (Pattern nomeRegiao :
+          List.of(
+              Pattern.compile("^Tabela rolável de detalhamento diário e taxas$"),
+              Pattern.compile("^Gráfico de barras de .+ por dia$"))) {
+        var regiao =
+            page.getByRole(AriaRole.REGION, new Page.GetByRoleOptions().setName(nomeRegiao));
+        regiao.focus();
+        assertThat(regiao).isFocused();
+        String outlineStyle = (String) regiao.evaluate("el => getComputedStyle(el).outlineStyle");
+        assertThat(outlineStyle)
+            .as("região %s deve manter contorno visível em forced-colors", nomeRegiao)
+            .isNotEqualTo("none");
+      }
+    } finally {
+      page.emulateMedia(new Page.EmulateMediaOptions().setForcedColors(ForcedColors.NONE));
+    }
   }
 
   private static void assertSemOverflowHorizontal(Page page, String rota) {

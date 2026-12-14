@@ -28,6 +28,9 @@ describe("TabelaDeMetricas", () => {
     expect(regiao.className).toContain("overflow-x-auto");
     expect(regiao.className).toContain("min-w-0");
     expect(regiao.className).toContain("forced-colors:border-[CanvasText]");
+    expect(regiao.className).not.toContain("focus-visible:outline-none");
+    expect(regiao.className).toContain("focus-visible:[outline:2px_solid_transparent]");
+    expect(regiao.className).toContain("focus-visible:forced-colors:outline-[Highlight]");
 
     const linhaHoje = screen.getByRole("row", { name: /Hoje/i });
     expect(linhaHoje.className).toContain("forced-colors:border-[Highlight]");

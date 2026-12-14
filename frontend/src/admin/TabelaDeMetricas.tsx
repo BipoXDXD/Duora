@@ -97,7 +97,7 @@ export function TabelaDeMetricas({
         role="region"
         aria-label="Tabela rolável de detalhamento diário e taxas"
         tabIndex={0}
-        className="min-w-0 max-w-full overflow-x-auto rounded-(--raio) border border-ceu-600 bg-noite-800 focus-visible:outline-none focus-visible:[box-shadow:var(--foco)] forced-colors:border-[CanvasText] focus-visible:forced-colors:outline-2 focus-visible:forced-colors:outline-[Highlight]"
+        className="min-w-0 max-w-full overflow-x-auto rounded-(--raio) border border-ceu-600 bg-noite-800 focus-visible:[outline:2px_solid_transparent] focus-visible:[outline-offset:2px] focus-visible:[box-shadow:var(--foco)] forced-colors:border-[CanvasText] focus-visible:forced-colors:outline-[Highlight]"
       >
         <table className="w-full border-collapse text-left text-[0.875rem]">
           <thead className="bg-noite-950 text-texto-3 border-b border-ceu-600 forced-colors:border-[CanvasText]">
