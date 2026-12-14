@@ -136,7 +136,7 @@ export function FeedbackTela({ encontroId, aoPular, aoEnviar }: PropsFeedbackTel
                     "relative flex items-center justify-center gap-(--e-2) min-h-[44px] px-(--e-4) py-(--e-2)",
                     "rounded-(--raio) border font-semibold cursor-pointer select-none",
                     "[transition:background_var(--transicao),border-color_var(--transicao),color_var(--transicao)]",
-                    "has-[:focus-visible]:[box-shadow:var(--foco)] has-[:focus-visible]:[outline:2px_solid_transparent] has-[:focus-visible]:[outline-offset:2px] has-[:focus-visible]:forced-colors:outline-[Highlight]",
+                    "focus-within:[box-shadow:var(--foco)] focus-within:[outline:2px_solid_transparent] focus-within:[outline-offset:2px] focus-within:forced-colors:outline-[Highlight]",
                     selecionada
                       ? "border-ambar bg-noite-700 text-ambar ring-1 ring-inset ring-ambar forced-colors:border-2 forced-colors:border-[Highlight] forced-colors:bg-[Highlight] forced-colors:text-[HighlightText]"
                       : "border-ceu-600 bg-noite-950 text-texto-2 hover:border-ceu-400 hover:text-marfim forced-colors:border-[ButtonText]",
