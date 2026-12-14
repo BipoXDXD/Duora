@@ -1,6 +1,6 @@
 import type { Visao } from "../dominio/visao";
 import { PAR } from "./textos";
-import { carregarComponente } from "./useCarregado";
+import { carregarComponente } from "./carregarComponente";
 
 const FotoDoPar = carregarComponente(() => import("../encontro/FotoDoPar").then((m) => m.FotoDoPar));
 

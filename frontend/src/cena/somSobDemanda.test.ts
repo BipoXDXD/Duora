@@ -8,6 +8,7 @@ import { criarSomSobDemanda } from "./somSobDemanda";
 class ContextoAudioFalso {
   static instancias: ContextoAudioFalso[] = [];
   resumes = 0;
+  suspends = 0;
 
   constructor() {
     ContextoAudioFalso.instancias.push(this);
@@ -15,6 +16,11 @@ class ContextoAudioFalso {
 
   resume(): Promise<void> {
     this.resumes += 1;
+    return Promise.resolve();
+  }
+
+  suspend(): Promise<void> {
+    this.suspends += 1;
     return Promise.resolve();
   }
 }
@@ -171,5 +177,65 @@ describe("criarSomSobDemanda", () => {
       expect(espia.definir).toHaveBeenCalledWith(true);
     });
     expect(carregarModulo).toHaveBeenCalledTimes(2);
+  });
+
+  it("em desbloquear com som desligado retoma no gesto e suspende em seguida sem vazar contexto ativo", async () => {
+    const carregarModulo = vi.fn<() => Promise<{ criarSom: (c: CenarioFront, ctx?: AudioContext | null) => Som }>>();
+    const som = criarSomSobDemanda(cenarioDoTerraco(), carregarModulo);
+
+    som.desbloquear();
+
+    expect(ContextoAudioFalso.instancias).toHaveLength(1);
+    expect(ContextoAudioFalso.instancias[0]?.resumes).toBe(1);
+    await vi.waitFor(() => {
+      expect(ContextoAudioFalso.instancias[0]?.suspends).toBe(1);
+    });
+    expect(carregarModulo).not.toHaveBeenCalled();
+  });
+
+  it("suspende o contexto ao carregar se definir(false) foi chamado antes de resolver", async () => {
+    const diferida = promessaControlada<{ criarSom: (c: CenarioFront, ctx?: AudioContext | null) => Som }>();
+    const espia = criarSomEspia();
+    const som = criarSomSobDemanda(cenarioDoTerraco(), () => diferida.promise);
+
+    som.definir(true);
+    som.definir(false);
+
+    diferida.resolver({ criarSom: () => espia });
+    await vi.waitFor(() => {
+      expect(ContextoAudioFalso.instancias[0]?.suspends).toBe(1);
+    });
+    expect(espia.definir).not.toHaveBeenCalledWith(true);
+  });
+
+  it("enfileira evento, meteoro e revelacao durante o carregamento e ignora se desligar antes", async () => {
+    const diferida = promessaControlada<{ criarSom: (c: CenarioFront, ctx?: AudioContext | null) => Som }>();
+    const espia = criarSomEspia();
+    const som = criarSomSobDemanda(cenarioDoTerraco(), () => diferida.promise);
+
+    som.definir(true);
+    som.evento();
+    som.meteoro();
+    som.revelacao();
+
+    diferida.resolver({ criarSom: () => espia });
+    await vi.waitFor(() => {
+      expect(espia.revelacao).toHaveBeenCalledOnce();
+    });
+    expect(espia.evento).toHaveBeenCalledOnce();
+    expect(espia.meteoro).toHaveBeenCalledOnce();
+
+    const segunda = promessaControlada<{ criarSom: (c: CenarioFront, ctx?: AudioContext | null) => Som }>();
+    const espia2 = criarSomEspia();
+    const som2 = criarSomSobDemanda(cenarioDoTerraco(), () => segunda.promise);
+    som2.definir(true);
+    som2.evento();
+    som2.definir(false);
+    segunda.resolver({ criarSom: () => espia2 });
+
+    await vi.waitFor(() => {
+      expect(ContextoAudioFalso.instancias[1]?.suspends).toBe(1);
+    });
+    expect(espia2.evento).not.toHaveBeenCalled();
   });
 });

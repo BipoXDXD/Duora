@@ -6,6 +6,7 @@
 // destravar do primeiro gesto: o contexto fica destravado, mas não roda em silêncio.
 
 import type { CenarioFront, SomDoCenario } from "../cenario/tipos";
+import { criarContextoDeAudio } from "./contextoDeAudio";
 
 type ChaveSom = "ambiente" | "evento" | "revelacao";
 const NOMES: readonly ChaveSom[] = ["ambiente", "evento", "revelacao"];
@@ -22,9 +23,6 @@ export function arquivosDoSom(c: CenarioFront): Record<ChaveSom | "meteoro", Som
     revelacao: c.som("revelacao"),
   };
 }
-
-/** O Safari antigo só expõe o construtor com prefixo. */
-type JanelaComAudio = Window & { webkitAudioContext?: typeof AudioContext };
 
 export interface Som {
   definir(ligado: boolean): void;
@@ -64,17 +62,7 @@ export function criarSom(c: CenarioFront, contextoInicial?: AudioContext | null)
 
   /** Cria o contexto na primeira vez; null se o navegador não tem Web Audio. */
   function obterContexto(): AudioContext | null {
-    if (!contexto) {
-      const janela: JanelaComAudio = window;
-      // O tipo do DOM diz que AudioContext sempre existe; navegadores antigos discordam.
-      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-      const Contexto = window.AudioContext ?? janela.webkitAudioContext;
-      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-      if (!Contexto) {
-        return null;
-      }
-      contexto = new Contexto();
-    }
+    contexto ??= criarContextoDeAudio();
     return contexto;
   }
 

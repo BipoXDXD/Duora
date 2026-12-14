@@ -10,19 +10,37 @@ import { Entrada } from "./Entrada";
 import { BOTAO_TEXTO, CLASSES_DO_PAINEL, INDISPONIVEL_EM_ALTO_CONTRASTE, seDisponivel } from "./estilos";
 import { Par } from "./Par";
 import { COMUNS, PAINEL } from "./textos";
-import { carregarComponente } from "./useCarregado";
+import { carregarComponente } from "./carregarComponente";
 
-const EstadoDoEncontro = carregarComponente(() =>
-  import("../encontro/EstadoDoEncontro").then((m) => m.EstadoDoEncontro),
+function falhaAoAbrirTela(tentarDeNovo: () => void) {
+  return (
+    <div className="grid justify-items-start gap-(--e-2)" role="alert">
+      <p className="m-0 text-coral">{COMUNS.naoCarregouTela}</p>
+      <button type="button" className={BOTAO_TEXTO} onClick={tentarDeNovo}>
+        {COMUNS.tentarDeNovo}
+      </button>
+    </div>
+  );
+}
+
+const EstadoDoEncontro = carregarComponente(
+  () => import("../encontro/EstadoDoEncontro").then((m) => m.EstadoDoEncontro),
+  { aoFalhar: falhaAoAbrirTela },
 );
 const Cronometro = carregarComponente(() => import("../encontro/Cronometro").then((m) => m.Cronometro));
 const PedidoDeEncerrar = carregarComponente(() =>
   import("../encontro/PedidoDeEncerrar").then((m) => m.PedidoDeEncerrar),
 );
 const SairDoEncontro = carregarComponente(() => import("../encontro/SairDoEncontro").then((m) => m.SairDoEncontro));
-const Convite = carregarComponente(() => import("./Convite").then((m) => m.Convite));
-const Encerrado = carregarComponente(() => import("./Encerrado").then((m) => m.Encerrado));
-const Montagem = carregarComponente(() => import("./Montagem").then((m) => m.Montagem));
+const Convite = carregarComponente(() => import("./Convite").then((m) => m.Convite), {
+  aoFalhar: falhaAoAbrirTela,
+});
+const Encerrado = carregarComponente(() => import("./Encerrado").then((m) => m.Encerrado), {
+  aoFalhar: falhaAoAbrirTela,
+});
+const Montagem = carregarComponente(() => import("./Montagem").then((m) => m.Montagem), {
+  aoFalhar: falhaAoAbrirTela,
+});
 
 export interface PropsPainel {
   estado: EstadoDaSessao;

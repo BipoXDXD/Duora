@@ -8,6 +8,7 @@ import type { Fase, Visao } from "./dominio/visao";
 import { destinoDoFoco, levarFocoSeSumiu, observarFoco } from "./sessao/foco";
 import { naoAlcancavel } from "./sessao/naoAlcancavel";
 import type { EstadoDaSessao, PedidoDeFoco, Sessao } from "./sessao/sessao";
+import type { Tela } from "./sessao/tipos";
 
 /** A visão da sala, nas telas que têm uma. */
 export function visaoDaTela(estado: EstadoDaSessao): Visao | null {
@@ -37,8 +38,13 @@ function focarPorSeletor(seletor: string): boolean {
 }
 
 /** A peça no inventário, não o botão dela na cena (os dois têm data-peca). */
+function seletorItem(peca: string): string {
+  const segura = typeof CSS !== "undefined" && typeof CSS.escape === "function" ? CSS.escape(peca) : peca;
+  return `#inventario [data-peca="${segura}"]`;
+}
+
 function focarItem(peca: string): boolean {
-  return focarPorSeletor(`#inventario [data-peca="${peca}"]`);
+  return focarPorSeletor(seletorItem(peca));
 }
 
 /** Cada alvo do PedidoDeFoco no elemento da página que o main.js antigo focava. Devolve o seletor pendente se ainda não existir. */
@@ -63,10 +69,10 @@ function aplicarFoco(pedido: PedidoDeFoco, cena: CenaRef | null): string | null 
       cena?.focarPrimeiroLugar();
       return null;
     case "item":
-      return focarItem(pedido.peca) ? null : `#inventario [data-peca="${pedido.peca}"]`;
+      return focarItem(pedido.peca) ? null : seletorItem(pedido.peca);
     case "apos-recusa":
       if (!cena?.focarPrimeiroLugar()) {
-        return focarItem(pedido.peca) ? null : `#inventario [data-peca="${pedido.peca}"]`;
+        return focarItem(pedido.peca) ? null : seletorItem(pedido.peca);
       }
       return null;
     case "peca-na-cena":
@@ -86,8 +92,9 @@ function aplicarFoco(pedido: PedidoDeFoco, cena: CenaRef | null): string | null 
 export function useSessao(sessao: Sessao, refCena: RefObject<CenaRef | null>): EstadoDaSessao {
   // O elemento focado antes do render que a mudança vai causar; undefined: nada mudou na sessão.
   const ativoAntes = useRef<Element | null | undefined>(undefined);
-  // A fase do último desenho com sala: trocar de tela com o foco no body também leva o foco ao destino.
+  // A fase/tela do último desenho com sala: trocar de tela com o foco no body também leva o foco ao destino.
   const faseDesenhada = useRef<Fase | null>(null);
+  const telaDesenhada = useRef<Tela | null>(null);
   const cancelarFocoPendente = useRef<(() => void) | null>(null);
 
   useEffect(() => () => cancelarFocoPendente.current?.(), []);
@@ -110,9 +117,21 @@ export function useSessao(sessao: Sessao, refCena: RefObject<CenaRef | null>): E
       return;
     }
     ativoAntes.current = undefined;
-    cancelarFocoPendente.current?.();
-    cancelarFocoPendente.current = null;
+    const limparFocoPendente = () => {
+      cancelarFocoPendente.current?.();
+      cancelarFocoPendente.current = null;
+    };
+    const observarComGuarda = (seletor: string, focar?: (alvo: HTMLElement) => void) => {
+      limparFocoPendente();
+      const emEspera = document.activeElement;
+      const focoIntacto = () => document.activeElement === emEspera || document.activeElement === document.body;
+      cancelarFocoPendente.current = observarFoco(seletor, focoIntacto, focar);
+    };
     const visao = visaoDaTela(estado);
+    const proximaFase = visao?.fase ?? null;
+    if (telaDesenhada.current !== estado.tela || faseDesenhada.current !== proximaFase) {
+      limparFocoPendente();
+    }
     let moveuParaFase = false;
     if (visao === null) {
       faseDesenhada.current = null;
@@ -122,19 +141,19 @@ export function useSessao(sessao: Sessao, refCena: RefObject<CenaRef | null>): E
       moveuParaFase = levarFocoSeSumiu(ativo, faseDesenhada.current !== visao.fase, visao.fase, document);
       faseDesenhada.current = visao.fase;
     }
+    telaDesenhada.current = estado.tela;
     const pedido = sessao.consumirFoco();
     if (pedido !== null) {
+      limparFocoPendente();
       const seletorPendente = aplicarFoco(pedido, refCena.current);
       if (seletorPendente !== null) {
-        cancelarFocoPendente.current = observarFoco(seletorPendente);
+        observarComGuarda(seletorPendente);
       }
       return;
     }
     if (moveuParaFase && visao !== null) {
-      const emEspera = document.activeElement;
-      const focoIntacto = () => document.activeElement === emEspera || document.activeElement === document.body;
       if (visao.fase === "MONTANDO" && document.querySelector("#montagem") === null) {
-        cancelarFocoPendente.current = observarFoco("#montagem", focoIntacto, () => {
+        observarComGuarda("#montagem", () => {
           destinoDoFoco("MONTANDO", document)?.focus();
         });
         return;
@@ -142,7 +161,7 @@ export function useSessao(sessao: Sessao, refCena: RefObject<CenaRef | null>): E
       const seletor =
         visao.fase === "REVELADO" ? "#resultado-titulo" : visao.fase === "AGUARDANDO_PAR" ? "#link-convite" : null;
       if (seletor !== null && document.querySelector(seletor) === null) {
-        cancelarFocoPendente.current = observarFoco(seletor, focoIntacto);
+        observarComGuarda(seletor);
       }
     }
   }, [estado, sessao, refCena]);

@@ -1,7 +1,8 @@
-import { act, render } from "@testing-library/react";
+import { act, render, waitFor } from "@testing-library/react";
 import { createRef, type RefObject } from "react";
 import { describe, expect, it, vi } from "vitest";
 import type { CenaRef } from "./componentes/Cena";
+import type { Visao } from "./dominio/visao";
 import type { EstadoDaSessao, PedidoDeFoco, Sessao } from "./sessao/sessao";
 import { marcasDaCena, useSessao } from "./useSessao";
 
@@ -15,6 +16,28 @@ const ENCERRADO: EstadoDaSessao = {
   somLigado: false,
   momento: "crepusculo",
   ladoTelescopio: null,
+};
+
+const VISAO_BASE: Visao = {
+  fase: "AGUARDANDO_PAR",
+  versao: 1,
+  voce: { assento: "A", nome: "Ana" },
+  parceiro: null,
+  convite: "c1",
+  conviteDaSala: "resumo",
+  abertura: null,
+  ajuste: null,
+  sinal: null,
+  resultado: null,
+  pecas: [],
+  prontos: { voce: false, parceiro: false },
+  confirmacao: { podeConfirmar: false, faltam: 0 },
+};
+
+const CONVITE: EstadoDaSessao = {
+  ...ENCERRADO,
+  tela: "convite",
+  visao: VISAO_BASE,
 };
 
 /** Uma sessão de mentira: o teste publica retratos e pedidos de foco por ela. */
@@ -127,6 +150,91 @@ describe("useSessao", () => {
     publicar(ENCERRADO, { alvo: "apos-recusa", peca: "manta" });
 
     expect(document.activeElement).toBe(naCena);
+  });
+});
+
+describe("useSessao foco diferido", () => {
+  function PaginaAtrasada({
+    sessao,
+    refCena,
+    mostrarConvite,
+    mostrarEncerrado,
+  }: {
+    sessao: Sessao;
+    refCena: RefObject<CenaRef | null>;
+    mostrarConvite: boolean;
+    mostrarEncerrado: boolean;
+  }) {
+    useSessao(sessao, refCena);
+    return (
+      <>
+        <button id="outro" type="button">
+          Outro
+        </button>
+        {mostrarConvite && <input id="link-convite" defaultValue="https://duora/convite" />}
+        {mostrarEncerrado && (
+          <h2 id="encerrado-titulo" tabIndex={-1}>
+            Você saiu do terraço
+          </h2>
+        )}
+      </>
+    );
+  }
+
+  it("atualizacao intermediaria na mesma fase preserva foco pendente de chunk tardio", async () => {
+    const { sessao, publicar } = sessaoFalsa();
+    const refCena = createRef<CenaRef | null>();
+    const { container, rerender } = render(
+      <PaginaAtrasada sessao={sessao} refCena={refCena} mostrarConvite={false} mostrarEncerrado={false} />,
+    );
+
+    publicar(CONVITE, null);
+    publicar({ ...CONVITE, visao: { ...VISAO_BASE, versao: 2 } }, null);
+
+    rerender(<PaginaAtrasada sessao={sessao} refCena={refCena} mostrarConvite={true} mostrarEncerrado={false} />);
+
+    await waitFor(() => {
+      expect(document.activeElement).toBe(container.querySelector("#link-convite"));
+    });
+  });
+
+  it("troca de fase ou desmontagem cancela observador pendente da fase anterior", async () => {
+    const { sessao, publicar } = sessaoFalsa();
+    const refCena = createRef<CenaRef | null>();
+    const { container, rerender, unmount } = render(
+      <PaginaAtrasada sessao={sessao} refCena={refCena} mostrarConvite={false} mostrarEncerrado={false} />,
+    );
+
+    publicar(CONVITE, null);
+    publicar(ENCERRADO, { alvo: "titulo-encerrado" });
+    rerender(<PaginaAtrasada sessao={sessao} refCena={refCena} mostrarConvite={true} mostrarEncerrado={true} />);
+
+    await Promise.resolve();
+    expect(document.activeElement).toBe(container.querySelector("#encerrado-titulo"));
+
+    unmount();
+    const tardio = document.createElement("input");
+    tardio.id = "link-convite";
+    document.body.appendChild(tardio);
+    await Promise.resolve();
+    expect(document.activeElement).not.toBe(tardio);
+    tardio.remove();
+  });
+
+  it("pedido pendente nao rouba foco se a pessoa moveu o foco antes de o chunk montar", async () => {
+    const { sessao, publicar } = sessaoFalsa();
+    const refCena = createRef<CenaRef | null>();
+    const { container, rerender } = render(
+      <PaginaAtrasada sessao={sessao} refCena={refCena} mostrarConvite={false} mostrarEncerrado={false} />,
+    );
+
+    publicar(ENCERRADO, { alvo: "titulo-encerrado" });
+    container.querySelector<HTMLElement>("#outro")?.focus();
+    rerender(<PaginaAtrasada sessao={sessao} refCena={refCena} mostrarConvite={false} mostrarEncerrado={true} />);
+
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(document.activeElement).toBe(container.querySelector("#outro"));
   });
 });
 

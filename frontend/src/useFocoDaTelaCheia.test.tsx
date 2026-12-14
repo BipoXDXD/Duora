@@ -1,4 +1,4 @@
-import { renderHook } from "@testing-library/react";
+import { renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { useFocoDaTelaCheia } from "./useFocoDaTelaCheia";
 
@@ -64,5 +64,37 @@ describe("useFocoDaTelaCheia", () => {
     });
 
     expect(focado()?.id).toBe("som");
+  });
+
+  it("observa montagem tardia de #resultado-titulo e não rouba se o foco foi para a cena", async () => {
+    document.querySelector("#resultado")?.remove();
+    focar("#som");
+
+    renderHook(() => {
+      useFocoDaTelaCheia(true);
+    });
+
+    const secao = document.createElement("section");
+    secao.id = "resultado";
+    secao.innerHTML = `<h2 id="resultado-titulo" tabindex="-1">A noite</h2>`;
+    document.querySelector(".painel")?.appendChild(secao);
+
+    await waitFor(() => {
+      expect(focado()?.id).toBe("resultado-titulo");
+    });
+
+    document.querySelector("#resultado")?.remove();
+    focar("#som");
+    renderHook(() => {
+      useFocoDaTelaCheia(true);
+    });
+    focar("[data-peca=lanterna]");
+    const secao2 = document.createElement("section");
+    secao2.id = "resultado";
+    secao2.innerHTML = `<h2 id="resultado-titulo" tabindex="-1">A noite</h2>`;
+    document.querySelector(".painel")?.appendChild(secao2);
+
+    await Promise.resolve();
+    expect(focado()?.getAttribute("data-peca")).toBe("lanterna");
   });
 });

@@ -1,7 +1,7 @@
 import type { CenarioFront } from "../cenario/tipos";
+import { criarContextoDeAudio } from "./contextoDeAudio";
 import type { Som, criarSom } from "./som";
 
-type JanelaComAudio = Window & { webkitAudioContext?: typeof AudioContext };
 type CarregarSom = () => Promise<{ criarSom: typeof criarSom }>;
 
 /**
@@ -14,20 +14,20 @@ export function criarSomSobDemanda(c: CenarioFront, carregarModulo: CarregarSom 
   let contextoLocal: AudioContext | null = null;
   let instancia: Som | null = null;
   let carregando: Promise<Som | null> | null = null;
+  let notasPendentes = 0;
 
-  function desbloquearContextoNoGesto(): AudioContext | null {
-    if (!contextoLocal) {
-      const janela: JanelaComAudio = window;
-      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-      const Contexto = window.AudioContext ?? janela.webkitAudioContext;
-      // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-      if (!Contexto) {
-        return null;
-      }
-      contextoLocal = new Contexto();
+  function suspenderSeOcioso(meu: AudioContext | null): void {
+    if (!ligado && notasPendentes === 0 && typeof meu?.suspend === "function") {
+      void meu.suspend().catch(() => {});
     }
-    contextoLocal.resume().catch(() => {});
-    return contextoLocal;
+  }
+
+  function desbloquearContextoNoGesto(): Promise<void> | null {
+    contextoLocal ??= criarContextoDeAudio();
+    if (!contextoLocal) {
+      return null;
+    }
+    return contextoLocal.resume();
   }
 
   function carregar(): Promise<Som | null> {
@@ -40,6 +40,8 @@ export function criarSomSobDemanda(c: CenarioFront, carregarModulo: CarregarSom 
         instancia = criada;
         if (ligado) {
           criada.definir(true);
+        } else {
+          suspenderSeOcioso(contextoLocal);
         }
         return criada;
       })
@@ -50,6 +52,20 @@ export function criarSomSobDemanda(c: CenarioFront, carregarModulo: CarregarSom 
     return carregando;
   }
 
+  function disparar(acao: (som: Som) => void): void {
+    if (instancia !== null) {
+      acao(instancia);
+      return;
+    }
+    if (ligado) {
+      void carregar().then((som) => {
+        if (som !== null && ligado) {
+          acao(som);
+        }
+      });
+    }
+  }
+
   return {
     definir(valor) {
       ligado = valor;
@@ -57,7 +73,7 @@ export function criarSomSobDemanda(c: CenarioFront, carregarModulo: CarregarSom 
         instancia?.definir(false);
         return;
       }
-      desbloquearContextoNoGesto();
+      void desbloquearContextoNoGesto()?.catch(() => {});
       if (instancia !== null) {
         instancia.definir(true);
         return;
@@ -69,41 +85,49 @@ export function criarSomSobDemanda(c: CenarioFront, carregarModulo: CarregarSom 
       instancia?.definirCenario?.(novo);
     },
     evento() {
-      if (instancia !== null) {
-        instancia.evento();
-        return;
-      }
-      if (ligado) {
-        void carregar().then((som) => som?.evento());
-      }
+      disparar((som) => {
+        som.evento();
+      });
     },
     meteoro() {
-      if (instancia !== null) {
-        instancia.meteoro();
-        return;
-      }
-      if (ligado) {
-        void carregar().then((som) => som?.meteoro());
-      }
+      disparar((som) => {
+        som.meteoro();
+      });
     },
     revelacao() {
-      if (instancia !== null) {
-        instancia.revelacao();
-        return;
-      }
-      if (ligado) {
-        void carregar().then((som) => som?.revelacao());
-      }
+      disparar((som) => {
+        som.revelacao();
+      });
     },
     notas(url, volume) {
-      desbloquearContextoNoGesto();
+      if (instancia !== null) {
+        instancia.notas(url, volume);
+        return;
+      }
+      void desbloquearContextoNoGesto()?.catch(() => {});
+      notasPendentes += 1;
       void carregar().then((som) => {
-        som?.notas(url, volume);
+        notasPendentes -= 1;
+        if (som !== null) {
+          som.notas(url, volume);
+          return;
+        }
+        suspenderSeOcioso(contextoLocal);
       });
     },
     desbloquear() {
-      desbloquearContextoNoGesto();
-      instancia?.desbloquear();
+      if (instancia !== null) {
+        instancia.desbloquear();
+        return;
+      }
+      const promessa = desbloquearContextoNoGesto();
+      void promessa
+        ?.then(() => {
+          if (instancia === null) {
+            suspenderSeOcioso(contextoLocal);
+          }
+        })
+        .catch(() => {});
     },
   };
 }

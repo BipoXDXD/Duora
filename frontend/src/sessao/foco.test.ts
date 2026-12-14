@@ -1,5 +1,5 @@
-import { beforeEach, describe, expect, it } from "vitest";
-import { destinoDoFoco, levarFocoSeSumiu, visivel } from "./foco";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { destinoDoFoco, levarFocoSeSumiu, observarFoco, visivel } from "./foco";
 
 // O jsdom não faz layout: getClientRects() vem sempre vazio. Os elementos "na tela" ganham um retângulo.
 const UM_RETANGULO = [new DOMRect(0, 0, 10, 10)] as unknown as DOMRectList;
@@ -126,5 +126,64 @@ describe("levarFocoSeSumiu", () => {
     levarFocoSeSumiu(sumido, false, "MONTANDO", document);
 
     expect(document.activeElement).toBe(porId("outro"));
+  });
+});
+
+describe("observarFoco", () => {
+  it("aguarda elemento aparecer no DOM, aplica foco e desconecta em seguida", async () => {
+    const cancelar = observarFoco("#tardio");
+
+    const alvo = document.createElement("button");
+    alvo.id = "tardio";
+    document.body.appendChild(alvo);
+
+    await vi.waitFor(() => {
+      expect(document.activeElement).toBe(alvo);
+    });
+
+    // Após desconectar no primeiro match, novas mutações não roubam o foco de outro elemento.
+    porId("outro").focus();
+    const extra = document.createElement("span");
+    document.body.appendChild(extra);
+    await Promise.resolve();
+    expect(document.activeElement).toBe(porId("outro"));
+    cancelar();
+  });
+
+  it("respeita podeFocar false e usa callback customizado quando permitido", async () => {
+    const focar = vi.fn((el: HTMLElement) => {
+      el.focus();
+    });
+    observarFoco("#condicional", () => false, focar);
+
+    const alvo = document.createElement("button");
+    alvo.id = "condicional";
+    document.body.appendChild(alvo);
+
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(focar).not.toHaveBeenCalled();
+
+    observarFoco("#custom", () => true, focar);
+    const custom = document.createElement("button");
+    custom.id = "custom";
+    document.body.appendChild(custom);
+
+    await vi.waitFor(() => {
+      expect(focar).toHaveBeenCalledExactlyOnceWith(custom);
+    });
+  });
+
+  it("cancelar impede foco futuro antes de o alvo surgir", async () => {
+    const cancelar = observarFoco("#cancelado");
+    cancelar();
+
+    const alvo = document.createElement("button");
+    alvo.id = "cancelado";
+    document.body.appendChild(alvo);
+
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(document.activeElement).not.toBe(alvo);
   });
 });

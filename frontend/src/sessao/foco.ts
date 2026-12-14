@@ -52,7 +52,7 @@ export function levarFocoSeSumiu(ativoAntes: Element | null, trocouDeFase: boole
   return true;
 }
 
-/** Aguarda um alvo carregado via React.lazy aparecer no DOM para aplicar o foco pendente. */
+/** Aguarda um alvo carregado sob demanda aparecer no DOM para aplicar o foco pendente. */
 export function observarFoco(
   seletor: string,
   podeFocar: () => boolean = () => true,

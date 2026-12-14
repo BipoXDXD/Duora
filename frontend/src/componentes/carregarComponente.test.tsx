@@ -1,6 +1,6 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { carregarComponente } from "./useCarregado";
+import { carregarComponente } from "./carregarComponente";
 
 type PropsAlvo = {
   texto: string;
@@ -78,6 +78,31 @@ describe("carregarComponente", () => {
     });
   });
 
+  it("nao atualiza componente desmontado antes do resolve e reaproveita o cache no proximo mount", async () => {
+    let resolver!: (valor: typeof Alvo) => void;
+    const consoleErro = vi.spyOn(console, "error").mockImplementation(() => {});
+    const importar = vi.fn(
+      () =>
+        new Promise<typeof Alvo>((resolve) => {
+          resolver = resolve;
+        }),
+    );
+    const AlvoSobDemanda = carregarComponente(importar);
+
+    const { unmount } = render(<AlvoSobDemanda texto="antes" />);
+    unmount();
+
+    resolver(Alvo);
+    await Promise.resolve();
+    await Promise.resolve();
+
+    render(<AlvoSobDemanda texto="depois" />);
+    expect(screen.getByTestId("alvo")).toHaveTextContent("depois");
+    expect(importar).toHaveBeenCalledTimes(1);
+    expect(consoleErro).not.toHaveBeenCalled();
+    consoleErro.mockRestore();
+  });
+
   it("falha silenciosamente ao rejeitar e permite nova tentativa ao remontar", async () => {
     const importar = vi
       .fn<() => Promise<typeof Alvo>>()
@@ -96,6 +121,30 @@ describe("carregarComponente", () => {
     render(<AlvoSobDemanda texto="depois" />);
 
     expect(await screen.findByTestId("alvo")).toHaveTextContent("depois");
+    expect(importar).toHaveBeenCalledTimes(2);
+  });
+
+  it("exibe fallback de erro e permite tentar de novo quando aoFalhar e informado", async () => {
+    const importar = vi
+      .fn<() => Promise<typeof Alvo>>()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce(Alvo);
+    const AlvoSobDemanda = carregarComponente(importar, {
+      aoFalhar: (tentarDeNovo) => (
+        <div role="alert">
+          <button type="button" onClick={tentarDeNovo}>
+            Tentar de novo
+          </button>
+        </div>
+      ),
+    });
+
+    render(<AlvoSobDemanda texto="recuperado" />);
+
+    const botao = await screen.findByRole("button", { name: "Tentar de novo" });
+    fireEvent.click(botao);
+
+    expect(await screen.findByTestId("alvo")).toHaveTextContent("recuperado");
     expect(importar).toHaveBeenCalledTimes(2);
   });
 });

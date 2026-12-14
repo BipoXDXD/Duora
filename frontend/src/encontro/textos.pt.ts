@@ -1,4 +1,4 @@
-// As partes do encontro que o painel mostra e vão no JS inicial; o resto fica em textosDaConversa.ts.
+// Textos do encontro exibidos no painel; carregados sob demanda com os componentes do encontro.
 export const encontro = {
   ENCONTRO: {
     fotoDe: (nome: string) => `Foto de ${nome}`,
