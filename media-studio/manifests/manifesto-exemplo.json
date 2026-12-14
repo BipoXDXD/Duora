@@ -1,0 +1,16 @@
+{
+  "projeto": "duora-media-studio",
+  "observacao": "Manifesto ilustrativo de portão financeiro — nenhuma chamada real foi executada.",
+  "orcamento_teto_usd": 1.0,
+  "aprovado_por": "planejamento-local",
+  "execucoes": [
+    {
+      "response_id": "exemplo-nao-executado",
+      "modelo": "gemini-nano-banana-3",
+      "duracao_ou_resolucao": "1280x720",
+      "status": "planejado",
+      "custo_estimado_usd": 0.0504,
+      "custo_real_usd": 0.0
+    }
+  ]
+}

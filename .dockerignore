@@ -9,3 +9,9 @@ dados/
 .idea
 *.log
 .env*
+media-studio/
+.hyperframes/
+**/.hyperframes/
+.agents/
+skills/
+CONTINUACAO.md

@@ -70,3 +70,13 @@ assets/source/audio/brutos/*
 
 # IDE
 .idea/
+
+### Pipeline de mídia offline (media-studio/ e cache HyperFrames) ###
+media-studio/raw/
+media-studio/out/
+media-studio/renders/
+media-studio/node_modules/
+media-studio/**/node_modules/
+media-studio/.env*
+.hyperframes/
+**/.hyperframes/
