@@ -186,7 +186,7 @@ describe("TelaDoEncontro", () => {
     const { container } = render(<TelaDoEncontro cenario={cenarioDoTerraco()} api={api} canalEventos={canal} />);
 
     expect(await screen.findByRole("button", { name: "Sair" })).toBeVisible();
-    const botaoSom = screen.getByRole("button", { name: /Som/i });
+    const botaoSom = await screen.findByRole("button", { name: /Som/i });
     await usuario.click(botaoSom);
     expect(botaoSom).toHaveAttribute("aria-pressed", "true");
 
@@ -285,7 +285,7 @@ describe("TelaDoEncontro", () => {
 
     expect(await screen.findByRole("heading", { name: "Praia" })).toBeInTheDocument();
     expect(carregar).toHaveBeenCalledWith("praia");
-    expect(screen.getByRole("button", { name: "Pronto para ver o pôr do sol" })).toBeVisible();
+    expect(await screen.findByRole("button", { name: "Pronto para ver o pôr do sol" })).toBeVisible();
   });
 
   it("preserva o mesmo no canvas da Cena ao sair de carregando para montando", async () => {
