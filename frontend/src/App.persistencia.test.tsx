@@ -49,6 +49,9 @@ afterEach(() => {
 async function abrirEncontro(): Promise<void> {
   render(<App convite={null} cenario={cenarioDoTerraco()} acesso="conta" />);
   await act(async () => vi.advanceTimersByTimeAsync(1));
+  await act(async () => {
+    await vi.dynamicImportSettled();
+  });
 }
 
 async function clicar(nome: string): Promise<void> {

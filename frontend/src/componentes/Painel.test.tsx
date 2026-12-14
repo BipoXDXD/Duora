@@ -1,4 +1,4 @@
-import { screen } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createRef } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -96,8 +96,11 @@ afterEach(() => {
 });
 
 describe("Painel", () => {
-  it("montagemSemRodape", () => {
+  it("montagemSemRodape", async () => {
     desenharMontagem({ ativa: false, voceTocou: false, outroTocou: false, acesa: true });
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
 
     expect(screen.getByRole("heading", { name: "Suas peças" })).toBeVisible();
     expect(screen.queryByRole("link", { name: "Termos de uso" })).not.toBeInTheDocument();
@@ -143,8 +146,11 @@ describe("Painel", () => {
     expect(screen.getByLabelText("Seu apelido")).toHaveValue("Ana");
   });
 
-  it("painelEscondeInventarioDuranteAbertura", () => {
+  it("painelEscondeInventarioDuranteAbertura", async () => {
     const { container } = desenharMontagem({ ativa: true, voceTocou: false, outroTocou: false, acesa: false });
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
 
     expect(screen.getByRole("heading", { name: "Suas peças", hidden: true }).closest("section")).toHaveAttribute(
       "hidden",
@@ -155,8 +161,11 @@ describe("Painel", () => {
     expect(container.querySelector(".acoes")).toHaveAttribute("hidden");
   });
 
-  it("depoisDaAberturaOPainelMostraAsPecas", () => {
+  it("depoisDaAberturaOPainelMostraAsPecas", async () => {
     desenharMontagem({ ativa: false, voceTocou: false, outroTocou: false, acesa: true });
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
 
     expect(screen.getByRole("heading", { name: "Suas peças" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Pronto para olhar o céu" })).toBeVisible();
@@ -191,6 +200,9 @@ describe("Painel", () => {
         aoAlternarSom={vi.fn()}
       />,
     );
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
 
     const pedir = screen.getByRole("button", { name: "Pedir para encerrar" });
     await userEvent.click(pedir);
@@ -226,13 +238,13 @@ describe("Painel", () => {
       />,
     );
     expect(screen.queryByRole("button", { name: "Pedir para encerrar" })).not.toBeInTheDocument();
-    expect(screen.getByText("Bruno quer encerrar o encontro agora.")).toBeVisible();
+    expect(await screen.findByText("Bruno quer encerrar o encontro agora.")).toBeVisible();
     await userEvent.click(screen.getByRole("button", { name: "Encerrar" }));
     await userEvent.click(screen.getByRole("button", { name: "Continuar" }));
     expect(acoes.responderEncerramento).toHaveBeenNthCalledWith(1, true);
     expect(acoes.responderEncerramento).toHaveBeenNthCalledWith(2, false);
 
-    await userEvent.click(screen.getByRole("button", { name: "Sair" }));
+    await userEvent.click(await screen.findByRole("button", { name: "Sair" }));
     await userEvent.click(screen.getByRole("button", { name: "Sair agora" }));
     expect(acoes.encerrar).toHaveBeenCalledOnce();
   });

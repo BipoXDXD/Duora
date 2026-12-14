@@ -23,13 +23,13 @@ function visao(fotoBorradaUrl?: string | null): Visao {
   };
 }
 
-it("foto borrada no modo conta acompanha o parceiro certo e mantém nomes e conexão", () => {
+it("foto borrada no modo conta acompanha o parceiro certo e mantém nomes e conexão", async () => {
   render(<Par visao={visao(FOTO)} acesso="conta" />);
 
   const [ana, bruno] = screen.getAllByRole("listitem");
   if (ana === undefined || bruno === undefined) throw new Error("O par não trouxe duas pessoas");
   expect(within(ana).queryByRole("img")).not.toBeInTheDocument();
-  expect(within(bruno).getByRole("img", { name: "Foto de Bruno" })).toHaveAttribute("src", FOTO);
+  expect(await within(bruno).findByRole("img", { name: "Foto de Bruno" })).toHaveAttribute("src", FOTO);
   expect(ana).toHaveTextContent("Ana (você)");
   expect(bruno).toHaveTextContent("Bruno");
   expect(screen.queryByText("· sem sinal")).not.toBeInTheDocument();
@@ -43,11 +43,11 @@ it.each([undefined, "legado"] as const)("modo %s preserva o par sem foto mesmo c
   expect(screen.getByText("Bruno")).toBeVisible();
 });
 
-it.each([null, undefined])("campo %s no modo conta usa silhueta e mantém nome e conexão", (foto) => {
+it.each([null, undefined])("campo %s no modo conta usa silhueta e mantém nome e conexão", async (foto) => {
   const atual = visao(foto);
   if (atual.parceiro) atual.parceiro.conectado = false;
   render(<Par visao={atual} acesso="conta" />);
-  expect(screen.getByRole("img", { name: "Sem foto" })).toBeVisible();
+  expect(await screen.findByRole("img", { name: "Sem foto" })).toBeVisible();
   expect(screen.getByText("Bruno")).toBeVisible();
   expect(screen.getByText("· sem sinal")).toBeVisible();
 });

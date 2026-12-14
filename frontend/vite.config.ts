@@ -62,6 +62,11 @@ export default defineConfig(({ command }) => ({
           groups: [
             { name: "polling", test: /src\/api\/polling\.ts/ },
             {
+              name: "inicial-comum",
+              test: /node_modules\/react\/|src\/(componentes\/(textos|estilos)|dominio\/textos|api\/estadoDaConta|cenario\/tipos)(\.en)?\.ts$/,
+              includeDependenciesRecursively: false,
+            },
+            {
               name: "casca-de-conta",
               test: /node_modules\/(react-router|@tanstack)\//,
               includeDependenciesRecursively: false,

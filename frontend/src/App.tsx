@@ -4,7 +4,8 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { api, apiDoEncontro } from "./api/cliente";
 import { ladoDoEvento } from "./cena/efeitos";
-import { criarSom, type Som } from "./cena/som";
+import type { Som } from "./cena/som";
+import { criarSomSobDemanda } from "./cena/somSobDemanda";
 import { carregarCenario as carregarCenarioPadrao } from "./cenario/carregar";
 import { ProvedorDeCenario } from "./cenario/contexto";
 import type { CenarioFront } from "./cenario/tipos";
@@ -139,7 +140,7 @@ export function App({
       acesso,
     }),
   );
-  const [som] = useState(() => criarSom(cenario));
+  const [som] = useState(() => criarSomSobDemanda(cenario));
 
   useLayoutEffect(() => {
     if (refAviso.current !== null) {

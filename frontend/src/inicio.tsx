@@ -49,8 +49,3 @@ function montar(raiz: HTMLElement, tela: ReactElement): Root {
   root.render(<StrictMode>{tela}</StrictMode>);
   return root;
 }
-
-/** Documento próprio do encontro com conta; não lê #convite= nem pede o assento legado. */
-export function iniciarEncontro(raiz: HTMLElement): Promise<Root> {
-  return iniciarApp(raiz, null, carregarCenario, "conta");
-}

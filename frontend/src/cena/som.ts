@@ -50,11 +50,11 @@ async function carregar(contexto: AudioContext, url: string): Promise<AudioBuffe
   }
 }
 
-export function criarSom(c: CenarioFront): Som {
+export function criarSom(c: CenarioFront, contextoInicial?: AudioContext | null): Som {
   let cenarioAtualId = c.id;
   let arquivos = arquivosDoSom(c);
   let ligado = false;
-  let contexto: AudioContext | null = null;
+  let contexto: AudioContext | null = contextoInicial ?? null;
   let carregamento: Promise<void> | null = null;
   const buffers: Partial<Record<ChaveSom, AudioBuffer | null>> = {};
   let ambiente: AudioBufferSourceNode | null = null;

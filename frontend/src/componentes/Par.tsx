@@ -1,6 +1,8 @@
 import type { Visao } from "../dominio/visao";
-import { FotoDoPar } from "../encontro/FotoDoPar";
 import { PAR } from "./textos";
+import { carregarComponente } from "./useCarregado";
+
+const FotoDoPar = carregarComponente(() => import("../encontro/FotoDoPar").then((m) => m.FotoDoPar));
 
 const MARCA = "marca w-[10px] h-[10px] rounded-[50%]";
 const NOME = "nome text-marfim font-semibold";
