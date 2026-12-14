@@ -58,11 +58,15 @@ class AxePilotoIT extends ContaE2eBase {
             .abrir(raiz() + "admin/piloto");
     assertThat(desktop.page().locator("h1")).isVisible();
     assertThat(desktop.botao("Salvar")).isVisible();
+    assertSkipLinkFocaConteudoPrincipal(desktop.page());
+    assertSemOverflowHorizontal(desktop.page(), "desktop-admin/piloto");
     assertSemViolacoes(desktop.page(), "admin-piloto");
 
     desktop.abrir(raiz() + "admin/metricas");
     assertThat(desktop.page().locator("h1")).isVisible();
     assertThat(desktop.page().getByRole(AriaRole.TABLE)).isVisible();
+    assertSkipLinkFocaConteudoPrincipal(desktop.page());
+    assertSemOverflowHorizontal(desktop.page(), "desktop-admin/metricas");
     assertSemViolacoes(desktop.page(), "admin-metricas");
 
     AdminPagina celular =
@@ -72,9 +76,15 @@ class AxePilotoIT extends ContaE2eBase {
       assertThat(celular.page().locator("h1")).isVisible();
       if ("admin/piloto".equals(rota)) {
         assertThat(celular.botao("Salvar")).isVisible();
+        celular.botao("Menu").click();
+        assertThat(celular.page().locator("#menu-admin-mobile")).isVisible();
+        celular.page().keyboard().press("Escape");
+        assertThat(celular.page().locator("#menu-admin-mobile")).isHidden();
+        assertThat(celular.botao("Menu")).isFocused();
       } else {
         assertThat(celular.page().getByRole(AriaRole.TABLE)).isVisible();
       }
+      assertSkipLinkFocaConteudoPrincipal(celular.page());
       assertSemOverflowHorizontal(celular.page(), rota);
       assertSemViolacoes(celular.page(), "mobile-" + rota.replace('/', '-'));
     }
@@ -132,6 +142,17 @@ class AxePilotoIT extends ContaE2eBase {
     TerracoPagina autenticada = Contas.comConta(pagina, conta, raiz());
     paginas.put(autenticada, new EncontroDaContaPagina(autenticada));
     return autenticada;
+  }
+
+  private static void assertSkipLinkFocaConteudoPrincipal(Page page) {
+    assertThat(page.locator("#conteudo-admin")).hasAttribute("tabindex", "-1");
+    var skipLink =
+        page.getByRole(
+            AriaRole.LINK,
+            new Page.GetByRoleOptions().setName("Ir para o conteúdo principal").setExact(true));
+    skipLink.focus();
+    page.keyboard().press("Enter");
+    assertThat(page.locator("#conteudo-admin")).isFocused();
   }
 
   private static void assertSemOverflowHorizontal(Page page, String rota) {

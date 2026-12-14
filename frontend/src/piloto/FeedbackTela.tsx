@@ -23,6 +23,7 @@ const OPCOES: OpcaoDeResposta[] = [
 ];
 
 const LIMITE_COMENTARIO = 500;
+const LIMIAR_AVISO_CONTADOR = 450;
 
 /**
  * Cartão pós-encontro calmo e opcional: coleta se a pessoa gostaria de repetir a experiência,
@@ -126,10 +127,10 @@ export function FeedbackTela({ encontroId, aoPular, aoEnviar }: PropsFeedbackTel
                     "relative flex items-center justify-center gap-(--e-2) min-h-[44px] px-(--e-4) py-(--e-2)",
                     "rounded-(--raio) border font-semibold cursor-pointer select-none",
                     "[transition:background_var(--transicao),border-color_var(--transicao),color_var(--transicao)]",
-                    "focus-within:[box-shadow:var(--foco)]",
+                    "focus-within:[box-shadow:var(--foco)] focus-within:forced-colors:outline-2 focus-within:forced-colors:outline-[Highlight] focus-within:forced-colors:outline-offset-2",
                     selecionada
-                      ? "border-ambar bg-noite-700 text-ambar"
-                      : "border-ceu-600 bg-noite-950 text-texto-2 hover:border-ceu-400 hover:text-marfim",
+                      ? "border-ambar bg-noite-700 text-ambar ring-1 ring-inset ring-ambar forced-colors:border-2 forced-colors:border-[Highlight] forced-colors:bg-[Highlight] forced-colors:text-[HighlightText]"
+                      : "border-ceu-600 bg-noite-950 text-texto-2 hover:border-ceu-400 hover:text-marfim forced-colors:border-[ButtonText]",
                   ].join(" ")}
                 >
                   <input
@@ -147,6 +148,27 @@ export function FeedbackTela({ encontroId, aoPular, aoEnviar }: PropsFeedbackTel
                       }
                     }}
                   />
+                  <span
+                    aria-hidden="true"
+                    className={[
+                      "pointer-events-none size-4 shrink-0 rounded-full border-2 flex items-center justify-center",
+                      selecionada
+                        ? "border-ambar bg-ambar text-ambar-tinta forced-colors:border-[HighlightText] forced-colors:bg-[HighlightText] forced-colors:text-[Highlight]"
+                        : "border-ceu-400 forced-colors:border-[ButtonText]",
+                    ].join(" ")}
+                  >
+                    {selecionada && (
+                      <svg
+                        viewBox="0 0 12 12"
+                        className="size-2.5 fill-none stroke-current"
+                        strokeWidth="2.2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                      >
+                        <polyline points="2.5 6.5 5 9 9.5 3.5" />
+                      </svg>
+                    )}
+                  </span>
                   <span className="pointer-events-none">{opcao.rotulo}</span>
                 </label>
               );
@@ -159,7 +181,11 @@ export function FeedbackTela({ encontroId, aoPular, aoEnviar }: PropsFeedbackTel
             <label htmlFor={idComentario} className={`${ROTULO} text-[0.9375rem] text-texto-2`}>
               {FEEDBACK.rotuloDoComentario}
             </label>
-            <span id={idContador} className="text-[0.8125rem] text-texto-3 tabular-nums" aria-live="polite">
+            <span
+              id={idContador}
+              className="text-[0.8125rem] text-texto-3 tabular-nums"
+              aria-live={comentario.length >= LIMIAR_AVISO_CONTADOR ? "polite" : undefined}
+            >
               {String(comentario.length)}/{String(LIMITE_COMENTARIO)}
             </span>
           </div>

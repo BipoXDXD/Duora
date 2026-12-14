@@ -181,4 +181,25 @@ describe("PilotoTela", () => {
       "Recomendação: subir para 5 encontros simultâneos.",
     );
   });
+
+  it("seloDeCadastroECartoesSuportamAltoContraste", async () => {
+    stubarFetchAdmin({
+      "/api/admin/piloto": {
+        corpo: {
+          cadastroAberto: true,
+          maximoSimultaneos: 5,
+          encontrosAtivos: 2,
+          aguardandoVaga: 0,
+          esperaMaisLonga: null,
+        },
+      },
+    });
+
+    render(<PilotoTela />);
+
+    const selo = await screen.findByText("Aberto");
+    expect(selo.className).toContain("forced-colors:bg-[Highlight]");
+    expect(selo.className).toContain("forced-colors:text-[HighlightText]");
+    expect(selo.querySelector('[aria-hidden="true"]')).not.toBeNull();
+  });
 });

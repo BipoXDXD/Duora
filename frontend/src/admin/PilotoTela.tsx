@@ -144,7 +144,7 @@ export function PilotoTela(): ReactElement {
   }
 
   return (
-    <section aria-labelledby="titulo-piloto" className="grid gap-(--e-5)">
+    <section aria-labelledby="titulo-piloto" className="grid gap-(--e-5) min-w-0">
       <title>Piloto · Moderação | Duora</title>
       <div className="flex flex-wrap items-center justify-between gap-(--e-3)">
         <div>
@@ -169,7 +169,7 @@ export function PilotoTela(): ReactElement {
         <p
           role="status"
           aria-live="polite"
-          className="m-0 p-(--e-3) rounded-(--raio) border border-verde-agua/50 bg-noite-950 text-verde-agua text-[0.9375rem] font-semibold"
+          className="m-0 p-(--e-3) rounded-(--raio) border border-verde-agua/50 bg-noite-950 text-verde-agua text-[0.9375rem] font-semibold forced-colors:border-2 forced-colors:border-[CanvasText] forced-colors:text-[CanvasText]"
         >
           {avisoSucesso}
         </p>
@@ -188,19 +188,19 @@ export function PilotoTela(): ReactElement {
       {piloto !== null && (
         <>
           <div className="grid gap-(--e-3) sm:grid-cols-3">
-            <div className="p-(--e-4) rounded-(--raio) border border-ceu-600 bg-noite-800 grid gap-(--e-1)">
+            <div className="p-(--e-4) rounded-(--raio) border border-ceu-600 bg-noite-800 grid gap-(--e-1) forced-colors:border-[CanvasText]">
               <span className="text-[0.875rem] text-texto-3">Encontros ativos</span>
               <span className="font-titulo text-[2rem] font-semibold tabular-nums text-marfim">
                 {String(piloto.encontrosAtivos)}
               </span>
             </div>
-            <div className="p-(--e-4) rounded-(--raio) border border-ceu-600 bg-noite-800 grid gap-(--e-1)">
+            <div className="p-(--e-4) rounded-(--raio) border border-ceu-600 bg-noite-800 grid gap-(--e-1) forced-colors:border-[CanvasText]">
               <span className="text-[0.875rem] text-texto-3">Aguardando vaga</span>
               <span className="font-titulo text-[2rem] font-semibold tabular-nums text-marfim">
                 {String(piloto.aguardandoVaga)}
               </span>
             </div>
-            <div className="p-(--e-4) rounded-(--raio) border border-ceu-600 bg-noite-800 grid gap-(--e-1)">
+            <div className="p-(--e-4) rounded-(--raio) border border-ceu-600 bg-noite-800 grid gap-(--e-1) forced-colors:border-[CanvasText]">
               <span className="text-[0.875rem] text-texto-3">Espera mais longa</span>
               <span className="font-titulo text-[1.5rem] font-semibold tabular-nums text-marfim">
                 {formatarEsperaDesde(piloto.esperaMaisLonga, agoraMs)}
@@ -211,7 +211,7 @@ export function PilotoTela(): ReactElement {
           <div className="grid gap-(--e-4) lg:grid-cols-2">
             <section
               aria-labelledby="titulo-cadastro-piloto"
-              className="p-(--e-5) rounded-(--raio) border border-ceu-600 bg-noite-800 grid gap-(--e-4) content-between"
+              className="p-(--e-5) rounded-(--raio) border border-ceu-600 bg-noite-800 grid gap-(--e-4) content-between min-w-0 forced-colors:border-[CanvasText]"
             >
               <div className="grid gap-(--e-2)">
                 <div className="flex flex-wrap items-center justify-between gap-(--e-2)">
@@ -220,12 +220,26 @@ export function PilotoTela(): ReactElement {
                   </h2>
                   <span
                     className={[
-                      "inline-flex items-center px-2.5 py-0.5 rounded-md text-[0.75rem] font-semibold",
+                      "inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md text-[0.75rem] font-semibold",
                       piloto.cadastroAberto
-                        ? "border border-verde-agua/60 bg-noite-950 text-verde-agua"
-                        : "border border-ceu-600 bg-noite-950 text-texto-2",
+                        ? "border border-verde-agua/60 bg-noite-950 text-verde-agua forced-colors:border-2 forced-colors:border-[Highlight] forced-colors:bg-[Highlight] forced-colors:text-[HighlightText]"
+                        : "border border-dashed border-ceu-600 bg-noite-950 text-texto-2 forced-colors:border-[CanvasText] forced-colors:text-[CanvasText]",
                     ].join(" ")}
                   >
+                    {piloto.cadastroAberto ? (
+                      <svg viewBox="0 0 8 8" className="size-2 shrink-0 fill-current" aria-hidden="true">
+                        <circle cx="4" cy="4" r="3" />
+                      </svg>
+                    ) : (
+                      <svg
+                        viewBox="0 0 8 8"
+                        className="size-2 shrink-0 fill-none stroke-current"
+                        strokeWidth="1.5"
+                        aria-hidden="true"
+                      >
+                        <circle cx="4" cy="4" r="2.75" />
+                      </svg>
+                    )}
                     {piloto.cadastroAberto ? "Aberto" : "Fechado"}
                   </span>
                 </div>
@@ -272,7 +286,7 @@ export function PilotoTela(): ReactElement {
 
             <section
               aria-labelledby="titulo-capacidade-piloto"
-              className="p-(--e-5) rounded-(--raio) border border-ceu-600 bg-noite-800 grid gap-(--e-4) content-between"
+              className="p-(--e-5) rounded-(--raio) border border-ceu-600 bg-noite-800 grid gap-(--e-4) content-between min-w-0 forced-colors:border-[CanvasText]"
             >
               <form noValidate onSubmit={submeterCapacidade} className="grid gap-(--e-4)">
                 <div className="grid gap-(--e-2)">
@@ -332,7 +346,7 @@ export function PilotoTela(): ReactElement {
           {recomendacao !== null && (
             <aside
               aria-label="Recomendação de capacidade"
-              className="p-(--e-4) rounded-(--raio) border border-ambar/60 bg-noite-950 flex flex-wrap items-center justify-between gap-(--e-3)"
+              className="p-(--e-4) rounded-(--raio) border border-ambar/60 bg-noite-950 flex flex-wrap items-center justify-between gap-(--e-3) forced-colors:border-2 forced-colors:border-[Highlight]"
             >
               <p className="m-0 text-marfim text-[0.9375rem]">
                 Recomendação: subir para <strong className="text-ambar tabular-nums">{String(recomendacao)}</strong>{" "}
