@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ApiDoCenario } from "../api/cliente";
 import * as chatApi from "../api/chat";
 import type { MensagemDoEncontro } from "../api/chat";
+import * as revelacaoApi from "../api/revelacaoFoto";
 import type { Visao } from "../dominio/visao";
 import type { Canal } from "../eventos/canal";
 import type { CenarioFront } from "../cenario/tipos";
@@ -312,5 +313,73 @@ describe("TelaDoEncontro", () => {
     expect(await screen.findByRole("button", { name: "Pronto para olhar o céu" })).toBeVisible();
     const canvasDepois = container.querySelector("canvas.canvas-3d");
     expect(canvasDepois).toBe(canvasAntes);
+  });
+
+  it("semRevelacaoDisponivelNaoExibeControle", async () => {
+    const { canal } = canalFalso();
+    const api: ApiDoCenario = {
+      obterSala: vi.fn().mockResolvedValue({ naoMudou: false, visao: VISAO, etag: '"e1"' }),
+      moverPeca: vi.fn(),
+      sinalizar: vi.fn(),
+      marcarPronto: vi.fn(),
+      pedirAjuste: vi.fn(),
+      recusarAjuste: vi.fn(),
+      tocarAbertura: vi.fn(),
+      sair: vi.fn(),
+    };
+
+    render(<TelaDoEncontro cenario={cenarioDoTerraco()} api={api} canalEventos={canal} />);
+    expect(await screen.findByRole("button", { name: "Sair" })).toBeVisible();
+    expect(screen.queryByRole("region", { name: "Revelação gradual da foto" })).not.toBeInTheDocument();
+  });
+
+  it("revelacaoGradualConsentimentoERevogacaoAtualizamFotoDoPar", async () => {
+    const usuario = userEvent.setup();
+    const { canal } = canalFalso();
+    const BORRADA = "/api/fotos/0193f1c2-7a4b-7c3d-8e5f-0a1b2c3d4e5f/borrada";
+    const SUAVE = "/api/fotos/0193f1c2-7a4b-7c3d-8e5f-0a1b2c3d4e5f/suave";
+    const inicial: Visao = {
+      ...VISAO,
+      parceiro: { assento: "B", nome: "Bia", conectado: true, fotoBorradaUrl: BORRADA },
+      revelacaoFoto: { disponivel: true, voce: false, parceiro: true, ativa: false, marcoAtingido: false },
+    };
+    const suavizada: Visao = {
+      ...inicial,
+      parceiro: { assento: "B", nome: "Bia", conectado: true, fotoBorradaUrl: BORRADA, fotoSuaveUrl: SUAVE },
+      revelacaoFoto: { disponivel: true, voce: true, parceiro: true, ativa: true, marcoAtingido: true },
+    };
+    const revogada: Visao = {
+      ...inicial,
+      parceiro: { assento: "B", nome: "Bia", conectado: true, fotoBorradaUrl: BORRADA, fotoSuaveUrl: null },
+      revelacaoFoto: { disponivel: true, voce: false, parceiro: true, ativa: false, marcoAtingido: false },
+    };
+    const spy = vi
+      .spyOn(revelacaoApi, "consentirRevelacaoFoto")
+      .mockResolvedValueOnce(suavizada)
+      .mockResolvedValueOnce(revogada);
+
+    const api: ApiDoCenario = {
+      obterSala: vi.fn().mockResolvedValue({ naoMudou: false, visao: inicial, etag: '"e1"' }),
+      moverPeca: vi.fn(),
+      sinalizar: vi.fn(),
+      marcarPronto: vi.fn(),
+      pedirAjuste: vi.fn(),
+      recusarAjuste: vi.fn(),
+      tocarAbertura: vi.fn(),
+      sair: vi.fn(),
+    };
+
+    render(<TelaDoEncontro cenario={cenarioDoTerraco()} api={api} canalEventos={canal} />);
+    expect(await screen.findByText("Bia propôs suavizar a foto")).toBeVisible();
+    expect(screen.getByRole("img", { name: "Foto de Bia" })).toHaveAttribute("src", BORRADA);
+
+    await usuario.click(screen.getByRole("button", { name: "Aceitar" }));
+    expect(spy).toHaveBeenNthCalledWith(1, true);
+    expect(await screen.findByText("Foto suavizada pelos dois")).toBeVisible();
+    expect(screen.getByRole("img", { name: "Foto suavemente revelada de Bia" })).toHaveAttribute("src", SUAVE);
+
+    await usuario.click(screen.getByRole("button", { name: "Voltar ao desfoque" }));
+    expect(spy).toHaveBeenNthCalledWith(2, false);
+    expect(await screen.findByRole("img", { name: "Foto de Bia" })).toHaveAttribute("src", BORRADA);
   });
 });

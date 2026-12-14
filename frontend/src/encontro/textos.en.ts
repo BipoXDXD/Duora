@@ -3,6 +3,7 @@ import type { TextosDoEncontro } from "./textos.pt";
 export const encontro: TextosDoEncontro = {
   ENCONTRO: {
     fotoDe: (nome: string) => `Photo of ${nome}`,
+    fotoSuaveDe: (nome: string) => `Softly revealed photo of ${nome}`,
     restante: (minutos: string) => `${minutos} min left`,
     faltam5: "5 minutes left.",
     tentarDeNovo: "Try again",

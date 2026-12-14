@@ -24,6 +24,7 @@ import { useSomDaRevelacao } from "../useSomDaRevelacao";
 import { useTelaCheia } from "../useTelaCheia";
 import { CabecalhoDoEncontro } from "./CabecalhoDoEncontro";
 import { ChatDoEncontro } from "./ChatDoEncontro";
+import { RevelacaoDaFoto } from "./RevelacaoDaFoto";
 import { useEncontro } from "./useEncontro";
 import { TELA } from "./textosDaConversa";
 
@@ -43,7 +44,7 @@ export function TelaDoEncontro({
   aoNavegar,
   carregarCenario = carregarCenarioPadrao,
 }: PropsTelaDoEncontro): ReactElement {
-  const { sessao, estado, refCena, refAviso, avisar, recarregar, navegar } = useEncontro({
+  const { sessao, estado, refCena, refAviso, avisar, recarregar, navegar, revelacao } = useEncontro({
     cenario,
     api,
     canalEventos,
@@ -147,6 +148,18 @@ export function TelaDoEncontro({
             }}
             aoAvisar={avisar}
           />
+        )}
+
+        {visao !== null && visao.revelacaoFoto?.disponivel === true && (
+          <div className="border-b border-ceu-600/40 bg-noite-900 px-(--e-5) py-(--e-2) celular:px-(--e-4)">
+            <RevelacaoDaFoto
+              revelacaoFoto={visao.revelacaoFoto}
+              nomeParceiro={visao.parceiro?.nome ?? null}
+              enviando={revelacao.enviando}
+              erro={revelacao.erro}
+              aoConsentir={(aceito) => void revelacao.consentir(aceito)}
+            />
+          </div>
         )}
 
         {visao !== null && encontroId !== null && encontroId !== "" && (

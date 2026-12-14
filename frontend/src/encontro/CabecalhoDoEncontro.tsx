@@ -18,7 +18,7 @@ export interface PropsCabecalhoDoEncontro {
   aoAvisar: (texto: string) => void;
 }
 
-/** Barra fixa no topo do encontro com foto borrada do par, cronômetro e ações de segurança. */
+/** Barra fixa no topo do encontro com foto do par, cronômetro e ações de segurança. */
 export function CabecalhoDoEncontro({
   visao,
   enviandoSaida = false,

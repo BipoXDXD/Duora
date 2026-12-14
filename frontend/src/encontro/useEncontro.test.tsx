@@ -1,6 +1,7 @@
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ApiDoCenario, Resposta } from "../api/cliente";
+import * as revelacaoApi from "../api/revelacaoFoto";
 import type { Visao } from "../dominio/visao";
 import type { Canal, EstadoDaConexao } from "../eventos/canal";
 import { cenarioDoTerraco } from "../teste/cenarioDoTerraco";
@@ -102,16 +103,20 @@ function Harness({
   canalEventos: Canal;
   aoNavegar: (caminho: string) => void;
 }) {
-  const { sessao, estado } = useEncontro({
+  const { sessao, estado, revelacao } = useEncontro({
     cenario: cenarioDoTerraco(),
     api,
     canalEventos,
     aoNavegar,
   });
   const versao = estado.tela === "montagem" ? estado.visao.versao : -1;
+  const revelacaoAtiva = estado.tela === "montagem" ? Boolean(estado.visao.revelacaoFoto?.voce) : false;
   return (
     <div>
       <span data-testid="versao">{String(versao)}</span>
+      <span data-testid="revelacao-voce">{String(revelacaoAtiva)}</span>
+      <span data-testid="revelacao-enviando">{String(revelacao.enviando)}</span>
+      <span data-testid="revelacao-erro">{revelacao.erro ?? ""}</span>
       <button
         type="button"
         onClick={() => {
@@ -119,6 +124,14 @@ function Harness({
         }}
       >
         Aceitar
+      </button>
+      <button
+        type="button"
+        onClick={() => {
+          void revelacao.consentir(true);
+        }}
+      >
+        Consentir revelação
       </button>
     </div>
   );
@@ -273,5 +286,38 @@ describe("useEncontro", () => {
     expect(aoNavegar).toHaveBeenCalledWith("/conta/indisponivel");
     expect(sessionStorage.getItem("duora:conta-indisponivel")).toBe(JSON.stringify({ situacao: "SUSPENSA" }));
     sessionStorage.clear();
+  });
+
+  it("consentirRevelacaoAtualizaVisaoImediatamenteETrataErro", async () => {
+    const api = apiFalsa({ naoMudou: false, visao: visaoBase(1), etag: '"e1"' });
+    const { canal } = canalControlavel("conectado");
+    const atualizada: Visao = {
+      ...visaoBase(1),
+      revelacaoFoto: { disponivel: true, voce: true, parceiro: false, ativa: false, marcoAtingido: false },
+    };
+    const spy = vi
+      .spyOn(revelacaoApi, "consentirRevelacaoFoto")
+      .mockResolvedValueOnce(atualizada)
+      .mockRejectedValueOnce(new Error("falha de rede"));
+
+    render(<Harness api={api} canalEventos={canal} aoNavegar={vi.fn()} />);
+    expect(await screen.findByTestId("versao")).toHaveTextContent(/^1$/);
+
+    await act(async () => {
+      screen.getByRole("button", { name: "Consentir revelação" }).click();
+      await Promise.resolve();
+    });
+    expect(spy).toHaveBeenCalledWith(true);
+    expect(screen.getByTestId("revelacao-voce")).toHaveTextContent("true");
+    expect(screen.getByTestId("revelacao-enviando")).toHaveTextContent("false");
+
+    await act(async () => {
+      screen.getByRole("button", { name: "Consentir revelação" }).click();
+      await Promise.resolve();
+    });
+    expect(screen.getByTestId("revelacao-erro")).toHaveTextContent(
+      "Não foi possível atualizar a revelação gradual da foto.",
+    );
+    expect(screen.getByTestId("revelacao-enviando")).toHaveTextContent("false");
   });
 });

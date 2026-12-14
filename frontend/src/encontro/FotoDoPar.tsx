@@ -3,11 +3,17 @@ import { FotoOuSilhueta } from "../componentes/FotoOuSilhueta";
 import { ENCONTRO } from "./textos";
 
 const FOTO_BORRADA = /^\/api\/fotos\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/borrada$/;
+const FOTO_SUAVE = /^\/api\/fotos\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/suave$/;
 
-/** Só a variante eleita pelo servidor; um campo inválido não transforma a foto em pedido externo. */
+function urlSegura(recebida: unknown, padrao: RegExp): string | null {
+  return typeof recebida === "string" && recebida === recebida.trim() && padrao.test(recebida) ? recebida : null;
+}
+
+/** Só as variantes eleitas pelo servidor (/suave quando ativa, com fallback seguro para /borrada). */
 export function FotoDoPar({ parceiro }: { parceiro: Parceiro }) {
-  const recebida: unknown = parceiro.fotoBorradaUrl;
-  const url =
-    typeof recebida === "string" && recebida === recebida.trim() && FOTO_BORRADA.test(recebida) ? recebida : null;
-  return <FotoOuSilhueta url={url} alt={ENCONTRO.fotoDe(parceiro.nome)} tamanho="pequeno" carregamento="eager" />;
+  const suave = urlSegura(parceiro.fotoSuaveUrl, FOTO_SUAVE);
+  const borrada = urlSegura(parceiro.fotoBorradaUrl, FOTO_BORRADA);
+  const url = suave ?? borrada;
+  const alt = suave !== null ? ENCONTRO.fotoSuaveDe(parceiro.nome) : ENCONTRO.fotoDe(parceiro.nome);
+  return <FotoOuSilhueta url={url} alt={alt} tamanho="pequeno" carregamento="eager" />;
 }

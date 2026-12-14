@@ -1,6 +1,8 @@
-import { type Ref, useCallback, useEffect, useRef, useState } from "react";
+import { type Ref, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { apiDoEncontro, type ApiDoCenario, ErroApi } from "../api/cliente";
+import { ErroHttp } from "../api/http";
 import { criarPolling as criarPollingPadrao, type GanchosDoPolling, type Polling } from "../api/polling";
+import { consentirRevelacaoFoto } from "../api/revelacaoFoto";
 import type { CenarioFront } from "../cenario/tipos";
 import { guardarContaIndisponivel, lerDetalhesContaIndisponivel } from "../conta/estadoIndisponivel";
 import type { Visao } from "../dominio/visao";
@@ -10,6 +12,7 @@ import { criarAviso, type Aviso } from "../sessao/aviso";
 import { criarSessao, type EstadoDaSessao, type Sessao } from "../sessao/sessao";
 import { useSessao } from "../useSessao";
 import type { CenaRef } from "../componentes/Cena";
+import { REVELACAO_FOTO } from "./textosDaConversa";
 
 const ATRASO_FALLBACK_POLLING_MS = 10_000;
 const ATRASO_ESPERA_PAR_MS = 1_000;
@@ -79,6 +82,7 @@ function destinoDoEncerramento(evento: EventoEncerrado, nomeParceiro: string | n
 function criarTransporteDoEncontro(
   canalEventos: Canal,
   registrarConsulta: (fn: () => void) => void,
+  registrarAplicarVisao: (fn: (visao: Visao) => void) => void,
 ): (api: ApiDoCenario, ganchos: GanchosDoPolling) => Polling {
   return (api, ganchos) => {
     let etagAtual: string | null = null;
@@ -215,6 +219,12 @@ function criarTransporteDoEncontro(
     registrarConsulta(() => {
       solicitarConsulta();
     });
+    registrarAplicarVisao((visao) => {
+      if (ativo) {
+        ganchosMonitorados.aoRecuperar();
+        ganchosMonitorados.aoReceber(visao);
+      }
+    });
 
     return {
       iniciar() {
@@ -270,6 +280,12 @@ export interface OpcoesUseEncontro {
   aoNavegar?: (caminho: string) => void;
 }
 
+export interface EstadoRevelacaoFoto {
+  enviando: boolean;
+  erro: string | null;
+  consentir: (aceito: boolean) => Promise<void>;
+}
+
 export interface RetornoUseEncontro {
   sessao: Sessao;
   estado: EstadoDaSessao;
@@ -278,6 +294,7 @@ export interface RetornoUseEncontro {
   avisar: (texto: string) => void;
   recarregar: () => void;
   navegar: (caminho: string) => void;
+  revelacao: EstadoRevelacaoFoto;
 }
 
 function redirecionarPadrao(caminho: string) {
@@ -294,27 +311,92 @@ export function useEncontro({
   const refCena = useRef<CenaRef>(null);
   const navegarRef = useRef(aoNavegar);
   const parceiroRef = useRef<string | null>(null);
+  const montadoRef = useRef(true);
+  const enviandoRevelacaoRef = useRef(false);
+  const [enviandoRevelacao, definirEnviandoRevelacao] = useState(false);
+  const [erroRevelacao, definirErroRevelacao] = useState<string | null>(null);
 
   const [aviso] = useState(criarAvisoAdiado);
-  const [{ sessao, recarregar }] = useState(() => {
+  const [{ sessao, recarregar, aplicarVisao }] = useState(() => {
     let consultar: () => void = () => undefined;
+    let aplicar: (visao: Visao) => void = () => undefined;
     const criada = criarSessao({
       api,
       aviso,
       convite: null,
       cenario,
       acesso: "conta",
-      criarPolling: criarTransporteDoEncontro(canalEventos, (fn) => {
-        consultar = fn;
-      }),
+      criarPolling: criarTransporteDoEncontro(
+        canalEventos,
+        (fn) => {
+          consultar = fn;
+        },
+        (fn) => {
+          aplicar = fn;
+        },
+      ),
     });
     return {
       sessao: criada,
       recarregar: () => {
         consultar();
       },
+      aplicarVisao: (visao: Visao) => {
+        aplicar(visao);
+      },
     };
   });
+
+  useEffect(() => {
+    montadoRef.current = true;
+    return () => {
+      montadoRef.current = false;
+    };
+  }, []);
+
+  const consentirRevelacao = useCallback(
+    async (aceito: boolean): Promise<void> => {
+      if (enviandoRevelacaoRef.current) {
+        return;
+      }
+      enviandoRevelacaoRef.current = true;
+      definirEnviandoRevelacao(true);
+      definirErroRevelacao(null);
+      try {
+        const novaVisao = await consentirRevelacaoFoto(aceito);
+        if (!montadoRef.current) {
+          return;
+        }
+        if (ehVisaoValida(novaVisao)) {
+          aplicarVisao(novaVisao);
+        }
+      } catch (falha: unknown) {
+        if (!montadoRef.current) {
+          return;
+        }
+        if (falha instanceof ErroHttp) {
+          definirErroRevelacao(falha.mensagem ?? REVELACAO_FOTO.falha);
+        } else {
+          definirErroRevelacao(REVELACAO_FOTO.falha);
+        }
+      } finally {
+        enviandoRevelacaoRef.current = false;
+        if (montadoRef.current) {
+          definirEnviandoRevelacao(false);
+        }
+      }
+    },
+    [aplicarVisao],
+  );
+
+  const revelacao = useMemo<EstadoRevelacaoFoto>(
+    () => ({
+      enviando: enviandoRevelacao,
+      erro: erroRevelacao,
+      consentir: consentirRevelacao,
+    }),
+    [enviandoRevelacao, erroRevelacao, consentirRevelacao],
+  );
 
   const refAviso = useCallback(
     (el: HTMLParagraphElement | null) => {
@@ -380,5 +462,5 @@ export function useEncontro({
     navegarRef.current(caminho);
   }, []);
 
-  return { sessao, estado, refCena, refAviso, avisar, recarregar, navegar };
+  return { sessao, estado, refCena, refAviso, avisar, recarregar, navegar, revelacao };
 }
