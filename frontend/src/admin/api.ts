@@ -192,28 +192,18 @@ export interface MetricasDoPilotoResposta {
   recomendacaoDeCapacidade: number | null;
 }
 
-const CABECALHOS_POST_ADMIN: Record<string, string> = {
-  "X-Duora-Origem": "1",
-};
-
 function corpoComNota(nota?: string): { nota?: string } {
   const limpa = nota?.trim();
   return limpa !== undefined && limpa !== "" ? { nota: limpa } : {};
 }
 
 async function postarAdmin<T>(caminho: string, corpo?: unknown): Promise<T> {
-  const resposta = await requisitarHttp("POST", caminho, {
-    corpo,
-    cabecalhos: CABECALHOS_POST_ADMIN,
-  });
+  const resposta = await requisitarHttp("POST", caminho, { corpo });
   return resposta.dados as T;
 }
 
 async function putAdmin(caminho: string, corpo: unknown): Promise<void> {
-  await requisitarHttp("PUT", caminho, {
-    corpo,
-    cabecalhos: CABECALHOS_POST_ADMIN,
-  });
+  await requisitarHttp("PUT", caminho, { corpo });
 }
 
 async function obterAdmin<T>(caminho: string): Promise<T> {

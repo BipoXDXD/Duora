@@ -104,7 +104,7 @@ class MetricasAdminController {
     LocalDate inicioPiloto = metricas.primeiroDia().orElse(hojeData);
     Totais totaisAcumulados = totaisDoPiloto.desde(inicioPiloto);
     if (metricas.ler(hojeData, hojeData).isEmpty()) {
-      totaisAcumulados = somar(totaisAcumulados, TotaisDoPiloto.deMapa(hoje.valores()));
+      totaisAcumulados = totaisAcumulados.somar(TotaisDoPiloto.deMapa(hoje.valores()));
     }
     Avaliacao avaliacao =
         CriterioDeSucesso.avaliar(totaisAcumulados, limiares, inicioPiloto, hojeData);
@@ -137,18 +137,5 @@ class MetricasAdminController {
         RecomendacaoDeCapacidade.recomendar(
             configuracao.maximo(), operacao, esperaLimiteCapacidade, slaMinimoCapacidade);
     return sugerida.isPresent() ? sugerida.getAsInt() : null;
-  }
-
-  private static Totais somar(Totais a, Totais b) {
-    return new Totais(
-        a.encontrosConcluidos() + b.encontrosConcluidos(),
-        a.estreantes() + b.estreantes(),
-        a.retornaram14d() + b.retornaram14d(),
-        a.feedbackSim() + b.feedbackSim(),
-        a.feedbackTalvez() + b.feedbackTalvez(),
-        a.feedbackNao() + b.feedbackNao(),
-        a.denuncias() + b.denuncias(),
-        a.denunciasResolvidas() + b.denunciasResolvidas(),
-        a.denunciasNoPrazo() + b.denunciasNoPrazo());
   }
 }

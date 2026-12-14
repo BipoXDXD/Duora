@@ -1,5 +1,7 @@
 package bipotheking.net.duora.piloto.dominio;
 
+import java.util.Objects;
+
 /** Somas acumuladas do piloto usadas pelo critério de sucesso. */
 public record Totais(
     long encontrosConcluidos,
@@ -26,6 +28,20 @@ public record Totais(
 
   public long respostasFeedback() {
     return feedbackSim + feedbackTalvez + feedbackNao;
+  }
+
+  public Totais somar(Totais outro) {
+    Objects.requireNonNull(outro, "outro");
+    return new Totais(
+        encontrosConcluidos + outro.encontrosConcluidos,
+        estreantes + outro.estreantes,
+        retornaram14d + outro.retornaram14d,
+        feedbackSim + outro.feedbackSim,
+        feedbackTalvez + outro.feedbackTalvez,
+        feedbackNao + outro.feedbackNao,
+        denuncias + outro.denuncias,
+        denunciasResolvidas + outro.denunciasResolvidas,
+        denunciasNoPrazo + outro.denunciasNoPrazo);
   }
 
   private static void naoNegativo(long valor, String nome) {

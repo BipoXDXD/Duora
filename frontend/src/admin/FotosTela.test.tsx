@@ -19,7 +19,7 @@ describe("FotosTela", () => {
     expect(await screen.findByText("Nenhuma foto aguardando análise.")).toBeInTheDocument();
   });
 
-  it("aprovaERecusaEBanirComCabecalhoDeOrigem", async () => {
+  it("aprovaERecusaEBanirComCabecalhoDeSeguranca", async () => {
     const fetchFalso = stubarFetchAdmin({
       "/api/admin/fotos?pagina=0": {
         corpo: [
@@ -67,7 +67,8 @@ describe("FotosTela", () => {
     const postBanir = fetchFalso.mock.calls.find(([url]) => url === "/api/admin/fotos/foto-2/recusar-e-banir");
     expect(postBanir?.[1]).toMatchObject({
       method: "POST",
-      headers: expect.objectContaining({ "X-Duora-Origem": "1" }) as Record<string, string>,
+      headers: expect.objectContaining({ "X-Duora": "1" }) as Record<string, string>,
     });
+    expect(postBanir?.[1]?.headers).not.toHaveProperty("X-Duora-Origem");
   });
 });
