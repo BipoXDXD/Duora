@@ -1,6 +1,5 @@
-// Nasce em inglês, que vai no JS inicial; com a página em português, idioma/inicial.ts escreve por cima os
-// textos de textos.pt.ts antes de montar. Leia o texto na hora de usar, nunca no topo do módulo.
+import { emIdioma } from "../idioma/idioma";
+import { encontro as en } from "./textos.en";
+import { encontro as pt } from "./textos.pt";
 
-import { encontro } from "./textos.en";
-
-export const { ENCONTRO } = encontro;
+export const { ENCONTRO } = emIdioma({ pt, en });

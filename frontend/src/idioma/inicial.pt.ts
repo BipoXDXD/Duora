@@ -3,5 +3,4 @@
 export { cena } from "../cena/textos.pt";
 export { componentes } from "../componentes/textos.pt";
 export { dominio } from "../dominio/textos.pt";
-export { encontro } from "../encontro/textos.pt";
 export { sessao } from "../sessao/textos.pt";

@@ -73,6 +73,9 @@ class VisualIT {
   /** O sinal dura 20 s no servidor; a folga cobre o recuo do polling até a visão sem ele. */
   private static final double ESPERA_FIM_DO_SINAL_MS = 45_000;
 
+  /** Na primeira carga em Chromium com SwiftShader (xcode-27), o arranque frio passa de 10 s. */
+  private static final double ESPERA_PRIMEIRA_TELA_MS = 30_000;
+
   /**
    * Carrega as três faces dos {@code @font-face} do app, mesmo as que o estado ainda não usa, e
    * devolve as que o navegador não encontrou. Um arquivo que não baixa rejeita a promessa.
@@ -130,7 +133,8 @@ class VisualIT {
     TempoDaCaptura tempoBruno = new TempoDaCaptura(bruno.page());
 
     ana.abrir(raiz(porta));
-    assertThat(ana.botao("Criar terraço")).isVisible();
+    assertThat(ana.botao("Criar terraço"))
+        .isVisible(new LocatorAssertions.IsVisibleOptions().setTimeout(ESPERA_PRIMEIRA_TELA_MS));
     capturas.gravar(ana, "entrada");
 
     ana.criarTerraco(ANA);
@@ -297,7 +301,8 @@ class VisualIT {
     TerracoPagina visitante =
         participantes.novo(opcoesEmIngles(largura, altura), capturas::observar);
     visitante.abrir(raiz(porta));
-    assertThat(visitante.botao("Create a terrace")).isVisible();
+    assertThat(visitante.botao("Create a terrace"))
+        .isVisible(new LocatorAssertions.IsVisibleOptions().setTimeout(ESPERA_PRIMEIRA_TELA_MS));
     capturas.gravar(visitante, "ingles-entrada");
 
     TerracoPagina nova =

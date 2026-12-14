@@ -1,7 +1,12 @@
 import type { TextosDosComponentes } from "./textos.pt";
 
 export const componentes: TextosDosComponentes = {
-  COMUNS: { enviando: "Sending…", semFoto: "No photo" },
+  COMUNS: {
+    enviando: "Sending…",
+    semFoto: "No photo",
+    naoCarregouTela: "Couldn't open this part of the screen.",
+    tentarDeNovo: "Try again",
+  },
 
   ACOES: { voltarAAjustar: "Go back to adjusting", som: "Sound", ligado: "on", desligado: "off" },
 

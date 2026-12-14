@@ -96,6 +96,7 @@ describe("App", () => {
     const pecas = () => container.querySelector("#pecas");
     await waitFor(() => {
       expect(pecas()?.children.length).toBeGreaterThan(0);
+      expect(container.querySelector("#inventario")).not.toBeNull();
     });
 
     // A volta à aba consulta a sala na hora; a consulta falha fora da API.

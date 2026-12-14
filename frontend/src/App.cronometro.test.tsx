@@ -54,6 +54,9 @@ it("a conta só mostra o cronômetro após avisoFinal do servidor e anuncia uma 
   });
   render(<App convite={null} cenario={cenarioDoTerraco()} acesso="conta" />);
   await act(async () => vi.advanceTimersByTimeAsync(1));
+  await act(async () => {
+    await vi.dynamicImportSettled();
+  });
   expect(screen.queryByRole("timer")).not.toBeInTheDocument();
   screen.getByRole("button", { name: "Sair" }).focus();
 
@@ -158,6 +161,7 @@ it("401 desmonta o cronômetro e não deixa ticks ou polling reabrirem a conta",
   expect(screen.getByRole("timer")).toBeVisible();
 
   await act(async () => vi.advanceTimersByTimeAsync(2_000));
+  await act(async () => vi.dynamicImportSettled());
   expect(screen.getByRole("heading", { name: "Sua sessão terminou." })).toHaveFocus();
   expect(screen.queryByRole("timer")).not.toBeInTheDocument();
   await act(async () => vi.advanceTimersByTimeAsync(30_000));

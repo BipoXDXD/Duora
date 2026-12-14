@@ -4,7 +4,12 @@
 import { porArtigo } from "../dominio/artigos";
 
 export const componentes = {
-  COMUNS: { enviando: "Enviando…", semFoto: "Sem foto" },
+  COMUNS: {
+    enviando: "Enviando…",
+    semFoto: "Sem foto",
+    naoCarregouTela: "Não foi possível abrir esta parte da tela.",
+    tentarDeNovo: "Tentar de novo",
+  },
 
   ACOES: { voltarAAjustar: "Voltar a ajustar", som: "Som", ligado: "ligado", desligado: "desligado" },
 

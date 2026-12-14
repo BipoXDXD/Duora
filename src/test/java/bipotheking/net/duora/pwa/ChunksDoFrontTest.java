@@ -155,6 +155,18 @@ class ChunksDoFrontTest {
   }
 
   @Test
+  void somEEncontroForaDoJsInicial() {
+    List<String> iniciais = Estaticos.jsInicial().stream().map(url -> url.substring(1)).toList();
+
+    assertThat(iniciais)
+        .isNotEmpty()
+        .noneMatch(c -> Estaticos.texto(c).contains("decodeAudioData"))
+        .noneMatch(c -> Estaticos.texto(c).contains("wants to end the hangout now"))
+        .noneMatch(
+            c -> Estaticos.texto(c).contains("Leave now? You'll go straight to your decision."));
+  }
+
+  @Test
   void detectorFalsoSoPorImportDinamico() {
     List<String> falsos = jsDoApp().stream().filter(c -> c.matches(CHUNK_DO_FALSO)).toList();
 

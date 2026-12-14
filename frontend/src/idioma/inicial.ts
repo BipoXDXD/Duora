@@ -5,7 +5,6 @@
 import { cena } from "../cena/textos.en";
 import { componentes } from "../componentes/textos.en";
 import { dominio } from "../dominio/textos.en";
-import { encontro } from "../encontro/textos.en";
 import { sessao } from "../sessao/textos.en";
 import { idiomaDaPagina, voltarAoPadrao } from "./idioma";
 
@@ -16,7 +15,6 @@ const CATALOGOS: Record<keyof typeof import("./inicial.pt"), Grupos> = {
   cena,
   componentes,
   dominio,
-  encontro,
   sessao,
 };
 

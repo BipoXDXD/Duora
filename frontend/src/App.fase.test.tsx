@@ -45,6 +45,9 @@ afterEach(() => {
 async function abrir(): Promise<void> {
   render(<App convite={null} cenario={cenarioDoTerraco()} acesso="conta" />);
   await act(async () => vi.advanceTimersByTimeAsync(1));
+  await act(async () => {
+    await vi.dynamicImportSettled();
+  });
 }
 
 function esperarFalhaFechada(): void {
@@ -80,6 +83,9 @@ it.each([200, 503])(
 
     fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
     await act(async () => vi.advanceTimersByTimeAsync(1));
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
     expect(screen.getByRole("button", { name: "Pronto para olhar o céu" })).toBeVisible();
     expect(screen.getByRole("button", { name: "Telescópio de Ana, centro, à esquerda. Você colocou" })).toBeVisible();
     fireEvent.click(screen.getByRole("button", { name: "Pronto para olhar o céu" }));
@@ -105,6 +111,9 @@ it("fase desconhecida no polling remove os controles da última visão e não co
   const prontoAntigo = screen.getByRole("button", { name: "Pronto para olhar o céu" });
 
   await act(async () => vi.advanceTimersByTimeAsync(2_000));
+  await act(async () => {
+    await vi.dynamicImportSettled();
+  });
 
   esperarFalhaFechada();
   fireEvent.click(prontoAntigo);
@@ -126,6 +135,9 @@ it.each([200, 409])(
 
     fireEvent.click(screen.getByRole("button", { name: "Pronto para olhar o céu" }));
     await act(async () => vi.advanceTimersByTimeAsync(1));
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
 
     esperarFalhaFechada();
     await act(async () => vi.advanceTimersByTimeAsync(30_000));

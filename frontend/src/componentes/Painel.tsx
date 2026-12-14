@@ -5,20 +5,42 @@ import { naoAlcancavel } from "../sessao/naoAlcancavel";
 import type { AcoesDaSessao } from "../sessao/sessao";
 import type { EstadoDaSessao } from "../sessao/tipos";
 import type { TelaCheia } from "../useTelaCheia";
-import { Acoes, BotaoSom } from "./Acoes";
-import { EstadoDoEncontro } from "../encontro/EstadoDoEncontro";
-import { Cronometro } from "../encontro/Cronometro";
-import { PedidoDeEncerrar } from "../encontro/PedidoDeEncerrar";
-import { SairDoEncontro } from "../encontro/SairDoEncontro";
-import { Convite } from "./Convite";
-import { Encerrado } from "./Encerrado";
+import { BotaoSom } from "./BotaoSom";
 import { Entrada } from "./Entrada";
 import { BOTAO_TEXTO, CLASSES_DO_PAINEL, INDISPONIVEL_EM_ALTO_CONTRASTE, seDisponivel } from "./estilos";
-import { Falta } from "./Falta";
-import { Inventario } from "./Inventario";
 import { Par } from "./Par";
-import { Resultado } from "./Resultado";
 import { COMUNS, PAINEL } from "./textos";
+import { carregarComponente } from "./carregarComponente";
+
+function falhaAoAbrirTela(tentarDeNovo: () => void) {
+  return (
+    <div className="grid justify-items-start gap-(--e-2)" role="alert">
+      <p className="m-0 text-coral">{COMUNS.naoCarregouTela}</p>
+      <button type="button" className={BOTAO_TEXTO} onClick={tentarDeNovo}>
+        {COMUNS.tentarDeNovo}
+      </button>
+    </div>
+  );
+}
+
+const EstadoDoEncontro = carregarComponente(
+  () => import("../encontro/EstadoDoEncontro").then((m) => m.EstadoDoEncontro),
+  { aoFalhar: falhaAoAbrirTela },
+);
+const Cronometro = carregarComponente(() => import("../encontro/Cronometro").then((m) => m.Cronometro));
+const PedidoDeEncerrar = carregarComponente(() =>
+  import("../encontro/PedidoDeEncerrar").then((m) => m.PedidoDeEncerrar),
+);
+const SairDoEncontro = carregarComponente(() => import("../encontro/SairDoEncontro").then((m) => m.SairDoEncontro));
+const Convite = carregarComponente(() => import("./Convite").then((m) => m.Convite), {
+  aoFalhar: falhaAoAbrirTela,
+});
+const Encerrado = carregarComponente(() => import("./Encerrado").then((m) => m.Encerrado), {
+  aoFalhar: falhaAoAbrirTela,
+});
+const Montagem = carregarComponente(() => import("./Montagem").then((m) => m.Montagem), {
+  aoFalhar: falhaAoAbrirTela,
+});
 
 export interface PropsPainel {
   estado: EstadoDaSessao;
@@ -102,31 +124,15 @@ function telaDaVez(props: Omit<PropsPainel, "refAviso">): TelaDoPainel {
         visaoDoPar: estado.visao,
         instrucao: estado.instrucao,
         conteudo: (
-          // Agrupa as seções sem mudar o layout: no celular elas ainda são reordenadas no painel.
-          <div className="montagem contents" id="montagem">
-            <Falta visao={estado.visao} />
-            <Inventario
-              visao={estado.visao}
-              selecionada={estado.selecionada}
-              enviando={estado.enviando}
-              acoes={acoes}
-            />
-            <Resultado
-              visao={estado.visao}
-              enviando={estado.enviando}
-              acoes={acoes}
-              telaCheia={telaCheia.telaCheia}
-              aoVerPainel={telaCheia.verPainel}
-              aoVerCeu={telaCheia.verCeu}
-            />
-            <Acoes
-              visao={estado.visao}
-              enviando={estado.enviando}
-              somLigado={estado.somLigado}
-              acoes={acoes}
-              aoAlternarSom={props.aoAlternarSom}
-            />
-          </div>
+          <Montagem
+            visao={estado.visao}
+            selecionada={estado.selecionada}
+            enviando={estado.enviando}
+            somLigado={estado.somLigado}
+            acoes={acoes}
+            telaCheia={telaCheia}
+            aoAlternarSom={props.aoAlternarSom}
+          />
         ),
       };
     case "encontro-indisponivel":

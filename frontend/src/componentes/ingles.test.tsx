@@ -170,6 +170,7 @@ describe("componentes em inglês", () => {
     );
 
     await screen.findByRole("main");
+    await vi.dynamicImportSettled();
     expect(portuguesNaTela()).toEqual([]);
   });
 
@@ -202,6 +203,7 @@ describe("componentes em inglês", () => {
         // As peças e os lugares da visão são do terraço; da praia bastam o id e os textos.
         { ...TERRACO, id: cenario.id, textos: cenario.textos },
       );
+      await vi.dynamicImportSettled();
       expect(portuguesNaTela(doDominio.filter((texto) => texto !== ""))).toEqual([]);
       cleanup();
     }
@@ -241,6 +243,7 @@ describe("componentes em inglês", () => {
     );
 
     const { rerender } = renderComCenario(painel(montagem(visao())), TERRACO);
+    await vi.dynamicImportSettled();
     expect(screen.getByRole("button", { name: "Ask to end" })).toBeInTheDocument();
     rerender(painel({ ...montagem(visao()), enviando: "pedir-encerramento" }));
     expect(screen.getAllByRole("button", { name: "Sending…" })).not.toEqual([]);

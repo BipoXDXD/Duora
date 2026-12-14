@@ -1,13 +1,14 @@
 // A ponte entre a Sessao (sem React) e a tela: lê o retrato com useSyncExternalStore e, depois de
 // cada commit, faz com o foco o que o desenhar() do main.js antigo fazia, na mesma ordem.
 
-import { type RefObject, useCallback, useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import { type RefObject, useCallback, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from "react";
 import type { MarcasDaCena } from "./cena/overlay";
 import type { CenaRef } from "./componentes/Cena";
 import type { Fase, Visao } from "./dominio/visao";
-import { levarFocoSeSumiu } from "./sessao/foco";
+import { destinoDoFoco, levarFocoSeSumiu, observarFoco } from "./sessao/foco";
 import { naoAlcancavel } from "./sessao/naoAlcancavel";
 import type { EstadoDaSessao, PedidoDeFoco, Sessao } from "./sessao/sessao";
+import type { Tela } from "./sessao/tipos";
 
 /** A visão da sala, nas telas que têm uma. */
 export function visaoDaTela(estado: EstadoDaSessao): Visao | null {
@@ -37,45 +38,46 @@ function focarPorSeletor(seletor: string): boolean {
 }
 
 /** A peça no inventário, não o botão dela na cena (os dois têm data-peca). */
-function focarItem(peca: string): void {
-  focarPorSeletor(`#inventario [data-peca="${peca}"]`);
+function seletorItem(peca: string): string {
+  const segura = typeof CSS !== "undefined" && typeof CSS.escape === "function" ? CSS.escape(peca) : peca;
+  return `#inventario [data-peca="${segura}"]`;
 }
 
-/** Cada alvo do PedidoDeFoco no elemento da página que o main.js antigo focava. */
-function aplicarFoco(pedido: PedidoDeFoco, cena: CenaRef | null): void {
+function focarItem(peca: string): boolean {
+  return focarPorSeletor(seletorItem(peca));
+}
+
+/** Cada alvo do PedidoDeFoco no elemento da página que o main.js antigo focava. Devolve o seletor pendente se ainda não existir. */
+function aplicarFoco(pedido: PedidoDeFoco, cena: CenaRef | null): string | null {
   switch (pedido.alvo) {
     case "apelido":
       focarPorSeletor("#apelido");
-      return;
+      return null;
     case "link-convite":
-      focarPorSeletor("#link-convite");
-      return;
+      return focarPorSeletor("#link-convite") ? null : "#link-convite";
     case "titulo-encontro":
-      focarPorSeletor("#encontro-titulo");
-      return;
+      return focarPorSeletor("#encontro-titulo") ? null : "#encontro-titulo";
     case "titulo-encerrado":
-      focarPorSeletor("#encerrado-titulo");
-      return;
+      return focarPorSeletor("#encerrado-titulo") ? null : "#encerrado-titulo";
     case "sair":
       focarPorSeletor("#sair");
-      return;
+      return null;
     case "continuar":
       focarPorSeletor("#continuar");
-      return;
+      return null;
     case "primeiro-lugar":
       cena?.focarPrimeiroLugar();
-      return;
+      return null;
     case "item":
-      focarItem(pedido.peca);
-      return;
+      return focarItem(pedido.peca) ? null : seletorItem(pedido.peca);
     case "apos-recusa":
       if (!cena?.focarPrimeiroLugar()) {
-        focarItem(pedido.peca);
+        return focarItem(pedido.peca) ? null : seletorItem(pedido.peca);
       }
-      return;
+      return null;
     case "peca-na-cena":
       cena?.focarPeca(pedido.peca);
-      return;
+      return null;
     default:
       naoAlcancavel(pedido);
   }
@@ -90,8 +92,12 @@ function aplicarFoco(pedido: PedidoDeFoco, cena: CenaRef | null): void {
 export function useSessao(sessao: Sessao, refCena: RefObject<CenaRef | null>): EstadoDaSessao {
   // O elemento focado antes do render que a mudança vai causar; undefined: nada mudou na sessão.
   const ativoAntes = useRef<Element | null | undefined>(undefined);
-  // A fase do último desenho com sala: trocar de tela com o foco no body também leva o foco ao destino.
+  // A fase/tela do último desenho com sala: trocar de tela com o foco no body também leva o foco ao destino.
   const faseDesenhada = useRef<Fase | null>(null);
+  const telaDesenhada = useRef<Tela | null>(null);
+  const cancelarFocoPendente = useRef<(() => void) | null>(null);
+
+  useEffect(() => () => cancelarFocoPendente.current?.(), []);
 
   const assinar = useCallback(
     (avisarReact: () => void) =>
@@ -111,18 +117,52 @@ export function useSessao(sessao: Sessao, refCena: RefObject<CenaRef | null>): E
       return;
     }
     ativoAntes.current = undefined;
+    const limparFocoPendente = () => {
+      cancelarFocoPendente.current?.();
+      cancelarFocoPendente.current = null;
+    };
+    const observarComGuarda = (seletor: string, focar?: (alvo: HTMLElement) => void) => {
+      limparFocoPendente();
+      const emEspera = document.activeElement;
+      const focoIntacto = () => document.activeElement === emEspera || document.activeElement === document.body;
+      cancelarFocoPendente.current = observarFoco(seletor, focoIntacto, focar);
+    };
     const visao = visaoDaTela(estado);
+    const proximaFase = visao?.fase ?? null;
+    if (telaDesenhada.current !== estado.tela || faseDesenhada.current !== proximaFase) {
+      limparFocoPendente();
+    }
+    let moveuParaFase = false;
     if (visao === null) {
       faseDesenhada.current = null;
     } else {
       // A primeira tela da sessão (fase nula) também conta como troca: no Safari o clique não foca
       // o botão, então o foco cai no body quando a tela de entrada some.
-      levarFocoSeSumiu(ativo, faseDesenhada.current !== visao.fase, visao.fase, document);
+      moveuParaFase = levarFocoSeSumiu(ativo, faseDesenhada.current !== visao.fase, visao.fase, document);
       faseDesenhada.current = visao.fase;
     }
+    telaDesenhada.current = estado.tela;
     const pedido = sessao.consumirFoco();
     if (pedido !== null) {
-      aplicarFoco(pedido, refCena.current);
+      limparFocoPendente();
+      const seletorPendente = aplicarFoco(pedido, refCena.current);
+      if (seletorPendente !== null) {
+        observarComGuarda(seletorPendente);
+      }
+      return;
+    }
+    if (moveuParaFase && visao !== null) {
+      if (visao.fase === "MONTANDO" && document.querySelector("#montagem") === null) {
+        observarComGuarda("#montagem", () => {
+          destinoDoFoco("MONTANDO", document)?.focus();
+        });
+        return;
+      }
+      const seletor =
+        visao.fase === "REVELADO" ? "#resultado-titulo" : visao.fase === "AGUARDANDO_PAR" ? "#link-convite" : null;
+      if (seletor !== null && document.querySelector(seletor) === null) {
+        observarComGuarda(seletor);
+      }
     }
   }, [estado, sessao, refCena]);
 
