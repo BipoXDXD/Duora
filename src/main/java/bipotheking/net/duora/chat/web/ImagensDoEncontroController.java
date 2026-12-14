@@ -8,7 +8,6 @@ import bipotheking.net.duora.conta.SessaoAtiva;
 import bipotheking.net.duora.web.Variante;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
-import java.util.Arrays;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.core.io.Resource;
@@ -73,8 +72,12 @@ class ImagensDoEncontroController {
   }
 
   private static Optional<Variante> variante(String sufixo) {
-    return Arrays.stream(Variante.values())
-        .filter(candidata -> candidata.sufixo().equals(sufixo))
-        .findFirst();
+    if (Variante.NITIDA.sufixo().equals(sufixo)) {
+      return Optional.of(Variante.NITIDA);
+    }
+    if (Variante.BORRADA.sufixo().equals(sufixo)) {
+      return Optional.of(Variante.BORRADA);
+    }
+    return Optional.empty();
   }
 }

@@ -103,6 +103,10 @@ class AcessoAFotoApiTest extends BancoDeTeste {
         .andExpect(status().isOk())
         .andExpect(content().contentType(WEBP));
 
+    pedir(par, UrlDaFoto.de(foto, Variante.SUAVE))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.codigo").value("FOTO_INEXISTENTE"));
+
     pedir(par, UrlDaFoto.de(foto, Variante.NITIDA))
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.codigo").value("FOTO_INEXISTENTE"))
@@ -245,6 +249,26 @@ class AcessoAFotoApiTest extends BancoDeTeste {
         .containsExactly("private, max-age=300");
     assertThat(resposta.getHeaders(HttpHeaders.VARY))
         .anySatisfy(vary -> assertThat(vary).contains("Cookie"));
+  }
+
+  @Test
+  void suaveSemCacheParaQuemTemPermissaoERevogada404() throws Exception {
+    ContaDeTeste titular = contas.criar("Titular", LocalDate.of(1990, 5, 10));
+    ContaDeTeste par = contas.criar("Par", LocalDate.of(1990, 5, 10));
+    FotoId foto = fotosDeTeste.enviarAprovada(titular.id());
+    UUID conexao = inserirConexao(titular, par);
+
+    MockHttpServletResponse resposta =
+        resposta(
+            pedir(par, UrlDaFoto.de(foto, Variante.SUAVE))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(WEBP)));
+    assertThat(resposta.getHeaders(HttpHeaders.CACHE_CONTROL)).containsExactly("private, no-store");
+
+    conexoes.desfazer(conexao, titular.id());
+    pedir(par, UrlDaFoto.de(foto, Variante.SUAVE))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.codigo").value("FOTO_INEXISTENTE"));
   }
 
   @Test

@@ -24,10 +24,10 @@ import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Component;
 
 /**
- * Armazém no disco local: {@code <dir>/<categoria>/<2 últimos hex do id>/<id>-nitida.webp} e {@code
- * -borrada.webp}. Arquivos 0600 e pastas 0700: só o processo do Duora lê as fotos. Os temporários
- * do processador ficam em {@code <dir>/tmp}, no mesmo sistema de arquivos, e chegam aqui por {@code
- * rename} atômico: ninguém lê uma variante pela metade.
+ * Armazém no disco local: {@code <dir>/<categoria>/<2 últimos hex do id>/<id>-nitida.webp}, {@code
+ * -borrada.webp} e {@code -suave.webp}. Arquivos 0600 e pastas 0700: só o processo do Duora lê as
+ * fotos. Os temporários do processador ficam em {@code <dir>/tmp}, no mesmo sistema de arquivos, e
+ * chegam aqui por {@code rename} atômico: ninguém lê uma variante pela metade.
  */
 @Component
 class ArmazemEmDisco implements ArmazemDeImagens {
@@ -39,6 +39,8 @@ class ArmazemEmDisco implements ArmazemDeImagens {
               + Variante.NITIDA.sufixo()
               + "|"
               + Variante.BORRADA.sufixo()
+              + "|"
+              + Variante.SUAVE.sufixo()
               + ")\\.webp$");
   private static final Set<PosixFilePermission> SO_DONO_LE =
       PosixFilePermissions.fromString("rw-------");
@@ -55,6 +57,7 @@ class ArmazemEmDisco implements ArmazemDeImagens {
   public void guardar(String categoria, UUID id, ImagemProcessada imagem) {
     Path pasta = pasta(categoria, id);
     Path nitida = arquivo(pasta, id, Variante.NITIDA);
+    Path borrada = arquivo(pasta, id, Variante.BORRADA);
     try {
       Files.createDirectories(pasta, PASTA_SO_DO_DONO);
       mover(imagem.nitida(), nitida);
@@ -62,16 +65,43 @@ class ArmazemEmDisco implements ArmazemDeImagens {
       throw new UncheckedIOException("Não foi possível guardar a imagem", e);
     }
     try {
-      mover(imagem.borrada(), arquivo(pasta, id, Variante.BORRADA));
+      mover(imagem.borrada(), borrada);
     } catch (IOException e) {
       apagarSemFalhar(nitida, e);
       throw new UncheckedIOException("Não foi possível guardar a imagem", e);
+    }
+    if (imagem.suave() != null) {
+      try {
+        mover(imagem.suave(), arquivo(pasta, id, Variante.SUAVE));
+      } catch (IOException e) {
+        apagarSemFalhar(borrada, e);
+        apagarSemFalhar(nitida, e);
+        throw new UncheckedIOException("Não foi possível guardar a imagem", e);
+      }
+    }
+  }
+
+  @Override
+  public void guardarVariante(String categoria, UUID id, Variante variante, Path origem) {
+    Path pasta = pasta(categoria, id);
+    Path destino = arquivo(pasta, id, variante);
+    try {
+      Files.createDirectories(pasta, PASTA_SO_DO_DONO);
+      moverSubstituindo(origem, destino);
+    } catch (IOException e) {
+      throw new UncheckedIOException("Não foi possível guardar a variante da imagem", e);
     }
   }
 
   private static void mover(Path origem, Path destino) throws IOException {
     Files.setPosixFilePermissions(origem, SO_DONO_LE);
     Files.move(origem, destino, StandardCopyOption.ATOMIC_MOVE);
+  }
+
+  private static void moverSubstituindo(Path origem, Path destino) throws IOException {
+    Files.setPosixFilePermissions(origem, SO_DONO_LE);
+    Files.move(
+        origem, destino, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
   }
 
   /** Desfaz a nítida já movida: uma foto sem borrada não pode aparecer pela metade. */

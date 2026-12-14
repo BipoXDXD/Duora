@@ -41,7 +41,7 @@ class ProcessadorDeImagemVipsTest {
   @Test
   void jpegViraWebpSemMetadados() throws Exception {
     try (ImagemProcessada imagem = processador().processar(fixture(RETRATO))) {
-      for (Path saida : List.of(imagem.nitida(), imagem.borrada())) {
+      for (Path saida : List.of(imagem.nitida(), imagem.borrada(), imagem.suave())) {
         assertThat(ehWebp(saida)).as("%s é WebP", saida.getFileName()).isTrue();
         assertThat(vips("vipsheader", "-a", saida.toString()))
             .doesNotContain("exif-data", "xmp-data", "icc-profile-data");
@@ -101,6 +101,49 @@ class ProcessadorDeImagemVipsTest {
       double borrada = desvioPadrao(imagem.borrada());
       assertThat(borrada).isLessThan(nitida * 0.25);
     }
+  }
+
+  /**
+   * A suave passa por 80 px ampliada a 400 px (× 5,0) com sigma 2.5: o retrato 800 × 1200 vira ~265
+   * × 400 e preserva mais detalhe que a borrada, mas bem menos que a nítida.
+   */
+  @Test
+  void suaveTemMaiorLado400EDetalheIntermediario() throws Exception {
+    try (ImagemProcessada imagem = processador().processar(fixture(RETRATO))) {
+      int[] lados = dimensoes(imagem.suave());
+      assertThat(lados[1]).isEqualTo(400);
+      assertThat(lados[0]).isBetween(260, 270);
+
+      double nitida = desvioPadrao(imagem.nitida());
+      double borrada = desvioPadrao(imagem.borrada());
+      double suave = desvioPadrao(imagem.suave());
+      assertThat(suave).isGreaterThan(borrada).isLessThan(nitida);
+    }
+  }
+
+  @Test
+  void gerarSuaveDerivaDaNitidaELimpaIntermediarios() throws Exception {
+    ProcessadorDeImagemVips proc = processador();
+    try (ImagemProcessada imagem = proc.processar(fixture(RETRATO))) {
+      Path suaveDerivada = proc.gerarSuave(imagem.nitida());
+      try {
+        assertThat(suaveDerivada.getFileName().toString()).endsWith("-suave.webp");
+        assertThat(ehWebp(suaveDerivada)).isTrue();
+        int[] lados = dimensoes(suaveDerivada);
+        assertThat(lados[1]).isEqualTo(400);
+        assertThat(lados[0]).isBetween(260, 270);
+        assertThat(arquivosEm(raiz.resolve("tmp")))
+            .containsExactlyInAnyOrder(
+                imagem.nitida(),
+                imagem.borrada(),
+                imagem.suave(),
+                imagem.paraModeracao(),
+                suaveDerivada);
+      } finally {
+        Files.deleteIfExists(suaveDerivada);
+      }
+    }
+    assertThat(arquivosEm(raiz.resolve("tmp"))).isEmpty();
   }
 
   @ParameterizedTest
@@ -191,7 +234,8 @@ class ProcessadorDeImagemVipsTest {
   void temporariosApagados() throws Exception {
     try (ImagemProcessada imagem = processador().processar(fixture(RETRATO))) {
       assertThat(arquivosEm(raiz.resolve("tmp")))
-          .containsExactlyInAnyOrder(imagem.nitida(), imagem.borrada(), imagem.paraModeracao());
+          .containsExactlyInAnyOrder(
+              imagem.nitida(), imagem.borrada(), imagem.suave(), imagem.paraModeracao());
     }
 
     assertThat(arquivosEm(raiz.resolve("tmp"))).isEmpty();

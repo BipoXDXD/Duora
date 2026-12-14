@@ -38,8 +38,9 @@ class ArmazemEmDiscoTest {
     Path tmp = Files.createDirectories(raiz.resolve("tmp"));
     Path nitida = Files.writeString(Files.createTempFile(tmp, "n", ".webp"), conteudo + "-n");
     Path borrada = Files.writeString(Files.createTempFile(tmp, "b", ".webp"), conteudo + "-b");
+    Path suave = Files.writeString(Files.createTempFile(tmp, "s", ".webp"), conteudo + "-s");
     Path paraModeracao = Files.writeString(Files.createTempFile(tmp, "m", ".jpg"), conteudo + "-m");
-    return new ImagemProcessada(nitida, borrada, paraModeracao, 10, 10);
+    return new ImagemProcessada(nitida, borrada, suave, paraModeracao, 10, 10);
   }
 
   private void guardar(ArmazemEmDisco armazem, UUID id) throws IOException {
@@ -75,6 +76,8 @@ class ArmazemEmDiscoTest {
         .isEqualTo(id + "-n");
     assertThat(conteudo(armazem.ler(CATEGORIA, id, Variante.BORRADA).orElseThrow()))
         .isEqualTo(id + "-b");
+    assertThat(conteudo(armazem.ler(CATEGORIA, id, Variante.SUAVE).orElseThrow()))
+        .isEqualTo(id + "-s");
   }
 
   @Test
@@ -85,6 +88,7 @@ class ArmazemEmDiscoTest {
 
     assertThat(raiz.resolve("perfil/ab/" + id + "-nitida.webp")).isRegularFile();
     assertThat(raiz.resolve("perfil/ab/" + id + "-borrada.webp")).isRegularFile();
+    assertThat(raiz.resolve("perfil/ab/" + id + "-suave.webp")).isRegularFile();
   }
 
   @Test
@@ -93,7 +97,7 @@ class ArmazemEmDiscoTest {
 
     guardar(armazem(), id);
 
-    for (String sufixo : new String[] {"nitida", "borrada"}) {
+    for (String sufixo : new String[] {"nitida", "borrada", "suave"}) {
       Path arquivo = raiz.resolve("perfil/ab/" + id + "-" + sufixo + ".webp");
       assertThat(PosixFilePermissions.toString(Files.getPosixFilePermissions(arquivo)))
           .isEqualTo("rw-------");
@@ -106,7 +110,7 @@ class ArmazemEmDiscoTest {
   }
 
   @Test
-  void apagarRemoveAsDuas() throws IOException {
+  void apagarRemoveTodasAsVariantes() throws IOException {
     ArmazemEmDisco armazem = armazem();
     UUID id = UUID.randomUUID();
     guardar(armazem, id);
@@ -115,6 +119,29 @@ class ArmazemEmDiscoTest {
 
     assertThat(armazem.ler(CATEGORIA, id, Variante.NITIDA)).isEmpty();
     assertThat(armazem.ler(CATEGORIA, id, Variante.BORRADA)).isEmpty();
+    assertThat(armazem.ler(CATEGORIA, id, Variante.SUAVE)).isEmpty();
+  }
+
+  @Test
+  void guardarVarianteGravaAtomicamenteComPermissaoRestrita() throws IOException {
+    ArmazemEmDisco armazem = armazem();
+    UUID id = UUID.fromString("0f3c2a1e-9b7d-4c55-8e21-6a4d3f0c71ab");
+    Path tmp = Files.createDirectories(raiz.resolve("tmp"));
+    Path primeira = Files.writeString(Files.createTempFile(tmp, "s1", ".webp"), "suave-1");
+    Path segunda = Files.writeString(Files.createTempFile(tmp, "s2", ".webp"), "suave-2");
+
+    armazem.guardarVariante(CATEGORIA, id, Variante.SUAVE, primeira);
+    assertThat(primeira).doesNotExist();
+    assertThat(conteudo(armazem.ler(CATEGORIA, id, Variante.SUAVE).orElseThrow()))
+        .isEqualTo("suave-1");
+    Path destino = raiz.resolve("perfil/ab/" + id + "-suave.webp");
+    assertThat(PosixFilePermissions.toString(Files.getPosixFilePermissions(destino)))
+        .isEqualTo("rw-------");
+
+    armazem.guardarVariante(CATEGORIA, id, Variante.SUAVE, segunda);
+    assertThat(segunda).doesNotExist();
+    assertThat(conteudo(armazem.ler(CATEGORIA, id, Variante.SUAVE).orElseThrow()))
+        .isEqualTo("suave-2");
   }
 
   @Test

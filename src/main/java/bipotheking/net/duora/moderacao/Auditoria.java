@@ -75,6 +75,17 @@ public class Auditoria {
         Optional.empty());
   }
 
+  /** Registra ativação ou desativação do experimento de revelação gradual da foto no encontro. */
+  @Transactional(propagation = Propagation.MANDATORY)
+  public void registrarRevelacaoGradualAlterada(ContaId admin, boolean ativa) {
+    registrar(
+        admin,
+        TipoDeAcao.REVELACAO_GRADUAL_ALTERADA,
+        Optional.empty(),
+        Optional.of(ativa ? "ativa" : "desativada"),
+        Optional.empty());
+  }
+
   @Transactional(readOnly = true)
   public PaginaDeAuditoria pagina(Optional<Long> antesDeSeq, int limite) {
     Objects.requireNonNull(antesDeSeq, "antesDeSeq");

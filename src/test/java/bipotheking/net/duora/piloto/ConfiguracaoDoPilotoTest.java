@@ -26,10 +26,12 @@ class ConfiguracaoDoPilotoTest extends BancoDeTeste {
   void semLinhaUsaAsPropriedades() {
     assertThat(configuracao.cadastroAberto()).isTrue();
     assertThat(configuracao.maximo()).isEqualTo(10);
+    assertThat(configuracao.ativo()).isFalse();
 
     EstadoDoPiloto estado = configuracao.estado();
     assertThat(estado.cadastroAberto()).isTrue();
     assertThat(estado.maximoSimultaneos()).isEqualTo(10);
+    assertThat(estado.revelacaoGradualAtiva()).isFalse();
     assertThat(estado.encontrosAtivos()).isZero();
     assertThat(estado.aguardandoVaga()).isZero();
     assertThat(estado.esperaMaisLonga()).isEmpty();
@@ -112,5 +114,34 @@ class ConfiguracaoDoPilotoTest extends BancoDeTeste {
     EstadoDoPiloto estado = configuracao.estado();
     assertThat(estado.aguardandoVaga()).isEqualTo(1);
     assertThat(estado.esperaMaisLonga()).contains(INICIO);
+  }
+
+  @Test
+  void definirRevelacaoGradualGravaEAuditaPreservandoCadastroECapacidade() {
+    ContaDeTeste admin = contas.criar(EstadoConta.ATIVA, NASCIMENTO);
+
+    configuracao.abrirCadastro(admin.id(), false);
+    configuracao.definirCapacidade(admin.id(), 5);
+    configuracao.definirRevelacaoGradual(admin.id(), true);
+
+    assertThat(configuracao.ativo()).isTrue();
+    assertThat(configuracao.estado().revelacaoGradualAtiva()).isTrue();
+    assertThat(configuracao.cadastroAberto()).isFalse();
+    assertThat(configuracao.maximo()).isEqualTo(5);
+
+    configuracao.definirRevelacaoGradual(admin.id(), false);
+    assertThat(configuracao.ativo()).isFalse();
+    assertThat(configuracao.estado().revelacaoGradualAtiva()).isFalse();
+
+    var acoes =
+        jdbc.sql("select tipo, alvo_ref from acao_admin order by seq")
+            .query((rs, _) -> rs.getString("tipo") + ":" + rs.getString("alvo_ref"))
+            .list();
+    assertThat(acoes)
+        .containsExactly(
+            "CADASTRO_ALTERADO:fechado",
+            "CAPACIDADE_ALTERADA:5",
+            "REVELACAO_GRADUAL_ALTERADA:ativa",
+            "REVELACAO_GRADUAL_ALTERADA:desativada");
   }
 }

@@ -12,10 +12,16 @@ import bipotheking.net.duora.web.Idempotencia.Reserva;
 import bipotheking.net.duora.web.LimiteDeTaxa;
 import bipotheking.net.duora.web.ProcessadorDeImagem;
 import bipotheking.net.duora.web.Variante;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 import org.jspecify.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -30,6 +36,7 @@ public class FotosDoPerfil {
   /** Categoria das fotos de perfil no {@link ArmazemDeImagens}. */
   static final String CATEGORIA = "perfil";
 
+  private static final Logger LOG = LoggerFactory.getLogger(FotosDoPerfil.class);
   private static final String LIMITE_POR_CONTA = "foto-conta";
   private static final String ESCOPO_DE_IDEMPOTENCIA = "foto:";
 
@@ -41,6 +48,7 @@ public class FotosDoPerfil {
   private final LimiteDeTaxa limiteDeTaxa;
   private final Idempotencia idempotencia;
   private final EnvioDeFoto envio;
+  private final ProcessadorDeImagem processador;
 
   FotosDoPerfil(
       RepositorioDeFotos fotos,
@@ -50,6 +58,29 @@ public class FotosDoPerfil {
       LimiteDeTaxa limiteDeTaxa,
       Idempotencia idempotencia,
       EnvioDeFoto envio) {
+    this(
+        fotos,
+        armazem,
+        transacao,
+        acesso,
+        limiteDeTaxa,
+        idempotencia,
+        envio,
+        _ -> {
+          throw new UnsupportedOperationException("ProcessadorDeImagem não configurado");
+        });
+  }
+
+  @Autowired
+  FotosDoPerfil(
+      RepositorioDeFotos fotos,
+      ArmazemDeImagens armazem,
+      TransactionTemplate transacao,
+      AcessoAFoto acesso,
+      LimiteDeTaxa limiteDeTaxa,
+      Idempotencia idempotencia,
+      EnvioDeFoto envio,
+      ProcessadorDeImagem processador) {
     this.fotos = fotos;
     this.armazem = armazem;
     this.arquivos = new ArquivosDasFotos(armazem);
@@ -58,6 +89,7 @@ public class FotosDoPerfil {
     this.limiteDeTaxa = limiteDeTaxa;
     this.idempotencia = idempotencia;
     this.envio = envio;
+    this.processador = processador;
   }
 
   /**
@@ -129,10 +161,44 @@ public class FotosDoPerfil {
    * pede não distingue um caso do outro.
    */
   public Optional<Resource> abrir(ContaId quemVe, FotoId id, Variante variante) {
-    return fotos
-        .porId(id)
-        .filter(foto -> podeVer(quemVe, foto, variante))
-        .flatMap(foto -> armazem.ler(CATEGORIA, foto.id().valor(), variante));
+    Optional<FotoDePerfil> autorizada =
+        fotos.porId(id).filter(foto -> podeVer(quemVe, foto, variante));
+    if (autorizada.isEmpty()) {
+      return Optional.empty();
+    }
+    UUID fotoUuid = autorizada.get().id().valor();
+    Optional<Resource> existente = armazem.ler(CATEGORIA, fotoUuid, variante);
+    if (existente.isPresent() || variante != Variante.SUAVE) {
+      return existente;
+    }
+    return derivarSuaveOuBorrada(fotoUuid);
+  }
+
+  private Optional<Resource> derivarSuaveOuBorrada(UUID fotoUuid) {
+    Optional<Resource> nitida = armazem.ler(CATEGORIA, fotoUuid, Variante.NITIDA);
+    if (nitida.isEmpty()) {
+      return armazem.ler(CATEGORIA, fotoUuid, Variante.BORRADA);
+    }
+    Path tmp = null;
+    try {
+      tmp = processador.gerarSuave(nitida.get().getFile().toPath());
+      armazem.guardarVariante(CATEGORIA, fotoUuid, Variante.SUAVE, tmp);
+      return armazem
+          .ler(CATEGORIA, fotoUuid, Variante.SUAVE)
+          .or(() -> armazem.ler(CATEGORIA, fotoUuid, Variante.BORRADA));
+    } catch (IOException | RuntimeException erro) {
+      LOG.warn(
+          "Não foi possível derivar a variante suave da foto {}; usando borrada", fotoUuid, erro);
+      return armazem.ler(CATEGORIA, fotoUuid, Variante.BORRADA);
+    } finally {
+      if (tmp != null) {
+        try {
+          Files.deleteIfExists(tmp);
+        } catch (IOException erro) {
+          LOG.warn("Não foi possível apagar o temporário suave da foto {}", fotoUuid, erro);
+        }
+      }
+    }
   }
 
   /** A pendente só a titular vê; a aprovada, quem tem o nível que a variante pede. */
