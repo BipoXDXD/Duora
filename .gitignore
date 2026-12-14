@@ -70,3 +70,28 @@ assets/source/audio/brutos/*
 
 # IDE
 .idea/
+
+### Variáveis locais (raiz e subpastas; mantém .env.exemplo versionado) ###
+**/.env
+**/.env.*
+!**/.env.exemplo
+
+### Pipeline de mídia offline (media-studio/ e cache HyperFrames) ###
+media-studio/raw/
+media-studio/**/raw/
+media-studio/out/
+media-studio/**/out/
+media-studio/renders/
+media-studio/**/renders/
+media-studio/node_modules/
+media-studio/**/node_modules/
+media-studio/.env*
+media-studio/**/.env*
+media-studio/**/*.mp4
+media-studio/**/*.mov
+media-studio/**/*.wav
+media-studio/**/*.mp3
+media-studio/**/*.png
+media-studio/**/*.webp
+.hyperframes/
+**/.hyperframes/
