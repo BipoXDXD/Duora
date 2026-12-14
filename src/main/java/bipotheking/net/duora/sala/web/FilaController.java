@@ -7,8 +7,6 @@ import bipotheking.net.duora.sala.CodigoSala;
 import bipotheking.net.duora.sala.Coordenadas;
 import bipotheking.net.duora.sala.EstadoNaFila;
 import bipotheking.net.duora.sala.Fila;
-import bipotheking.net.duora.web.PaginaAntiga;
-import jakarta.servlet.http.HttpServletRequest;
 import java.util.Optional;
 import org.jspecify.annotations.Nullable;
 import org.springframework.http.HttpStatus;
@@ -28,14 +26,10 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/fila")
 class FilaController {
 
-  private static final String CHAVE_NOVA = "semGenteDoIdioma";
-
   private final Fila fila;
-  private final PaginaAntiga paginaAntiga;
 
-  FilaController(Fila fila, PaginaAntiga paginaAntiga) {
+  FilaController(Fila fila) {
     this.fila = fila;
-    this.paginaAntiga = paginaAntiga;
   }
 
   /**
@@ -52,8 +46,7 @@ class FilaController {
 
   /** Só uma das duas é {@code COORDENADA_INVALIDA} (422), como a coordenada fora do globo. */
   @PostMapping
-  Object entrar(
-      @ContaAtual ContaId conta, @RequestBody EntradaJson corpo, HttpServletRequest request) {
+  EstadoNaFila entrar(@ContaAtual ContaId conta, @RequestBody EntradaJson corpo) {
     Double latitude = corpo.latitude();
     Double longitude = corpo.longitude();
     if ((latitude == null) != (longitude == null)) {
@@ -63,13 +56,12 @@ class FilaController {
         latitude == null || longitude == null
             ? Optional.empty()
             : Optional.of(new Coordenadas(latitude, longitude));
-    return paginaAntiga.corpoPara(request, fila.entrar(conta, coordenadas), CHAVE_NOVA);
+    return fila.entrar(conta, coordenadas);
   }
 
   @GetMapping
-  Object estado(@ContaAtual ContaId conta, HttpServletRequest request) {
-    EstadoNaFila estado = fila.estado(conta).orElseThrow(CodigoSala.FORA_DA_FILA::erro);
-    return paginaAntiga.corpoPara(request, estado, CHAVE_NOVA);
+  EstadoNaFila estado(@ContaAtual ContaId conta) {
+    return fila.estado(conta).orElseThrow(CodigoSala.FORA_DA_FILA::erro);
   }
 
   /** Idempotente: fora da fila também é 204. */
