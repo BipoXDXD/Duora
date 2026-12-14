@@ -40,9 +40,12 @@ RUN apt-get update \
 RUN groupadd --gid 10001 duora \
     && useradd --uid 10001 --gid duora --no-create-home --shell /usr/sbin/nologin duora \
     && mkdir -p /app /dados/imagens \
-    && chown duora:duora /dados/imagens
+    && chown root:root /app \
+    && chmod 0555 /app \
+    && chown duora:duora /dados/imagens \
+    && chmod 0750 /dados/imagens
 
-COPY --from=build --chown=root:root /build/target/app.jar /app/app.jar
+COPY --from=build --chown=root:root --chmod=0444 /build/target/app.jar /app/app.jar
 
 # O application.properties fixa 127.0.0.1 (dev); no contêiner o proxy chega pela rede do Docker.
 ENV SPRING_PROFILES_ACTIVE=prod \

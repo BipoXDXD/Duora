@@ -2,6 +2,7 @@ package bipotheking.net.duora.piloto.infra;
 
 import bipotheking.net.duora.piloto.dominio.NomesDeMetricas;
 import bipotheking.net.duora.piloto.dominio.RepositorioDeMetricas;
+import java.sql.Types;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -10,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import org.springframework.jdbc.core.SqlParameterValue;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
@@ -28,22 +30,33 @@ class RepositorioDeMetricasJdbc implements RepositorioDeMetricas {
     Objects.requireNonNull(dia, "dia");
     Objects.requireNonNull(valores, "valores");
     Objects.requireNonNull(calculadaEm, "calculadaEm");
-    OffsetDateTime quando = OffsetDateTime.ofInstant(calculadaEm, ZoneOffset.UTC);
-    for (Map.Entry<String, Long> entrada : valores.entrySet()) {
-      jdbc.sql(
-              """
-              insert into metrica_diaria (dia, nome, valor, calculada_em)
-              values (:dia, :nome, :valor, :calculadaEm)
-              on conflict (dia, nome) do update
-                set valor = excluded.valor,
-                    calculada_em = excluded.calculada_em
-              """)
-          .param("dia", dia)
-          .param("nome", entrada.getKey())
-          .param("valor", entrada.getValue())
-          .param("calculadaEm", quando)
-          .update();
+    if (valores.isEmpty()) {
+      return;
     }
+    int quantidade = valores.size();
+    String[] nomes = new String[quantidade];
+    Long[] numeros = new Long[quantidade];
+    int indice = 0;
+    for (Map.Entry<String, Long> entrada : valores.entrySet()) {
+      nomes[indice] = Objects.requireNonNull(entrada.getKey(), "nome");
+      numeros[indice] = Objects.requireNonNull(entrada.getValue(), "valor");
+      indice++;
+    }
+    OffsetDateTime quando = OffsetDateTime.ofInstant(calculadaEm, ZoneOffset.UTC);
+    jdbc.sql(
+            """
+            insert into metrica_diaria (dia, nome, valor, calculada_em)
+            select :dia, u.nome, u.valor, :calculadaEm
+            from unnest(:nomes::text[], :valores::bigint[]) as u(nome, valor)
+            on conflict (dia, nome) do update
+              set valor = excluded.valor,
+                  calculada_em = excluded.calculada_em
+            """)
+        .param("dia", dia)
+        .param("calculadaEm", quando)
+        .param("nomes", new SqlParameterValue(Types.ARRAY, nomes))
+        .param("valores", new SqlParameterValue(Types.ARRAY, numeros))
+        .update();
   }
 
   @Override
