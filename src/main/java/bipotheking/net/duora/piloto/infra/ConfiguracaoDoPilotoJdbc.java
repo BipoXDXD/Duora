@@ -37,24 +37,24 @@ class ConfiguracaoDoPilotoJdbc implements RepositorioDeConfiguracao {
   }
 
   private enum ColunaAlvo {
-    CADASTRO_ABERTO("cadastro_aberto = excluded.cadastro_aberto"),
-    MAXIMO_SIMULTANEOS("maximo_simultaneos = excluded.maximo_simultaneos"),
-    REVELACAO_GRADUAL_ATIVA("revelacao_gradual_ativa = excluded.revelacao_gradual_ativa");
+    CADASTRO_ABERTO("cadastro_aberto"),
+    MAXIMO_SIMULTANEOS("maximo_simultaneos"),
+    REVELACAO_GRADUAL_ATIVA("revelacao_gradual_ativa");
 
     private final String sqlUpsert;
 
-    ColunaAlvo(String atribuicao) {
+    ColunaAlvo(String coluna) {
       this.sqlUpsert =
           """
           insert into configuracao_piloto
             (id, cadastro_aberto, maximo_simultaneos, revelacao_gradual_ativa, alterada_em, alterada_por)
           values (1, :aberto, :maximo, :revelacaoAtiva, :em, :por)
           on conflict (id) do update
-            set %s,
+            set %1$s = excluded.%1$s,
                 alterada_em = excluded.alterada_em,
                 alterada_por = excluded.alterada_por
           """
-              .formatted(atribuicao);
+              .formatted(coluna);
     }
   }
 

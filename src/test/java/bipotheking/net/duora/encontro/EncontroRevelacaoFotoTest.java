@@ -280,8 +280,9 @@ class EncontroRevelacaoFotoTest {
   }
 
   @Test
-  void consentirRevelacaoFotoAvaliaExperimentoForaDaTravaESomenteNoAceite() throws Exception {
+  void consentimentoAvaliaExperimentoUmaVezForaDaTravaEmAceiteRevogacaoEImagens() throws Exception {
     AtomicBoolean ativo = new AtomicBoolean(true);
+    AtomicBoolean salaEsperadaAtiva = new AtomicBoolean(true);
     AtomicInteger chamadasAtivo = new AtomicInteger();
     AtomicReference<Encontro> encontroRef = new AtomicReference<>();
     ExecutorService executor = Executors.newSingleThreadExecutor();
@@ -292,8 +293,8 @@ class EncontroRevelacaoFotoTest {
             Encontro sala = encontroRef.get();
             if (sala != null) {
               try {
-                boolean salaAtiva = executor.submit(sala::ativa).get(300, TimeUnit.MILLISECONDS);
-                assertThat(salaAtiva).isTrue();
+                boolean salaAtiva = executor.submit(sala::ativa).get(2, TimeUnit.SECONDS);
+                assertThat(salaAtiva).isEqualTo(salaEsperadaAtiva.get());
               } catch (Exception falha) {
                 throw new AssertionError("experimento.ativo() executado com a trava presa", falha);
               }
@@ -308,29 +309,38 @@ class EncontroRevelacaoFotoTest {
       assertThat(aceito.revelacaoFoto().voce()).isTrue();
       assertThat(chamadasAtivo.get()).isEqualTo(1);
 
-      // Revogação com experimento desligado segue funcionando sem bloquear e sem consultar ativo()
-      // na validação (mantém consulta apenas se precisar montar Visao).
+      // Revogação com experimento desligado e encontroRef ativo: consulta exatamente uma vez
+      // fora da trava (inclusive ao publicar estado para os dois assentos) e não bloqueia.
       ativo.set(false);
-      encontroRef.set(null);
       chamadasAtivo.set(0);
       Visao revogado = encontro.consentirRevelacaoFoto(Assento.A, false);
       assertThat(revogado.revelacaoFoto().voce()).isFalse();
       assertThat(revogado.revelacaoFoto().disponivel()).isFalse();
+      assertThat(chamadasAtivo.get()).isEqualTo(1);
 
-      // Sala encerrada preserva precedência de exigirAberta antes da checagem do experimento e
-      // não consulta experimento.ativo() na revogação.
+      // consentirImagens também pré-lê experimento.ativo() uma única vez fora da trava.
+      chamadasAtivo.set(0);
+      Visao imagens = encontro.consentirImagens(Assento.A, true);
+      assertThat(imagens.imagens().voce()).isTrue();
+      assertThat(imagens.revelacaoFoto().disponivel()).isFalse();
+      assertThat(chamadasAtivo.get()).isEqualTo(1);
+
+      // Sala encerrada preserva precedência de exigirAberta antes da checagem do experimento.
       encontro.sair();
+      salaEsperadaAtiva.set(false);
       chamadasAtivo.set(0);
       assertThatThrownBy(() -> encontro.consentirRevelacaoFoto(Assento.A, false))
           .isInstanceOfSatisfying(
               ErroDeNegocio.class,
               erro -> assertThat(erro.codigo()).isEqualTo(Codigo.SALA_ENCERRADA));
-      assertThat(chamadasAtivo.get()).isZero();
+      assertThat(chamadasAtivo.get()).isEqualTo(1);
 
+      chamadasAtivo.set(0);
       assertThatThrownBy(() -> encontro.consentirRevelacaoFoto(Assento.A, true))
           .isInstanceOfSatisfying(
               ErroDeNegocio.class,
               erro -> assertThat(erro.codigo()).isEqualTo(Codigo.SALA_ENCERRADA));
+      assertThat(chamadasAtivo.get()).isEqualTo(1);
     } finally {
       executor.shutdownNow();
     }
@@ -366,6 +376,17 @@ class EncontroRevelacaoFotoTest {
             Optional.of(inicio.plusSeconds(1800)),
             Optional.empty(),
             Optional.empty());
+    Encontro.Persistidor persistidor = mock(Encontro.Persistidor.class);
+    doAnswer(
+            inv -> {
+              @SuppressWarnings("unchecked")
+              java.util.function.Function<Assento, Visao> visaoDe = inv.getArgument(1);
+              visaoDe.apply(Assento.A);
+              visaoDe.apply(Assento.B);
+              return null;
+            })
+        .when(persistidor)
+        .publicarEstado(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
     return Encontro.gravado(
         gravado,
         Terraco.CENARIO,
@@ -374,7 +395,7 @@ class EncontroRevelacaoFotoTest {
         LimitesDoEncontro.PADRAO,
         Optional.empty(),
         Map.of(),
-        null,
+        persistidor,
         experimento);
   }
 

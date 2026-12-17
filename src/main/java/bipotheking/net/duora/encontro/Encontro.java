@@ -953,45 +953,45 @@ final class Encontro {
   }
 
   Visao consentirImagens(Assento quem, boolean aceito) {
+    boolean experimentoAtivo = experimento.ativo();
     return aplicarConsentimento(
         quem,
-        () -> {},
+        false,
+        experimentoAtivo,
         (retrato, agora) ->
             RegrasDoEncontro.consentirImagens(retrato, quem, aceito, agora, limitesDoEncontro),
         consentimentoDeImagens,
-        RetratoDoEncontro::consentimentoDeImagens,
-        null);
+        RetratoDoEncontro::consentimentoDeImagens);
   }
 
   Visao consentirRevelacaoFoto(Assento quem, boolean aceito) {
-    boolean experimentoAtivo = !aceito || experimento.ativo();
+    boolean experimentoAtivo = experimento.ativo();
     return aplicarConsentimento(
         quem,
-        () -> {
-          if (aceito && !experimentoAtivo) {
-            throw CodigoEncontro.ACAO_DE_ENCONTRO_INVALIDA.erro();
-          }
-        },
+        aceito,
+        experimentoAtivo,
         (retrato, agora) ->
             RegrasDoEncontro.consentirRevelacaoFoto(
                 retrato, quem, aceito, agora, limitesDoEncontro),
         consentimentoDeRevelacaoFoto,
-        RetratoDoEncontro::consentimentoDeRevelacaoFoto,
-        aceito ? Boolean.TRUE : null);
+        RetratoDoEncontro::consentimentoDeRevelacaoFoto);
   }
 
   private Visao aplicarConsentimento(
       Assento quem,
-      Runnable validacaoPosAbertura,
+      boolean exigirExperimentoAtivo,
+      boolean experimentoAtivo,
       BiFunction<RetratoDoEncontro, Instant, DecisaoDoEncontro> regra,
       Set<Assento> destino,
-      Function<RetratoDoEncontro, Set<Assento>> extrator,
-      @Nullable Boolean revelacaoDisponivel) {
+      Function<RetratoDoEncontro, Set<Assento>> extrator) {
     trava.lock();
     try {
       Instant agora = relogio.instant();
       Retrato base = comAberturaAvancada(exigirAberta(agora), agora).comContato(quem, agora);
-      validacaoPosAbertura.run();
+      if (exigirExperimentoAtivo && !experimentoAtivo) {
+        throw CodigoEncontro.ACAO_DE_ENCONTRO_INVALIDA.erro();
+      }
+      Boolean revelacaoDisponivel = Boolean.valueOf(experimentoAtivo);
       return switch (regra.apply(retratoDoEncontro(base), agora)) {
         case DecisaoDoEncontro.Aceita(RetratoDoEncontro novo) -> {
           Set<Assento> atualizado = extrator.apply(novo);
