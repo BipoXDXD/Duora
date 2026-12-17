@@ -417,8 +417,8 @@ export function PilotoTela(): ReactElement {
               <p className="m-0 text-texto-2 text-[0.9375rem] leading-[1.5]">
                 Experimento opcional e revogável em 1 clique: quando ligado, quem está no encontro pode concordar em
                 revelar uma variante suave gerada no servidor via libvips (com{" "}
-                <code className="text-marfim">Cache-Control: no-store</code>) após colocar peças. A foto nítida continua
-                exclusiva da conexão.
+                <code className="text-marfim">Cache-Control: private, no-store</code>) após colocar peças. A foto nítida
+                continua exclusiva da conexão.
               </p>
               {erroRevelacao !== "" && (
                 <p role="alert" className={ERRO_DE_CAMPO}>

@@ -120,6 +120,37 @@ class RelacaoDeEncontroParaFotoTest {
   }
 
   @Test
+  void respeitaLimitesDoEncontroCustomizadoAoVerificarPrazo() {
+    RepositorioDeEncontros repo = mock(RepositorioDeEncontros.class);
+    when(repo.ativoEntre(ana, bia))
+        .thenReturn(
+            Optional.of(
+                gravado(
+                    Set.of(Assento.A, Assento.B),
+                    composicaoComAmbos(),
+                    Optional.of(new EmAndamento(INICIO, Optional.empty())),
+                    Optional.empty())));
+    LimitesDoEncontro limitesCurtos =
+        new LimitesDoEncontro(
+            Duration.ofMinutes(5),
+            LimitesDoEncontro.PADRAO.aviso(),
+            LimitesDoEncontro.PADRAO.conviteSemConvidado(),
+            LimitesDoEncontro.PADRAO.pedidoDeEncerrar(),
+            LimitesDoEncontro.PADRAO.presenca(),
+            LimitesDoEncontro.PADRAO.lapide());
+    var relacaoCurta =
+        new RelacaoDeEncontroParaFoto(repo, relogio::instant, () -> true, limitesCurtos);
+
+    // Em INICIO + 60s ainda está dentro do prazo curto de 5 minutos.
+    assertThat(relacaoCurta.revelacaoGradualAtivaEntre(ana, bia)).isTrue();
+
+    // Avança para INICIO + 5 min: antes de LimitesDoEncontro.PADRAO (30 min), mas vencido no limite
+    // customizado.
+    relogio.avancar(Duration.ofMinutes(4));
+    assertThat(relacaoCurta.revelacaoGradualAtivaEntre(ana, bia)).isFalse();
+  }
+
+  @Test
   void consultaEstadoPersistidoEmWriteThroughEntreInstancias() {
     FixtureDeSalas.Ambiente base = FixtureDeSalas.ambiente(relogio, LimitesSala.PADRAO);
     @SuppressWarnings("unchecked")

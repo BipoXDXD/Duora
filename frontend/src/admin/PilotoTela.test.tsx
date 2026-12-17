@@ -232,7 +232,7 @@ describe("PilotoTela", () => {
     expect(await screen.findByRole("heading", { name: "Revelação gradual da foto no encontro" })).toBeVisible();
     expect(screen.getByText("Desligado")).toBeInTheDocument();
     expect(screen.getByText(/libvips/i)).toBeVisible();
-    expect(screen.getByText(/Cache-Control: no-store/i)).toBeVisible();
+    expect(screen.getByText(/Cache-Control: private, no-store/i)).toBeVisible();
 
     const ligar = screen.getByRole("button", { name: "Ligar revelação gradual" });
     expect(ligar.className).toContain("focus-visible:forced-colors:outline-[Highlight]");

@@ -36,6 +36,28 @@ class ConfiguracaoDoPilotoJdbc implements RepositorioDeConfiguracao {
         .optional();
   }
 
+  private enum ColunaAlvo {
+    CADASTRO_ABERTO("cadastro_aberto"),
+    MAXIMO_SIMULTANEOS("maximo_simultaneos"),
+    REVELACAO_GRADUAL_ATIVA("revelacao_gradual_ativa");
+
+    private final String sqlUpsert;
+
+    ColunaAlvo(String coluna) {
+      this.sqlUpsert =
+          """
+          insert into configuracao_piloto
+            (id, cadastro_aberto, maximo_simultaneos, revelacao_gradual_ativa, alterada_em, alterada_por)
+          values (1, :aberto, :maximo, :revelacaoAtiva, :em, :por)
+          on conflict (id) do update
+            set %1$s = excluded.%1$s,
+                alterada_em = excluded.alterada_em,
+                alterada_por = excluded.alterada_por
+          """
+              .formatted(coluna);
+    }
+  }
+
   @Override
   public void salvarCadastro(
       boolean cadastroAberto,
@@ -43,22 +65,13 @@ class ConfiguracaoDoPilotoJdbc implements RepositorioDeConfiguracao {
       boolean revelacaoGradualPadrao,
       Instant alteradaEm,
       ContaId alteradaPor) {
-    jdbc.sql(
-            """
-            insert into configuracao_piloto
-              (id, cadastro_aberto, maximo_simultaneos, revelacao_gradual_ativa, alterada_em, alterada_por)
-            values (1, :aberto, :maximoPadrao, :revelacaoPadrao, :em, :por)
-            on conflict (id) do update
-              set cadastro_aberto = excluded.cadastro_aberto,
-                  alterada_em = excluded.alterada_em,
-                  alterada_por = excluded.alterada_por
-            """)
-        .param("aberto", cadastroAberto)
-        .param("maximoPadrao", maximoPadrao)
-        .param("revelacaoPadrao", revelacaoGradualPadrao)
-        .param("em", OffsetDateTime.ofInstant(alteradaEm, ZoneOffset.UTC))
-        .param("por", alteradaPor.valor())
-        .update();
+    salvar(
+        ColunaAlvo.CADASTRO_ABERTO,
+        cadastroAberto,
+        maximoPadrao,
+        revelacaoGradualPadrao,
+        alteradaEm,
+        alteradaPor);
   }
 
   @Override
@@ -68,22 +81,13 @@ class ConfiguracaoDoPilotoJdbc implements RepositorioDeConfiguracao {
       boolean revelacaoGradualPadrao,
       Instant alteradaEm,
       ContaId alteradaPor) {
-    jdbc.sql(
-            """
-            insert into configuracao_piloto
-              (id, cadastro_aberto, maximo_simultaneos, revelacao_gradual_ativa, alterada_em, alterada_por)
-            values (1, :abertoPadrao, :maximo, :revelacaoPadrao, :em, :por)
-            on conflict (id) do update
-              set maximo_simultaneos = excluded.maximo_simultaneos,
-                  alterada_em = excluded.alterada_em,
-                  alterada_por = excluded.alterada_por
-            """)
-        .param("abertoPadrao", cadastroAbertoPadrao)
-        .param("maximo", maximoSimultaneos)
-        .param("revelacaoPadrao", revelacaoGradualPadrao)
-        .param("em", OffsetDateTime.ofInstant(alteradaEm, ZoneOffset.UTC))
-        .param("por", alteradaPor.valor())
-        .update();
+    salvar(
+        ColunaAlvo.MAXIMO_SIMULTANEOS,
+        cadastroAbertoPadrao,
+        maximoSimultaneos,
+        revelacaoGradualPadrao,
+        alteradaEm,
+        alteradaPor);
   }
 
   @Override
@@ -93,18 +97,25 @@ class ConfiguracaoDoPilotoJdbc implements RepositorioDeConfiguracao {
       int maximoPadrao,
       Instant alteradaEm,
       ContaId alteradaPor) {
-    jdbc.sql(
-            """
-            insert into configuracao_piloto
-              (id, cadastro_aberto, maximo_simultaneos, revelacao_gradual_ativa, alterada_em, alterada_por)
-            values (1, :abertoPadrao, :maximoPadrao, :revelacaoAtiva, :em, :por)
-            on conflict (id) do update
-              set revelacao_gradual_ativa = excluded.revelacao_gradual_ativa,
-                  alterada_em = excluded.alterada_em,
-                  alterada_por = excluded.alterada_por
-            """)
-        .param("abertoPadrao", cadastroAbertoPadrao)
-        .param("maximoPadrao", maximoPadrao)
+    salvar(
+        ColunaAlvo.REVELACAO_GRADUAL_ATIVA,
+        cadastroAbertoPadrao,
+        maximoPadrao,
+        revelacaoGradualAtiva,
+        alteradaEm,
+        alteradaPor);
+  }
+
+  private void salvar(
+      ColunaAlvo coluna,
+      boolean cadastroAberto,
+      int maximoSimultaneos,
+      boolean revelacaoGradualAtiva,
+      Instant alteradaEm,
+      ContaId alteradaPor) {
+    jdbc.sql(coluna.sqlUpsert)
+        .param("aberto", cadastroAberto)
+        .param("maximo", maximoSimultaneos)
         .param("revelacaoAtiva", revelacaoGradualAtiva)
         .param("em", OffsetDateTime.ofInstant(alteradaEm, ZoneOffset.UTC))
         .param("por", alteradaPor.valor())

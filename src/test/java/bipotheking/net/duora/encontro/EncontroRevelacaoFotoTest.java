@@ -11,10 +11,15 @@ import bipotheking.net.duora.conta.ContaId;
 import bipotheking.net.duora.conta.EstadoConta;
 import bipotheking.net.duora.conta.SessaoAtiva;
 import bipotheking.net.duora.conta.Sessoes;
+import bipotheking.net.duora.encontro.RetratoGravado.ParticipanteGravado;
+import bipotheking.net.duora.encontro.dominio.FaseDoEncontro.EmAndamento;
 import bipotheking.net.duora.eventos.CanalDeEventos;
 import bipotheking.net.duora.eventos.Envio;
 import bipotheking.net.duora.game.Assento;
 import bipotheking.net.duora.game.CatalogoDeCenarios;
+import bipotheking.net.duora.game.Composicao;
+import bipotheking.net.duora.game.Estado;
+import bipotheking.net.duora.game.Fase;
 import bipotheking.net.duora.game.Terraco;
 import bipotheking.net.duora.nucleo.ErroDeNegocio;
 import bipotheking.net.duora.nucleo.GeradorDeIds;
@@ -24,13 +29,21 @@ import bipotheking.net.duora.web.CodigoWeb;
 import bipotheking.net.duora.web.Idempotencia;
 import bipotheking.net.duora.web.RelogioDeTeste;
 import java.security.SecureRandom;
+import java.time.Clock;
 import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
@@ -264,6 +277,126 @@ class EncontroRevelacaoFotoTest {
 
     assertThat(resposta.revelacaoFoto())
         .isEqualTo(new Visao.VisaoRevelacaoFoto(true, true, false, false, false));
+  }
+
+  @Test
+  void consentimentoAvaliaExperimentoUmaVezForaDaTravaEmAceiteRevogacaoEImagens() throws Exception {
+    AtomicBoolean ativo = new AtomicBoolean(true);
+    AtomicBoolean salaEsperadaAtiva = new AtomicBoolean(true);
+    AtomicInteger chamadasAtivo = new AtomicInteger();
+    AtomicReference<Encontro> encontroRef = new AtomicReference<>();
+    ExecutorService executor = Executors.newSingleThreadExecutor();
+    try {
+      ExperimentoDeRevelacaoFoto experimento =
+          () -> {
+            chamadasAtivo.incrementAndGet();
+            Encontro sala = encontroRef.get();
+            if (sala != null) {
+              try {
+                boolean salaAtiva = executor.submit(sala::ativa).get(2, TimeUnit.SECONDS);
+                assertThat(salaAtiva).isEqualTo(salaEsperadaAtiva.get());
+              } catch (Exception falha) {
+                throw new AssertionError("experimento.ativo() executado com a trava presa", falha);
+              }
+            }
+            return ativo.get();
+          };
+      Encontro encontro = criarEncontroEmAndamento(experimento);
+      encontroRef.set(encontro);
+
+      // Aceite: consulta experimento.ativo() exatamente uma vez e fora da trava da sala.
+      Visao aceito = encontro.consentirRevelacaoFoto(Assento.A, true);
+      assertThat(aceito.revelacaoFoto().voce()).isTrue();
+      assertThat(chamadasAtivo.get()).isEqualTo(1);
+
+      // Revogação com experimento desligado e encontroRef ativo: consulta exatamente uma vez
+      // fora da trava (inclusive ao publicar estado para os dois assentos) e não bloqueia.
+      ativo.set(false);
+      chamadasAtivo.set(0);
+      Visao revogado = encontro.consentirRevelacaoFoto(Assento.A, false);
+      assertThat(revogado.revelacaoFoto().voce()).isFalse();
+      assertThat(revogado.revelacaoFoto().disponivel()).isFalse();
+      assertThat(chamadasAtivo.get()).isEqualTo(1);
+
+      // consentirImagens também pré-lê experimento.ativo() uma única vez fora da trava.
+      chamadasAtivo.set(0);
+      Visao imagens = encontro.consentirImagens(Assento.A, true);
+      assertThat(imagens.imagens().voce()).isTrue();
+      assertThat(imagens.revelacaoFoto().disponivel()).isFalse();
+      assertThat(chamadasAtivo.get()).isEqualTo(1);
+
+      // Sala encerrada preserva precedência de exigirAberta antes da checagem do experimento.
+      encontro.sair();
+      salaEsperadaAtiva.set(false);
+      chamadasAtivo.set(0);
+      assertThatThrownBy(() -> encontro.consentirRevelacaoFoto(Assento.A, false))
+          .isInstanceOfSatisfying(
+              ErroDeNegocio.class,
+              erro -> assertThat(erro.codigo()).isEqualTo(Codigo.SALA_ENCERRADA));
+      assertThat(chamadasAtivo.get()).isEqualTo(1);
+
+      chamadasAtivo.set(0);
+      assertThatThrownBy(() -> encontro.consentirRevelacaoFoto(Assento.A, true))
+          .isInstanceOfSatisfying(
+              ErroDeNegocio.class,
+              erro -> assertThat(erro.codigo()).isEqualTo(Codigo.SALA_ENCERRADA));
+      assertThat(chamadasAtivo.get()).isEqualTo(1);
+    } finally {
+      executor.shutdownNow();
+    }
+  }
+
+  private Encontro criarEncontroEmAndamento(ExperimentoDeRevelacaoFoto experimento) {
+    Instant inicio = relogio.instant();
+    Estado jogo =
+        new Estado(new Fase.Montando(), 2, new Composicao(Map.of()), Set.of(), Optional.empty());
+    RetratoGravado retrato =
+        new RetratoGravado(
+            "EM_ANDAMENTO",
+            jogo,
+            Map.of(
+                Assento.A,
+                new ParticipanteGravado(Assento.A, ana, "Ana", Optional.of(fotoAna)),
+                Assento.B,
+                new ParticipanteGravado(Assento.B, bia, "Bia", Optional.of(fotoBia))),
+            Optional.empty(),
+            Set.of(),
+            Optional.of(new EmAndamento(inicio, Optional.empty())),
+            false,
+            Set.of());
+    EncontroGravado gravado =
+        new EncontroGravado(
+            UUID.randomUUID().toString(),
+            RepositorioDeEncontros.Origem.PUBLICO,
+            Terraco.ID,
+            Optional.empty(),
+            0,
+            retrato,
+            inicio,
+            Optional.of(inicio.plusSeconds(1800)),
+            Optional.empty(),
+            Optional.empty());
+    Encontro.Persistidor persistidor = mock(Encontro.Persistidor.class);
+    doAnswer(
+            inv -> {
+              @SuppressWarnings("unchecked")
+              java.util.function.Function<Assento, Visao> visaoDe = inv.getArgument(1);
+              visaoDe.apply(Assento.A);
+              visaoDe.apply(Assento.B);
+              return null;
+            })
+        .when(persistidor)
+        .publicarEstado(org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any());
+    return Encontro.gravado(
+        gravado,
+        Terraco.CENARIO,
+        Clock.fixed(inicio, ZoneOffset.UTC),
+        LimitesSala.PADRAO,
+        LimitesDoEncontro.PADRAO,
+        Optional.empty(),
+        Map.of(),
+        persistidor,
+        experimento);
   }
 
   private String abrirComFotos(Encontros salas, Optional<FotoId> fotoA, Optional<FotoId> fotoB) {

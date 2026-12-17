@@ -23,33 +23,45 @@ class RelacaoDeEncontroParaFoto implements RelacaoParaFoto {
   private final RepositorioDeEncontros encontros;
   private final TempoDasSalas tempo;
   private final Supplier<ExperimentoDeRevelacaoFoto> experimento;
+  private final LimitesDoEncontro limites;
 
   @Autowired
   RelacaoDeEncontroParaFoto(
       RepositorioDeEncontros encontros,
       TempoDasSalas tempo,
-      ObjectProvider<ExperimentoDeRevelacaoFoto> experimento) {
-    this(encontros, tempo, () -> experimento.getIfAvailable(() -> () -> false));
+      ObjectProvider<ExperimentoDeRevelacaoFoto> experimento,
+      LimitesDoEncontro limites) {
+    this(encontros, tempo, () -> experimento.getIfAvailable(() -> () -> false), limites);
   }
 
   RelacaoDeEncontroParaFoto(RepositorioDeEncontros encontros, TempoDasSalas tempo) {
-    this(encontros, tempo, () -> () -> false);
+    this(encontros, tempo, () -> () -> false, LimitesDoEncontro.PADRAO);
   }
 
   RelacaoDeEncontroParaFoto(
       RepositorioDeEncontros encontros,
       TempoDasSalas tempo,
       ExperimentoDeRevelacaoFoto experimento) {
-    this(encontros, tempo, () -> Objects.requireNonNull(experimento));
+    this(encontros, tempo, experimento, LimitesDoEncontro.PADRAO);
+  }
+
+  RelacaoDeEncontroParaFoto(
+      RepositorioDeEncontros encontros,
+      TempoDasSalas tempo,
+      ExperimentoDeRevelacaoFoto experimento,
+      LimitesDoEncontro limites) {
+    this(encontros, tempo, () -> Objects.requireNonNull(experimento), limites);
   }
 
   private RelacaoDeEncontroParaFoto(
       RepositorioDeEncontros encontros,
       TempoDasSalas tempo,
-      Supplier<ExperimentoDeRevelacaoFoto> experimento) {
-    this.encontros = encontros;
-    this.tempo = tempo;
-    this.experimento = experimento;
+      Supplier<ExperimentoDeRevelacaoFoto> experimento,
+      LimitesDoEncontro limites) {
+    this.encontros = Objects.requireNonNull(encontros, "encontros");
+    this.tempo = Objects.requireNonNull(tempo, "tempo");
+    this.experimento = Objects.requireNonNull(experimento, "experimento");
+    this.limites = Objects.requireNonNull(limites, "limites");
   }
 
   @Override
@@ -82,15 +94,13 @@ class RelacaoDeEncontroParaFoto implements RelacaoParaFoto {
         .orElse(false);
   }
 
-  private static boolean dentroDoPrazo(EncontroGravado encontro, Instant agora) {
+  private boolean dentroDoPrazo(EncontroGravado encontro, Instant agora) {
     return encontro
         .retrato()
         .faseNativa()
         .map(fase ->
             !(fase instanceof Encerrado)
-                && RegrasDoEncontro.terminaEm(fase, LimitesDoEncontro.PADRAO)
-                    .map(agora::isBefore)
-                    .orElse(true))
+                && RegrasDoEncontro.terminaEm(fase, limites).map(agora::isBefore).orElse(true))
         .orElse(true);
   }
 }
