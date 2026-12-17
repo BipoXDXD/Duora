@@ -953,58 +953,60 @@ final class Encontro {
   }
 
   Visao consentirImagens(Assento quem, boolean aceito) {
-    trava.lock();
-    try {
-      return aplicarConsentimentoDeImagens(quem, aceito);
-    } finally {
-      trava.unlock();
-    }
-  }
-
-  private Visao aplicarConsentimentoDeImagens(Assento quem, boolean aceito) {
-    Instant agora = relogio.instant();
-    Retrato base = comAberturaAvancada(exigirAberta(agora), agora).comContato(quem, agora);
-    return switch (RegrasDoEncontro.consentirImagens(
-        retratoDoEncontro(base), quem, aceito, agora, limitesDoEncontro)) {
-      case DecisaoDoEncontro.Aceita(RetratoDoEncontro novo) -> {
-        if (!consentimentoDeImagens.equals(novo.consentimentoDeImagens())) {
-          consentimentoDeImagens.clear();
-          consentimentoDeImagens.addAll(novo.consentimentoDeImagens());
-          publicar(base, true, agora, true);
-        }
-        yield visao(base, quem, agora);
-      }
-      case DecisaoDoEncontro.Recusada _ -> throw CodigoEncontro.ACAO_DE_ENCONTRO_INVALIDA.erro();
-    };
+    return aplicarConsentimento(
+        quem,
+        () -> {},
+        (retrato, agora) ->
+            RegrasDoEncontro.consentirImagens(retrato, quem, aceito, agora, limitesDoEncontro),
+        consentimentoDeImagens,
+        RetratoDoEncontro::consentimentoDeImagens,
+        null);
   }
 
   Visao consentirRevelacaoFoto(Assento quem, boolean aceito) {
+    boolean experimentoAtivo = !aceito || experimento.ativo();
+    return aplicarConsentimento(
+        quem,
+        () -> {
+          if (aceito && !experimentoAtivo) {
+            throw CodigoEncontro.ACAO_DE_ENCONTRO_INVALIDA.erro();
+          }
+        },
+        (retrato, agora) ->
+            RegrasDoEncontro.consentirRevelacaoFoto(
+                retrato, quem, aceito, agora, limitesDoEncontro),
+        consentimentoDeRevelacaoFoto,
+        RetratoDoEncontro::consentimentoDeRevelacaoFoto,
+        aceito ? Boolean.TRUE : null);
+  }
+
+  private Visao aplicarConsentimento(
+      Assento quem,
+      Runnable validacaoPosAbertura,
+      BiFunction<RetratoDoEncontro, Instant, DecisaoDoEncontro> regra,
+      Set<Assento> destino,
+      Function<RetratoDoEncontro, Set<Assento>> extrator,
+      @Nullable Boolean revelacaoDisponivel) {
     trava.lock();
     try {
-      return aplicarConsentimentoDeRevelacaoFoto(quem, aceito);
+      Instant agora = relogio.instant();
+      Retrato base = comAberturaAvancada(exigirAberta(agora), agora).comContato(quem, agora);
+      validacaoPosAbertura.run();
+      return switch (regra.apply(retratoDoEncontro(base), agora)) {
+        case DecisaoDoEncontro.Aceita(RetratoDoEncontro novo) -> {
+          Set<Assento> atualizado = extrator.apply(novo);
+          if (!destino.equals(atualizado)) {
+            destino.clear();
+            destino.addAll(atualizado);
+            publicar(base, true, agora, true, revelacaoDisponivel);
+          }
+          yield visao(base, quem, agora, revelacaoDisponivel);
+        }
+        case DecisaoDoEncontro.Recusada _ -> throw CodigoEncontro.ACAO_DE_ENCONTRO_INVALIDA.erro();
+      };
     } finally {
       trava.unlock();
     }
-  }
-
-  private Visao aplicarConsentimentoDeRevelacaoFoto(Assento quem, boolean aceito) {
-    Instant agora = relogio.instant();
-    Retrato base = comAberturaAvancada(exigirAberta(agora), agora).comContato(quem, agora);
-    if (aceito && !experimento.ativo()) {
-      throw CodigoEncontro.ACAO_DE_ENCONTRO_INVALIDA.erro();
-    }
-    return switch (RegrasDoEncontro.consentirRevelacaoFoto(
-        retratoDoEncontro(base), quem, aceito, agora, limitesDoEncontro)) {
-      case DecisaoDoEncontro.Aceita(RetratoDoEncontro novo) -> {
-        if (!consentimentoDeRevelacaoFoto.equals(novo.consentimentoDeRevelacaoFoto())) {
-          consentimentoDeRevelacaoFoto.clear();
-          consentimentoDeRevelacaoFoto.addAll(novo.consentimentoDeRevelacaoFoto());
-          publicar(base, true, agora, true);
-        }
-        yield visao(base, quem, agora);
-      }
-      case DecisaoDoEncontro.Recusada _ -> throw CodigoEncontro.ACAO_DE_ENCONTRO_INVALIDA.erro();
-    };
   }
 
   /** Encerra a sala para as duas pessoas. Sair de sala já encerrada não muda nada. */
@@ -1182,6 +1184,15 @@ final class Encontro {
   }
 
   private void publicar(Retrato novo, boolean gravar, Instant agora, boolean emitirEstado) {
+    publicar(novo, gravar, agora, emitirEstado, null);
+  }
+
+  private void publicar(
+      Retrato novo,
+      boolean gravar,
+      Instant agora,
+      boolean emitirEstado,
+      @Nullable Boolean revelacaoDisponivel) {
     if (gravar && persistidor != null) {
       boolean avisoNovo =
           deContas()
@@ -1190,7 +1201,7 @@ final class Encontro {
       if (avisoNovo) {
         this.avisoFinalEnviado = true;
       }
-      gravarAtualizacao(novo, agora, avisoNovo, emitirEstado && deContas());
+      gravarAtualizacao(novo, agora, avisoNovo, emitirEstado && deContas(), revelacaoDisponivel);
     }
     this.retrato = novo;
   }
@@ -1199,11 +1210,15 @@ final class Encontro {
     if (persistidor == null) {
       return;
     }
-    gravarAtualizacao(atual, agora, avisoNovo, true);
+    gravarAtualizacao(atual, agora, avisoNovo, true, null);
   }
 
   private void gravarAtualizacao(
-      Retrato atual, Instant agora, boolean avisoNovo, boolean emitirEstado) {
+      Retrato atual,
+      Instant agora,
+      boolean avisoNovo,
+      boolean emitirEstado,
+      @Nullable Boolean revelacaoDisponivel) {
     Persistidor alvo = Objects.requireNonNull(persistidor);
     RetratoGravado gravado = retratoGravado(atual);
     alvo.salvar(gravado);
@@ -1217,7 +1232,7 @@ final class Encontro {
       alvo.avisar(gravado, (int) limitesDoEncontro.aviso().toSeconds());
     }
     if (emitirEstado) {
-      alvo.publicarEstado(gravado, assento -> visao(atual, assento, agora));
+      alvo.publicarEstado(gravado, assento -> visao(atual, assento, agora, revelacaoDisponivel));
     }
   }
 
@@ -1354,7 +1369,12 @@ final class Encontro {
   }
 
   private Visao visao(Retrato atual, Assento quem, Instant agora) {
-    Visao.VisaoRevelacaoFoto revelacaoFoto = visaoRevelacaoFoto(atual, quem);
+    return visao(atual, quem, agora, null);
+  }
+
+  private Visao visao(
+      Retrato atual, Assento quem, Instant agora, @Nullable Boolean revelacaoDisponivel) {
+    Visao.VisaoRevelacaoFoto revelacaoFoto = visaoRevelacaoFoto(atual, quem, revelacaoDisponivel);
     return Visao.de(
         cenario,
         atual,
@@ -1380,11 +1400,12 @@ final class Encontro {
     return new Visao.VisaoImagens(voce, parceiro, voce && parceiro);
   }
 
-  private Visao.@Nullable VisaoRevelacaoFoto visaoRevelacaoFoto(Retrato atual, Assento quem) {
+  private Visao.@Nullable VisaoRevelacaoFoto visaoRevelacaoFoto(
+      Retrato atual, Assento quem, @Nullable Boolean revelacaoDisponivel) {
     if (!deContas()) {
       return null;
     }
-    boolean disponivel = experimento.ativo();
+    boolean disponivel = revelacaoDisponivel != null ? revelacaoDisponivel : experimento.ativo();
     boolean voce = consentimentoDeRevelacaoFoto.contains(quem);
     boolean parceiro = consentimentoDeRevelacaoFoto.contains(quem.parceiro());
     boolean ativa = disponivel && voce && parceiro;
